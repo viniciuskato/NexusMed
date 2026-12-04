@@ -143,6 +143,9 @@ seção "Armadilhas já descobertas".
    `.ps1` são bloqueados — usar `npx.cmd`, não `npx`. No Termux, colar pode
    inserir `^[[200~`/`~` no comando (`bind 'set enable-bracketed-paste off'`
    resolve) e Git e `gh` precisam de `pkg install`.
+   No Windows PowerShell 5.1, texto com aspas duplas internas chega partido
+   ao programa chamado (`gh`, `git`, `node`): passar texto longo por arquivo
+   (`gh api ... -F body=@corpo.md`) e testar o script antes de entregar.
 3. **O classificador de segurança do Claude Code bloqueia escrita
    remota/deploy de forma não determinística** — não presumir bloqueio
    nem ausência dele; tentar a operação real primeiro.
