@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
 import type { CompendiumSection, CompendiumSectionSnapshot } from '../../types';
 import { materialsRepository } from '../../repositories/MaterialsRepository';
@@ -63,7 +63,11 @@ export const EdicaoDaSecao: React.FC<EdicaoDaSecaoProps> = ({ secao, aoSalvar, a
   const mudou = Object.keys(mudancas).length > 0;
 
   // Sair da página (fechar a aba, recarregar) com a edição por salvar: o navegador pergunta.
-  useEffect(() => {
+  // useLayoutEffect, e não useEffect: a limpeza roda no mesmo commit em que o editor sai
+  // da tela. Com useEffect, ao salvar, o "Seção salva" aparecia antes de o aviso ser
+  // desligado (a limpeza de efeito passivo roda depois da pintura), e por um instante
+  // fechar a aba ainda perguntava; o teste do ED-2 falhava na CI nessa janela.
+  useLayoutEffect(() => {
     if (!mudou) return;
     const avisar = (e: BeforeUnloadEvent) => {
       e.preventDefault();

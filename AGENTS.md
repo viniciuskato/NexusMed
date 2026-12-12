@@ -22,8 +22,8 @@ flashcards na tela, vale a D-13 e, depois dela, a D-14.
 **Papéis da D-7 (desde 28/09/2026), ainda em vigor.** Três sessões: a
 **diretoria** (a única janela do dono; revisa, mantém a fila de defeitos e é
 a mesa editorial), a **sessão de defeitos** (a única que escreve código de
-produto) e a **sessão de materiais** (o Gemini, fora
-do repositório). O congelamento de funcionalidade nova da D-7 caiu com a D-10
+produto) e a **sessão de materiais** (desde a D-15, os subagentes `medico-pesquisador` e
+`formatador-nexusmed`, que a diretoria chama). O congelamento de funcionalidade nova da D-7 caiu com a D-10
 (29/09). Papéis: [`docs/diretoria/MODELO-DIRETORIA.md`](docs/diretoria/MODELO-DIRETORIA.md),
 "Modelo D-7"; decisão: `DECISIONS.md`, D-7. Desde a D-8 (28/09), numa janela só: a diretoria é o agente `dev-senior`, a
 sessão de defeitos é o subagente `dev-junior` e a revisão é do subagente
@@ -137,8 +137,12 @@ seção "Armadilhas já descobertas".
 1. **Tailwind v4 descarta CSS custom com nome igual a uma utilidade dele**,
    sem erro nem aviso. Não sobrescrever `shadow-md`/`text-sm` etc. — usar
    um nome que o Tailwind não reconheça (ex.: `.elev-*`).
-2. **PowerShell do usuário bloqueia scripts `.ps1`** — usar `npx.cmd`, não
-   `npx`, ao orientar comandos para o usuário rodar.
+2. **O dono usa dois aparelhos: PC Windows (PowerShell) e tablet Android
+   (Termux, Linux).** Todo comando orientado para ele rodar vem nas duas
+   versões, salvo se ele disser em qual aparelho está. No PowerShell, scripts
+   `.ps1` são bloqueados — usar `npx.cmd`, não `npx`. No Termux, colar pode
+   inserir `^[[200~`/`~` no comando (`bind 'set enable-bracketed-paste off'`
+   resolve) e Git e `gh` precisam de `pkg install`.
 3. **O classificador de segurança do Claude Code bloqueia escrita
    remota/deploy de forma não determinística** — não presumir bloqueio
    nem ausência dele; tentar a operação real primeiro.
@@ -237,12 +241,16 @@ seção "Armadilhas já descobertas".
     mudança editorial sobe a versão e ganha entrada na seção 2.7; depois da
     unidade 44-C1, regra mecânica nova vem com a checagem correspondente
     (essa checagem entra como unidade do plano, D-10; até lá, a revisão
-    confere à mão). Desde 24/09 (D-5) quem escreve é o Gemini, fora do
-    repositório: o padrão é a interface entre ele e o sistema. Figuras (v3):
+    confere à mão). Desde a D-15 (17/10) quem escreve é o `medico-pesquisador` e quem põe no
+    padrão é o `formatador-nexusmed` (antes, desde a D-5, o Gemini): o padrão é a interface entre eles e o sistema. Figuras (v3):
     bloco `figura:<uuid>` (imagem + legenda + `Fonte:`), arquivo no bucket
     `material-figures`, imutável; o leitor e a checagem do padrão leem o bloco
     pelo mesmo módulo (`src/utils/figuraDoMaterial.ts`) — não crie uma
     segunda leitura.
+    Regra nova na checagem ou mudança na Parte 1 do padrão exige
+    `npm run gerar:revisor` no mesmo PR (os arquivos de
+    `supabase/functions/revisar-envios/gerado/` derivam deles;
+    `revisorMontagem44f.test.ts` reprova se ficarem velhos).
 20. (Tela retirada pela D-14, 11/10/2026; dados e RPCs seguem no banco.)
     **Card de flashcard com seção:** `create_flashcard_from_question` tem 12
     parâmetros (o último, `p_material_section_id`) e o card de seção nasce
@@ -356,6 +364,11 @@ seção "Armadilhas já descobertas".
   [`docs/diretoria/MODELO-DIRETORIA.md`](docs/diretoria/MODELO-DIRETORIA.md).
 - **Testar contra Supabase LOCAL** antes de considerar qualquer mudança
   de schema/RPC pronta. Nunca validar escrita direto no remoto.
+- **Gate local dos agentes: `npm run verificar`** (typecheck, lint, unit, pgTAP,
+  build, debug-bundle; exige o Supabase local). Saída inteira em
+  `.verificar/saida.txt`, uma linha no terminal; `verify` e o CI não mudam.
+- **Um comando simples por chamada de ferramenta:** sem `;`, `&&`, `|` nem `cd`;
+  use `git -C <pasta>` e `npm --prefix <pasta>`. Comando composto gera pedido de permissão na janela do dono.
 - **Acessibilidade (desde AUD-09)**: modal novo usa `useDialogA11y`
   (`src/hooks/useDialogA11y.ts`) + `role="dialog"`, `aria-modal`,
   `aria-labelledby`; clicável novo é `<button type="button">` ou, se contiver
@@ -386,8 +399,8 @@ o painel legado da diretoria (histórico até 2026-09-17).
 > vale a D-8 (`docs/operacao/DECISIONS.md`).
 
 O dono fala só com a diretoria. A sessão de defeitos fala com a diretoria
-por mensagem entre sessões e pelo PR; o Gemini recebe o pedido e devolve a
-resposta pelas mãos do dono. Toda sessão de diretoria deve ler e seguir
+por mensagem entre sessões e pelo PR; o `medico-pesquisador` e o
+`formatador-nexusmed` recebem o pedido da diretoria e devolvem o `.md` a ela, sem o dono carregar texto (D-15). Toda sessão de diretoria deve ler e seguir
 [`docs/diretoria/MODELO-DIRETORIA.md`](docs/diretoria/MODELO-DIRETORIA.md)
 e consultar [`docs/archive/diretoria/registro.md`](docs/archive/diretoria/registro.md)
 para o histórico. Preserve os identificadores já emitidos ao continuar
