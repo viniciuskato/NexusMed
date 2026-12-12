@@ -137,8 +137,12 @@ seção "Armadilhas já descobertas".
 1. **Tailwind v4 descarta CSS custom com nome igual a uma utilidade dele**,
    sem erro nem aviso. Não sobrescrever `shadow-md`/`text-sm` etc. — usar
    um nome que o Tailwind não reconheça (ex.: `.elev-*`).
-2. **PowerShell do usuário bloqueia scripts `.ps1`** — usar `npx.cmd`, não
-   `npx`, ao orientar comandos para o usuário rodar.
+2. **O dono usa dois aparelhos: PC Windows (PowerShell) e tablet Android
+   (Termux, Linux).** Todo comando orientado para ele rodar vem nas duas
+   versões, salvo se ele disser em qual aparelho está. No PowerShell, scripts
+   `.ps1` são bloqueados — usar `npx.cmd`, não `npx`. No Termux, colar pode
+   inserir `^[[200~`/`~` no comando (`bind 'set enable-bracketed-paste off'`
+   resolve) e Git e `gh` precisam de `pkg install`.
 3. **O classificador de segurança do Claude Code bloqueia escrita
    remota/deploy de forma não determinística** — não presumir bloqueio
    nem ausência dele; tentar a operação real primeiro.
