@@ -333,7 +333,7 @@ Caderno pessoal: P11 — conta e sessão (45-F) — PR #112
 - **Concluídas** (as que mudaram de estado; a lista completa está na tabela
   da seção 13): 44-B, 44-D, 44-E, 44-F, 44-G, 44-H1, 44-H2, 45-F, 45-H, 46-E.
 - **Canceladas:** 45-K (o #97 foi fechado); 44-A e 44-C2 (D-18, 13/12/2026).
-- **Pronta:** QUEST-1 (D-18). **Planejada:** QUEST-2 (D-18).
+- **Em PR:** QUEST-1 (D-18). **Planejada:** QUEST-2 (D-18).
 - **Planejadas, sem congelamento da D-7:** 45-I (com a parte
   LGPD, AUD-30.3 e 30.4, pendente), 46-A, 46-D.
   46-B segue em andamento e a 46-C segue esperando a P-2.
