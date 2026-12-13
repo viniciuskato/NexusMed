@@ -7,6 +7,22 @@
 
 ## 0. Antes de começar, sempre
 
+Antes de iniciar outra unidade, inclusive antes de orientar, delegar ou
+criar uma branch ou worktree, confira a tarefa ativa e todas as páginas
+de PRs abertos, inclusive rascunhos e automáticos (D-17).
+
+```
+gh api --paginate 'repos/viniciuskato/NexusMed/pulls?state=open&per_page=100' --jq '.[].number'
+gh api repos/viniciuskato/NexusMed/commits/main --jq .sha
+```
+
+Verifique o sucesso das consultas. Exija fila vazia, ausência de outra
+execução sem PR e confirmação no GitHub do merge anterior ou abandono
+explícito pelo dono. Se houver trabalho em curso, retome somente a unidade
+autorizada. Planejamento e leitura podem continuar. Se houver dúvida,
+pare a nova execução. Só então atualize as referências e compare o SHA
+remoto com `origin/main` antes de criar a branch nova.
+
 ```
 git status --short --branch
 git fetch origin
@@ -80,13 +96,11 @@ npm run checar:material -- a.md b.md "docs/conteúdos/<ramo>"      # vários cam
 **Exige autorização explícita e específica do usuário/diretoria para ESTA
 mudança** — uma autorização anterior não cobre outra.
 
-> **Exceção explícita (D-9, 29/09):** o "aprovado" do dono a um plano é a
-> autorização para cada PR dele e para a manutenção técnica (D-9, item 1): a
-> diretoria aplica antes a migration no remoto e mescla, por squash e preso
-> ao commit aprovado, nas condições dos itens 2 e 3 da D-9 (revisto pela
-> D-12, 03/10: sem limite por dia nem horário); se o classificador ou as
-> permissões barrarem, o PR vai ao dono pelos cliques (`DECISIONS.md`, D-9 e
-> D-12).
+> **Plano aprovado e manutenção técnica (D-9, item 1).** A autorização
+> vale no escopo e prazo daquela decisão. A D-12 retirou o limite diário
+> e a restrição de horário. A D-17 reserva ao dono migrations no remoto,
+> deploy manual, publicação de funções, segredos e configuração
+> de serviços. Se houver bloqueio, informe o dono. Nunca contorne proteções.
 
 Desde 2026-09-18, **toda mudança entra em `main` por Pull Request** — nunca
 por push direto. O PR dá três coisas que o push direto não dá: o CI roda
@@ -94,14 +108,17 @@ antes (e não depois) de a mudança estar em produção, a Vercel publica um
 *preview* do branch para conferir no navegador, e fica o registro da
 revisão.
 
-1. `git push -u origin <branch>` e abrir o PR (`gh pr create`), usando o
-   template (`.github/pull_request_template.md`): o que muda, como foi
-   validado, se há migration e a ordem de publicação.
-2. Esperar o CI (`fast` e `full`) **verde**. CI vermelho não se mescla —
-   nem "porque a falha já existia": conserte a falha antes ou em PR
-   separado. E o check `revisado` verde: rótulo posto pela sessão que
-   revisou (`EXECUTOR_PROTOCOL.md`, "Revisão"). Com migration, também o
-   `migration-no-remoto` (passo 4).
+1. Reconferir fila e base (seção 0) imediatamente antes de
+   `git push -u origin <branch>` e novamente após o push, antes de
+   `gh pr create`. Usar o modelo em `.github/pull_request_template.md`.
+   Após a criação, confirmar que só esse PR está aberto e que a base
+   continua a mesma. Em divergência, parar e preservar o trabalho.
+2. O `dev-revisor` independente revisa o SHA exato. A diretoria verifica
+   o SHA atual, publica o veredito técnico e aplica `revisado` somente
+   depois do APROVADO sem bloqueios (EXECUTOR_PROTOCOL, “Revisão”).
+   Aguardar todos os checks aplicáveis verdes, inclusive `fast`, `full`,
+   `revisado` e `migration-no-remoto` (passo 4). Não mesclar com CI
+   vermelho, mesmo em falha anterior.
 3. Conferir o *preview* da Vercel (link no próprio PR) quando a mudança
    afeta tela/fluxo de usuário.
 4. Se a mudança inclui migration nova: aplicar no Supabase remoto faz
@@ -119,16 +136,19 @@ revisão.
    frontend novo depende da migration (RPC nova, coluna nova), aplicar a
    migration ANTES do merge** — o deploy da Vercel é imediato. Conferir
    depois com uma query direta contra o schema remoto — não confiar só na
-   mensagem de sucesso do CLI. **Com unidades em paralelo**, a migration de
-   uma pode ter data anterior à última já aplicada no remoto pela outra, e o
-   `db push` recusa. Antes de aplicar, conferir `supabase migration list
+   mensagem de sucesso do CLI. Uma migration com data anterior à última
+   já aplicada pode ser recusada. Antes de aplicar, conferir `supabase migration list
    --linked` e, se preciso, renomear a própria migration para uma data
    posterior (no branch, antes do merge) — não usar `--include-all` para
    contornar.
-5. Merge do PR por "Squash and merge" (D-6) — **isso aciona deploy
-   automático no Vercel**. Não há passo de confirmação adicional do lado do
-   Vercel.
-6. Confirmar o deploy: comparar hash/tamanho de bundle publicado com o
+5. A diretoria reconfere escopo autorizado, fila, base revisada, SHA
+   aprovado, checks verdes e ausência de conflitos, bloqueios ou etapas
+   pendentes do dono. Se a base mudar, atualize por merge e repita
+   revisão e checks. Todo novo SHA exige nova aprovação. Para o squash,
+   use `gh pr merge <n> --squash --match-head-commit <SHA>`.
+   **O merge aciona o deploy automático da Vercel.**
+6. Verificar o merge na `main`, atualizar a base e conferir CI e deploy.
+   Comparar hash/tamanho de bundle publicado com o
    build local, checar ausência de instrumentação de teste
    (`__syncDebug`, `__setTestBackoffOverride`) no bundle de produção.
 7. Smoke test não destrutivo em produção quando a mudança afeta fluxo de

@@ -12,10 +12,13 @@ Funcionalidade nova está congelada, salvo pedido da produção. Três sessões:
 > ORDEM; a revisão de todo PR é do subagente `dev-revisor`, e a diretoria
 > posta o VEREDITO dele e põe o rótulo em nome dele, só depois do `APROVADO`,
 > inclusive no PR que ela encomendou. A diretoria delega a implementação e a
-> revisão a esses subagentes e, desde a D-9 (29/09), executa e publica tudo
-> o que está num plano que o dono aprovou. Onde este documento disser outra
-> coisa (inclusive "só o dono mescla" e "o dono mescla"), valem a D-8 e a
-> D-9 (`../operacao/DECISIONS.md`).
+> revisão a esses subagentes. A D-9 rege a autorização do plano, com
+> as restrições da D-17 em [DECISIONS.md](../operacao/DECISIONS.md).
+> Antes de delegar, confira a fila completa e a base. Uma unidade ativa
+> e um PR aberto por vez. Para publicar, siga as seções 0 e 3 do
+> [RUNBOOK](../operacao/RUNBOOK.md). Os antigos limites de trilhas,
+> a abertura de sessões paralelas e a distribuição de poderes anterior
+> à D-17 são históricos.
 
 1. **Diretoria** — Claude Code, modelo mais capaz, no checkout principal; PR
    próprio em worktree próprio. **É a única janela em que o dono fala no dia
@@ -23,9 +26,11 @@ Funcionalidade nova está congelada, salvo pedido da produção. Três sessões:
    - Faz: a rodada "bom dia" (painel de até ~10 linhas: o que mesclar agora,
      um PR por vez, com link; no máximo uma decisão pendente, com
      recomendação; a pergunta da sessão de defeitos; o estado de cada
-     material; a próxima ação do dono); revisa os PRs que não escreveu e põe
-     o rótulo; atualiza com o `main` (merge, nunca rebase) o PR rotulado que
-     ficou atrás; confere CI e deploy depois de cada merge do dono; é a mesa
+     material; a próxima ação do dono); confere a revisão independente,
+     registra o veredito e aplica o rótulo após APROVADO no SHA atual.
+     Exige nova revisão quando a base ou o SHA muda. Mescla por squash
+     preso ao SHA aprovado quando todos os requisitos forem cumpridos e
+     confere CI e deploy depois do merge. É a mesa
      editorial (fluxo da D-15: chama o `medico-pesquisador` e o `formatador-nexusmed`); mantém a fila de
      defeitos (issues) e decide defeito × evolução; leva ao dono as perguntas
      da sessão de defeitos e devolve a resposta; às segundas, o "semana"
@@ -34,9 +39,10 @@ Funcionalidade nova está congelada, salvo pedido da produção. Três sessões:
      semana).
    - Não faz: código — de produto, CI, scripts ou configuração —, salvo
      terminar as correções do #98 (seus PRs são de documentação: 1 por
-     semana, o do "semana"); merge; migration no remoto; escrita no
-     Supabase remoto ou na Vercel; mudança na configuração do GitHub sem o
-     "sim" do dono na hora; edição do texto de um material (só grava cópias
+     semana, o do "semana"); migration no remoto, deploy manual, publicação
+     de funções, cadastro de segredos ou escrita no Supabase remoto ou na
+     Vercel. A configuração do GitHub fica com o dono. Também não faz
+     edição do texto de um material (só grava cópias
      exatas); importar, atestar ou publicar; revisar PR que ela escreveu.
    - Propõe ao dono tornar `revisado` obrigatório nas regras do `main` e,
      depois do #98, também `migration-no-remoto`.
@@ -54,16 +60,16 @@ Funcionalidade nova está congelada, salvo pedido da produção. Três sessões:
    por vez, cada um com um segundo subagente que confere. Não fazem commit
    nem push nem mexem no código ou no banco; não decidem tema nem escopo.
 
-**Quem revisa quem** (sempre antes do merge; só o dono mescla):
+**Revisão antes do merge (D-8 e D-17)**
 
 | Autor | Quem revisa | Quem põe o rótulo `revisado` |
 |---|---|---|
-| Sessão de defeitos | Diretoria, com subagentes de contexto limpo; achado grave conferido por um segundo leitor que tenta derrubá-lo; de novo no diff das correções | Diretoria |
-| Diretoria | Sessão de defeitos, quando a diretoria pede | Sessão de defeitos |
+| Executor ou diretoria | `dev-revisor` em contexto independente, inclusive nas correções. Segundo leitor confere achado grave. | Diretoria em nome do revisor, após APROVADO no SHA exato |
 | `medico-pesquisador` e `formatador-nexusmed` (material, D-15) | Diretoria (checagem e revisão médica por subagente de contexto limpo, de modelo diferente do que escreveu); depois o dono, que lê o material inteiro antes de importar | Não há rótulo: o portão é a atestação humana, presa ao hash |
 
-Só achado bloqueante impede o rótulo. Nenhuma sessão revisa o que escreveu
-nem põe rótulo em PR próprio.
+Ninguém aprova o próprio trabalho. A aplicação do rótulo pela
+diretoria registra a decisão independente. O dono aplica as migrations
+remotas antes do merge e mantém as demais ações reservadas na D-17.
 
 **Fila vazia é sucesso também para a diretoria.** Ela não varre código nem
 backlog atrás de defeito: issue nasce de um defeito visto na produção de
@@ -78,10 +84,8 @@ o aceite de unidade concluída.
 dono trazida pela diretoria decide o produto e não amplia a lista "Nunca"
 da sessão de defeitos. Ação bloqueada numa sessão não é passada para a
 outra fazer: vira pergunta ao dono, pela diretoria. Os textos de abertura
-(`docs/conteúdos/colar-no-claude/`) não concedem autorização: a da sessão
-de defeitos está na linha que o dono cola (seção 0 do plano); a da
-diretoria, no "sim" do dono à pergunta da primeira rodada de cada janela
-nova (D-7, item 8).
+(`docs/conteúdos/colar-no-claude/`) não concedem autorização. Os
+procedimentos de abertura da D-7 são históricos.
 
 Limites, autorizações, métrica e a revisão da D-7 em 09/10: na própria
 decisão (revisto pela D-12, 03/10: sem limite de merges por dia nem proibição à
@@ -215,17 +219,14 @@ por quem executa; o *como* genérico já vive em `AGENTS.md`, `RUNBOOK.md` e
 - **A trilha**, no mesmo PR da implementação, atualiza só a linha "Estado" da
   unidade e, se for o caso, uma linha "Achados da execução". Não reescreve
   aceite, ordem nem outras unidades. A tabela de registro (seção 13) é da
-  diretoria, atualizada em lote — assim PRs de trilhas paralelas não
-  conflitam nela.
+  diretoria, atualizada em lote.
 
-**Como abrir uma trilha.** Uma mensagem, uma vez por trilha (modelo na seção 0
-do plano): qual trilha, quais unidades e em que ordem, e as autorizações —
-push de branch, abrir PR, Docker e Supabase local; nunca merge nem escrita
-remota.
+**Antes de delegar.** Confira a fila serial e a base e envie uma ORDEM
+com escopo, aceite, branch, worktree e autorizações efetivas.
 
 **Ao voltar o PR.** O RETORNO vai na descrição do PR (o diário da mudança). A
-revisão independente acontece antes do merge; o dono mescla. A diretoria, quando
-aberta, atualiza o registro e ajusta a sequência se algo mudou. Se a execução
+diretoria confere a revisão independente e segue o RUNBOOK, seção 3.
+Atualiza o registro e ajusta a sequência se algo mudou. Se a execução
 mostrou que o aceite estava errado ou incompleto, a diretoria corrige a unidade
 — ela é viva.
 
@@ -235,7 +236,10 @@ Planejado; Preparado (envio não confirmado); Em execução (usuário confirmou 
 Aceite “ENVIEI: 06-B” ou “mandei para rodar”. Só marque Em execução após confirmação do usuário. Arquivos locais podem indicar atividade, mas não comprovam o envio de um encaminhamento. Preserve essa evidência como observação sem promover o status. Um retorno parcial não encerra automaticamente a entrega.
 
 ## Liberação e concorrência
-Avalie separadamente: há informações suficientes para enviar? Pode executar junto das sessões ativas? Confira dependências e sobreposição de arquivos, dados, migrações e decisões. Sem evidência de isolamento, não libere implementações conflitantes na mesma árvore. Diagnósticos somente leitura podem avançar em paralelo quando independentes. Não presuma que branches na mesma pasta isolam executivas.
+Antes de novo encaminhamento, confira a fila completa de PRs e a ausência
+de outra unidade em execução. Diagnósticos independentes somente de leitura
+podem avançar em paralelo. Branches ou worktrees distintos não dispensam
+a fila serial.
 
 *Sob a D-7, o painel da rodada "bom dia" substitui a tabela a seguir.* A tabela final deve conter: Trilha | Unidade atual | Estado | Próxima ação / dependência. Diga explicitamente “Pode enviar”, “Aguarda retorno de NN — motivo”, “Definir isolamento antes de enviar” ou “Já enviado; aguardar retorno”. Indique prioridade quando útil. Mostre apenas o histórico necessário na conversa.
 
@@ -248,7 +252,8 @@ Ao retomar uma sessão, leia AGENTS.md, este modelo e o plano canônico. Reconci
 Toda unidade deve poder ser executada por uma sessão nova sem acesso à conversa anterior — com o plano canônico, `AGENTS.md` e o código daquele momento. Inclua as decisões e restrições que valem e o estado conhecido — o caminho do projeto e o estado do repositório quem executa lê de `AGENTS.md` e do próprio git. Oriente a inspecionar e aproveitar alterações existentes, sem exigir continuidade na mesma sessão. Confirme ausência de escritores concorrentes nos mesmos arquivos antes da edição. Esta regra substitui recomendações anteriores de encaminhamento obrigatório à mesma executiva. A trilha (desde 2026-09-23) aproveita o contexto acumulado por economia, não por necessidade: se ela for reiniciada, a próxima unidade continua executável por uma sessão nova.
 
 ## Eficiência de execução
-Por padrão, diretoria e executiva resolvem cada passo com ferramentas diretas (ler arquivo, rodar comando, editar) — não delegam a subagentes a menos que a tarefa exija pesquisa genuinamente paralela ou isolamento de contexto que a própria sessão não consegue fazer sozinha. Um passo único e prescrito (rodar um teste, conferir um diff, aplicar uma correção) nunca justifica abrir um subagente. Ao formular um encaminhamento para a executiva, inclua essa restrição quando o escopo for fechado.
+A delegação da implementação e da revisão independente segue a D-8.
+Para os demais passos, diretoria e executiva resolvem cada passo com ferramentas diretas (ler arquivo, rodar comando, editar) — não delegam a subagentes a menos que a tarefa exija pesquisa genuinamente paralela ou isolamento de contexto que a própria sessão não consegue fazer sozinha. Um passo único e prescrito (rodar um teste, conferir um diff, aplicar uma correção) nunca justifica abrir um subagente. Ao formular um encaminhamento para a executiva, inclua essa restrição quando o escopo for fechado.
 
 ## Verificação cruzada
 Para mudanças de risco alto (merge em `main`, decisão de taxonomia/conteúdo médico, qualquer escrita remota), prefira que a verificação seja feita por um modelo diferente do que executou, quando disponível — o mesmo modelo reconferindo o próprio trabalho tende a repetir os mesmos pontos cegos. Verificação pelo mesmo modelo que executou ainda vale mais que nenhuma verificação, mas não é equivalente a uma checagem cruzada real.

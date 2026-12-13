@@ -24,14 +24,12 @@ Como ler, conforme o que você procura:
 
 ## 0. Como este documento funciona
 
-> **D-8 (28/09) e D-9 (29/09):** onde esta seção fala de quem revisa, põe o
-> rótulo, mescla, aplica migration ou abre sessões ("Quem atualiza o quê",
-> "Como o código anda", "Como abrir a diretoria e a sessão de defeitos"),
-> valem a D-8 e a D-9 (`docs/operacao/DECISIONS.md`): a sessão de defeitos é
-> o subagente `dev-junior`; a revisão é do subagente `dev-revisor`, e a
-> diretoria põe o rótulo depois do `APROVADO` dele; com o "aprovado" do dono
-> a um plano, a diretoria aplica a migration no remoto e mescla o que o
-> plano descreve.
+> **Publicação de software (D-8, D-9, D-12 e D-17).** A IA coordenadora
+> faz o squash de um PR por vez, com plano aprovado, APROVADO independente
+> no SHA exato, base conferida, rótulo `revisado`, CI verde e sem bloqueios.
+> O dono aplica antes as migrations remotas necessárias e mantém funções,
+> segredos e publicação manual. Consulte o [RUNBOOK](../operacao/RUNBOOK.md),
+> seções 0 e 3. As instruções antigas de abertura de sessões são históricas.
 
 ### O que ele é
 
@@ -73,8 +71,8 @@ branch nem passo a passo.
 |---|---|---|
 | **Diretoria** | Em lote, no PR de documentação da semana (D-7) | Registra unidade nova quando o dono a pede (D-10, D-13); descarta unidades; nunca muda o aceite de unidade concluída; atualiza a seção 5 conforme as decisões do dono; registra e resolve decisões em aberto (seção 6); atualiza "Onde o sistema está" (seção 2), a linha "Estado" das unidades e o registro (seção 13). Toda decisão durável também vai para `docs/operacao/DECISIONS.md`. |
 | **Sessão de defeitos** | — | Nada aqui (D-7): conserta pela fila de issues; o registro é da diretoria. |
-| **Revisão** | Antes do merge, por quem não escreveu o PR | Nada aqui — comenta o PR. |
-| **Dono do produto** | Quando quiser | Lê, decide (seção 6), aplica migration no remoto, mescla e faz as pendências que só ele pode fazer (seção 11). |
+| **Revisão** | Antes do merge, por quem não escreveu o PR | Nada aqui. A diretoria publica o veredito do revisor no PR. |
+| **Dono do produto** | Quando quiser | Lê, decide (seção 6), aplica migrations no remoto e faz as pendências reservadas ao dono (seção 11). |
 
 ### Como o código anda (D-10, D-13)
 
@@ -82,8 +80,10 @@ O código vem das unidades deste plano, quando o dono as pede ou aprova
 (D-10, D-13), e da fila de defeitos (issues `bug` com gravidade; as regras de
 defeito estão na `docs/operacao/DECISIONS.md`, D-7 item 3, e no
 `EXECUTOR_PROTOCOL.md`): a sessão de defeitos (o `dev-junior`) conserta ou
-implementa com teste e abre o PR → a diretoria revisa e põe o rótulo → o dono
-aplica a migration, se houver, e mescla (D-8, D-9, D-12 acima).
+implementa com teste e abre o PR. O `dev-revisor` revisa e a diretoria
+registra o veredito e aplica `revisado` após APROVADO no SHA exato.
+O dono aplica a migration, se houver. A diretoria faz o squash preso ao
+SHA aprovado com base conferida, CI verde e sem bloqueios (D-17).
 Protocolo: `docs/operacao/EXECUTOR_PROTOCOL.md`.
 
 ### Como abrir a diretoria e a sessão de defeitos
