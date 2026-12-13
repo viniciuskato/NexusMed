@@ -116,9 +116,9 @@ revisão.
 2. O `dev-revisor` independente revisa o SHA exato. A diretoria verifica
    o SHA atual, publica o veredito técnico e aplica `revisado` somente
    depois do APROVADO sem bloqueios (EXECUTOR_PROTOCOL, “Revisão”).
-   Aguardar todos os checks aplicáveis verdes, inclusive `fast`, `full`,
-   `revisado` e `migration-no-remoto` (passo 4). Não mesclar com CI
-   vermelho, mesmo em falha anterior.
+   Aguardar `fast`, `full` e `revisado` verdes. Se faltar aplicar a
+   migration, o check `migration-no-remoto` só poderá passar após o
+   passo 4. O merge continua bloqueado até lá.
 3. Conferir o *preview* da Vercel (link no próprio PR) quando a mudança
    afeta tela/fluxo de usuário.
 4. Se a mudança inclui migration nova: aplicar no Supabase remoto faz
@@ -142,7 +142,8 @@ revisão.
    posterior (no branch, antes do merge) — não usar `--include-all` para
    contornar.
 5. A diretoria reconfere escopo autorizado, fila, base revisada, SHA
-   aprovado, checks verdes e ausência de conflitos, bloqueios ou etapas
+   aprovado e todos os checks verdes, inclusive `migration-no-remoto`,
+   `fast`, `full` e `revisado`. Exige ausência de conflitos, bloqueios ou etapas
    pendentes do dono. Se a base mudar, atualize por merge e repita
    revisão e checks. Todo novo SHA exige nova aprovação. Para o squash,
    use `gh pr merge <n> --squash --match-head-commit <SHA>`.

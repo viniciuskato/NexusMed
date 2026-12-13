@@ -108,11 +108,10 @@ passo a passo de exploração; o detalhe segue por mensagem entre as sessões.
     `git merge origin/main`, e push. Nunca rebase nem force-push (ver
     "Revisão", abaixo).
 
-Limites: até 2 PRs seus abertos; um defeito grave por PR. Fila vazia: diga
-"fila vazia" à diretoria e pare — fila vazia é sucesso. Achou defeito fora do
-seu item: mande à diretoria em uma linha, com a frase do defeito e
-`arquivo:linha`; a fila é dela. Você também revisa os PRs da diretoria
-quando ela pedir.
+Limites da D-17: uma unidade ativa e um PR aberto por vez em todo o
+repositório. Mantenha um defeito grave por PR. Com fila vazia, avise
+a diretoria e pare. Achou defeito fora do item? Informe a diretoria com
+a descrição e `arquivo:linha`. A revisão cabe ao `dev-revisor` independente.
 
 ## O Supabase local é um só para todas as sessões
 
@@ -228,8 +227,8 @@ forem só merges limpos do `main`. Na prática:
   diretoria fazer: vira pergunta ao dono, que a diretoria leva.
 - Uma autorização anterior não cobre uma ação nova, nem uma parecida.
 - Trabalho em branch nunca é "publicado".
-- Com mais de um PR com migration em voo, uma migration pode ficar com data
-  anterior à última já aplicada no remoto — ver `RUNBOOK.md`, seção 3.
+- Uma migration anterior à última já aplicada no remoto pode ser
+  recusada. O dono confere a ordem antes de aplicá-la (RUNBOOK, seção 3).
 - Não expor valores de `.env`/credenciais em nenhum relatório, commit ou log.
 - Nunca encerrar processos locais pelo nome — identificar o PID que você
   mesmo iniciou (e seus filhos comprovados) antes de finalizar algo.
