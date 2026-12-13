@@ -31,7 +31,7 @@ flashcards na tela, vale a D-13 e, depois dela, a D-14.
 residência, não de materiais:** os materiais saem das telas de forma
 reversível (unidade QUEST-1; os dados ficam no banco), o caderno de erros
 mostra só os erros, por ora só entram questões de provas reais (as
-autorais ficam fora das telas, de forma reversível) e a produção editorial
+autorais ficam fora das telas de estudo, de forma reversível) e a produção editorial
 está encerrada. Onde este arquivo ou outro documento falar de
 material, trecho, ciclo material ⇄ questões ou produção de conteúdo, vale a
 D-18 (`docs/operacao/DECISIONS.md`).

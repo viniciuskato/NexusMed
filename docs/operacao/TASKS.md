@@ -20,7 +20,7 @@
 |---|---|---|---|---|---|
 | — | — | — | — | — | Nenhuma tarefa aberta. |
 
-Encerradas em 2026-12-13, pela D-18 (o NexusMed fica só com questões de residência): as duas ondas editoriais **AS1** (temas 12 e 19; temas 1, 8 a 11 e 16). Os materiais continuam no banco, fora das telas.
+Encerradas em 2026-12-13, pela D-18 (o NexusMed fica só com questões de residência): as duas ondas editoriais **AS1** (temas 12 e 19; temas 1, 8 a 11 e 16). Os materiais continuam no banco e saem das telas com a QUEST-1.
 
 Encerrada em 2026-10-03, pela diretoria: **TASK-2026-09-24-01** (simulados finalizados na janela do INC-2026-004 com nota vazia). A contagem só de leitura no remoto deu 0 simulados finalizados na janela e 0 sem nota: nada a corrigir.
 

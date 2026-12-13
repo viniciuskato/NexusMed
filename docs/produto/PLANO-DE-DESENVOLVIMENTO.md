@@ -599,7 +599,7 @@ copiar, e cópia diverge.
 disciplina de questão derivada dos materiais que ela cobra.
 **Depende de.** 43-A (mesmo formulário; é ela que faz o pai definir a
 disciplina).
-**Estado.** Cancelada pela D-18 (13/12/2026): o NexusMed não tem mais materiais na tela.
+**Estado.** Cancelada pela D-18 (13/12/2026): os materiais saem das telas (QUEST-1).
 
 ---
 
@@ -736,7 +736,7 @@ nova, ver na hora quais materiais ela afeta.
 
 **Fora de escopo.** Correção automática; nota de qualidade; checagem por IA.
 **Depende de.** 44-B e 44-C1.
-**Estado.** Cancelada pela D-18 (13/12/2026): o NexusMed não tem mais materiais na tela.
+**Estado.** Cancelada pela D-18 (13/12/2026): os materiais saem das telas (QUEST-1).
 
 ### 44-D — Como escrever um material, dentro do site
 
@@ -939,8 +939,8 @@ buscas de material viram ruído e manutenção sem uso.
   figuras, histórico, envios e vínculos com questões ficam no banco). Sem
   migration. A volta é uma mudança de código, sem restaurar dado.
 - Salvar uma questão pela Área Editorial não pode apagar o vínculo dela com
-  material que já existe no banco (o mesmo cuidado do "Salvar" sem mudança,
-  `AGENTS.md`, risco 17).
+  material que já existe no banco (cuidado análogo ao do "Salvar" sem
+  mudança do formulário de conteúdo, `AGENTS.md`, risco 17).
 - As telas de estudo continuam recebendo só questões de residência
   (`AGENTS.md`, risco 24).
 
@@ -1621,7 +1621,7 @@ conflitam aqui. "Publicado" significa em produção
 | PAINEL-2 | Concluída | #128 | — |
 | QUEST-1 | Pronta (D-18) | — | — |
 | QUEST-2 | Planejada (D-18) | — | — |
-| EVID-1 | Concluída; materiais fora das telas pela D-18 | #129 | — |
+| EVID-1 | Concluída; sai das telas com a QUEST-1 (D-18) | #129 | — |
 | 45-A | Concluída; correções da revisão do #76 no #81 | #74, #76, #81 | 24/09 (parte 2: migration depois do merge — INC-2026-004); correções: 25/09 (INC-2026-005) |
 | 45-B | Concluída | #71 | 24/09 |
 | 45-C | Concluída (item de desempenho movido para a 46-D) | #73 | 24/09 |

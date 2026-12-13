@@ -41,8 +41,8 @@ Consequências: as unidades 44-A e 44-C2 ficam canceladas; a produção
 editorial (seção 12 do plano, `PLANO-ANTIMICROBIANOS.md`) e as ondas AS1
 do `TASKS.md` ficam encerradas; a D-15 (médico pesquisador e formatador
 escrevendo para o site) e a D-16 (fonte do material) deixam de ter uso no
-NexusMed. Essas consequências são da diretoria, derivadas da decisão, e o
-dono as conferiu no PR que registrou a D-18. Na D-13 e na D-14,
+NexusMed. Essas consequências são da diretoria, derivadas da decisão, e foram
+submetidas ao dono no PR #152, que registrou a D-18. Na D-13 e na D-14,
 o que fala de material, trecho e ciclo material ⇄ questões passa a ser
 histórico; continuam valendo "só o dono publica" e o foco em residência.
 
