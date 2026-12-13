@@ -22,6 +22,7 @@ import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { useServerLoad } from '../../hooks/useServerLoad';
 import { ConnectionNotice } from '../common/ConnectionNotice';
 import { respostasDasQuestoes, TEXTO_SEM_QUESTOES_DE_RESIDENCIA } from '../../utils/questoesDeResidencia';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 
 interface QuestionsViewProps {
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
@@ -278,8 +279,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
           className="p-3 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/5 dark:bg-teal-950/40 border border-slate-300 dark:border-teal-800/50 elev-xs flex items-center justify-between gap-3"
         >
           <p className="text-xs text-slate-700 dark:text-slate-200 min-w-0">
-            <span className="font-bold">Testar o que li:</span>{' '}
-            {filteredQuestions.length === 1 ? '1 questão' : `${filteredQuestions.length} questões`} dos materiais lidos hoje.
+            {/* D-18 (QUEST-1): sem materiais na tela, o recorte só vem de "Abrir as questões publicadas" de um envio. */}
+            <span className="font-bold">{MATERIAIS_NA_TELA ? 'Testar o que li:' : 'Questões do envio:'}</span>{' '}
+            {filteredQuestions.length === 1 ? '1 questão' : `${filteredQuestions.length} questões`}
+            {MATERIAIS_NA_TELA ? ' dos materiais lidos hoje.' : '.'}
           </p>
           {onClearScope && (
             <button

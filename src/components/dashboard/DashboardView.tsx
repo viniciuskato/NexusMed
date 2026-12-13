@@ -19,6 +19,7 @@ import { retomadaDeLeitura } from '../../services/hoje';
 import { errosDasQuestoes, respostasDasQuestoes, tentativasDasQuestoes } from '../../utils/questoesDeResidencia';
 import { contagemDosErros } from '../../utils/errosDoCaderno';
 import { MinhaLeituraBloco } from './MinhaLeituraBloco';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { QuestoesDeResidenciaBloco } from './QuestoesDeResidenciaBloco';
 import { cardClass, primaryButtonClass, secondaryButtonClass, titleClass } from './painelEstilos';
 
@@ -112,8 +113,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       <h1 className="text-2xl sm:text-3xl font-serif-reading font-bold tracking-tight text-slate-900 dark:text-white">Início</h1>
 
-      {/* ── 1. Continuar lendo ── */}
-      {retomada && (
+      {/* ── 1. Continuar lendo ── (D-18, QUEST-1: só com materiais na tela) */}
+      {MATERIAIS_NA_TELA && retomada && (
         <section aria-labelledby="painel-continuar-titulo" data-painel-bloco="continuar" className={cardClass}>
           <div className="flex items-start gap-3">
             <BookOpen className="w-6 h-6 shrink-0 text-teal-700 dark:text-teal-300" aria-hidden="true" />
@@ -139,16 +140,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
       )}
 
-      {/* ── 2. Minha leitura ── */}
-      <MinhaLeituraBloco
-        pronto={pronto}
-        esperando={esperando}
-        disciplines={disciplines}
-        compendiums={compendiums}
-        readingProgress={progresso}
-        onOpenCompendium={(id) => onOpenCompendium(id)}
-        onAbrirBiblioteca={() => onSelectView('compendiums')}
-      />
+      {/* ── 2. Minha leitura ── (D-18, QUEST-1: só com materiais na tela) */}
+      {MATERIAIS_NA_TELA && (
+        <MinhaLeituraBloco
+          pronto={pronto}
+          esperando={esperando}
+          disciplines={disciplines}
+          compendiums={compendiums}
+          readingProgress={progresso}
+          onOpenCompendium={(id) => onOpenCompendium(id)}
+          onAbrirBiblioteca={() => onSelectView('compendiums')}
+        />
+      )}
 
       {/* ── 3. Questões de residência ── */}
       <QuestoesDeResidenciaBloco
@@ -195,7 +198,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           Atalhos
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {onTestarOQueLi && (
+          {MATERIAIS_NA_TELA && onTestarOQueLi && (
             <button type="button" id="painel-testar-o-que-li" onClick={onTestarOQueLi} className={secondaryButtonClass}>
               <BookOpenCheck className="w-4 h-4" aria-hidden="true" />
               <span>Testar o que li</span>

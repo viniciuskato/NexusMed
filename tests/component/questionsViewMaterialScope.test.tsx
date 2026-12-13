@@ -7,6 +7,11 @@ import type { Compendium, Question } from '../../src/types';
 // questões diz que está recortada, tem saída, e não soma o recorte aos filtros
 // persistidos de uma visita anterior (senão a lista sai vazia sem motivo).
 
+// QUEST-1 (D-18): este arquivo testa telas de material que ficam guardadas atrás do interruptor
+// `MATERIAIS_NA_TELA` (desligado em produção). Aqui ele vem ligado, para provar que `true` traz as
+// telas de volta como eram; o comportamento desligado está em `materiaisForaDaTela*Quest1.test.tsx`.
+vi.mock('../../src/config/materiaisNaTela', () => ({ MATERIAIS_NA_TELA: true }));
+
 const uiState: Record<string, unknown> = {};
 vi.mock('../../src/services/storage', () => ({
   StorageService: {

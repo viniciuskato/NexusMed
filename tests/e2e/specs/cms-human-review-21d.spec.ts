@@ -7,7 +7,7 @@ import {
   runCleanup,
   type CreatedTestUser,
 } from '../fixtures/localSupabase';
-import { aprovarQuestaoPorIA, residuosDaProveniencia } from '../fixtures/proveniencia';
+import { residuosDaProveniencia } from '../fixtures/proveniencia';
 
 // Prompt 21-D — desbloquear o fluxo humano de revisão no CMS.
 //
@@ -16,6 +16,11 @@ import { aprovarQuestaoPorIA, residuosDaProveniencia } from '../fixtures/proveni
 // vínculo questão -> material; (3) vinculação de fonte por UUID bruto, sem
 // busca/campos evidenciais completos, e sem associação de referência de
 // material sem matching automático.
+//
+// QUEST-1 (D-18): os cenários do vínculo questão -> material e da referência
+// de material saíram deste arquivo — o editor do vínculo e a aba de materiais
+// não aparecem mais na Área Editorial (interruptor em
+// src/config/materiaisNaTela.ts). Ficam o painel de revisão e o seletor de fonte.
 
 const MATERIAL_PREFIX = 'e2e-21d-';
 const SOURCE_PREFIX = 'e2e-21d-src-';
@@ -32,41 +37,6 @@ async function openEditorialArea(page: Page) {
   await page.locator('#btn-user-profile-menu').click();
   await page.getByRole('menuitem', { name: 'Área Editorial / CMS' }).click();
   await expect(page.getByRole('button', { name: /Publicar rascunhos/ })).toBeVisible();
-}
-
-function insertDraftMaterialWithReference(title: string): { materialId: string; referenceId: string } {
-  const seed = getSeedIds();
-  const fullTitle = `${MATERIAL_PREFIX}${title}`;
-  const materialId = psqlLocal(
-    `insert into public.materials (discipline_id, theme_id, title, subtitle, mode, study_lens, estimated_read_time_minutes, author, tags, provenance, source, license) ` +
-      `values ('${seed.disciplineId}', '${seed.themeId}', '${fullTitle}', 'Material de teste 21-D', 'mecanismos', 'fisiopatologia', 3, 'E2E', array['e2e'], 'e2e-21d', 'fixture', 'uso interno') ` +
-      `returning id;`
-  )
-    .split('\n')[0]
-    .trim();
-  psqlLocal(
-    `insert into public.material_sections (material_id, sort_order, title, mechanism_tag, content, key_takeaways) ` +
-      `values ('${materialId}', 1, 'Seção de teste 21-D', 'Fisiopatologia', 'Conteúdo de teste.', array['ponto']);`
-  );
-  const referenceId = psqlLocal(
-    `insert into public.material_references (material_id, citation_text, sort_order) ` +
-      `values ('${materialId}', 'Referência de teste 21-D sem fonte curada', 0) returning id;`
-  )
-    .split('\n')[0]
-    .trim();
-  return { materialId, referenceId };
-}
-
-function insertSecondDraftMaterial(title: string): string {
-  const seed = getSeedIds();
-  const fullTitle = `${MATERIAL_PREFIX}${title}`;
-  return psqlLocal(
-    `insert into public.materials (discipline_id, theme_id, title, subtitle, mode, study_lens, estimated_read_time_minutes, author, tags, provenance, source, license) ` +
-      `values ('${seed.disciplineId}', '${seed.themeId}', '${fullTitle}', 'Material alvo de vínculo', 'mecanismos', 'fisiopatologia', 3, 'E2E', array['e2e'], 'e2e-21d', 'fixture', 'uso interno') ` +
-      `returning id;`
-  )
-    .split('\n')[0]
-    .trim();
 }
 
 function insertDraftQuestion(stem: string): string {
@@ -169,120 +139,6 @@ test.describe('CMS — fluxo humano de revisão (21-D)', () => {
     await expect(reviewButton).toBeFocused();
   });
 
-  test('vínculo material/seção: troca, remoção ("Sem material") e cancelamento não escreve', async ({ page }) => {
-    const admin = await createTestUser({
-      emailLocalPart: `cms21d-b-${Date.now()}`,
-      password: 'senha-teste-123',
-      role: 'admin',
-      status: 'active',
-    });
-    cleanup.push(() => deleteTestUser(admin.id));
-    const questionId = insertDraftQuestion('Questão vínculo');
-    const targetMaterialId = insertSecondDraftMaterial('Material alvo do vínculo');
-    cleanup.push(() => deleteE2EFixtures());
-
-    await login(page, admin);
-    await openEditorialArea(page);
-    await page.getByRole('button', { name: 'Questões Comentadas', exact: false }).click();
-
-    const row = page.locator(`#admin-question-${questionId}`);
-    const links = () =>
-      psqlLocal(`select coalesce(string_agg(material_id::text, ',' order by sort_order), '') from public.question_materials where question_id = '${questionId}';`);
-    const chooseMaterial = async (title: string) => {
-      await row.locator(`#link-materials-${questionId}-search`).fill(title);
-      await row.getByRole('button', { name: new RegExp(`^${title}`) }).click();
-    };
-    await row.getByRole('button', { name: 'Vínculo' }).click();
-
-    // Cancelar sem salvar não escreve nada.
-    await chooseMaterial(`${MATERIAL_PREFIX}Material alvo do vínculo`);
-    await row.getByRole('button', { name: 'Cancelar' }).click();
-    expect(links()).toBe('');
-
-    // Escolher e salvar: só o vínculo muda (a linha da questão permanece igual).
-    const before = psqlLocal(
-      `select discipline_id::text, theme_id::text, question_stem, status from public.questions where id = '${questionId}';`
-    );
-    await row.getByRole('button', { name: 'Vínculo' }).click();
-    await chooseMaterial(`${MATERIAL_PREFIX}Material alvo do vínculo`);
-    await row.getByRole('button', { name: 'Salvar vínculo' }).click();
-    await expect(page.getByText('Vínculo com material atualizado.')).toBeVisible();
-
-    await expect.poll(links).toBe(targetMaterialId);
-    await expect(row.getByTestId(`admin-question-materials-${questionId}`)).toContainText('Material alvo do vínculo');
-    const after = psqlLocal(
-      `select discipline_id::text, theme_id::text, question_stem, status from public.questions where id = '${questionId}';`
-    );
-    expect(after).toBe(before);
-
-    // Tirar o material deixa a questão sem vínculo.
-    //
-    // O aviso do salvamento ANTERIOR tem o mesmo texto e fica 3,5 s na tela.
-    // Sem esperar ele sumir, o toBeVisible() abaixo passava na hora, olhando o
-    // aviso velho, e a leitura do banco corria antes de o segundo salvamento
-    // terminar — falhou assim no CI em 2026-09-23 (passava na máquina local,
-    // mais rápida). Esperar sumir + ler o banco com expect.poll fecha a corrida.
-    await expect(page.getByText('Vínculo com material atualizado.')).toBeHidden();
-    await row.getByRole('button', { name: 'Vínculo' }).click();
-    await row.getByRole('button', { name: `Remover ${MATERIAL_PREFIX}Material alvo do vínculo` }).click();
-    await row.getByRole('button', { name: 'Salvar vínculo' }).click();
-    await expect(page.getByText('Vínculo com material atualizado.')).toBeVisible();
-    await expect.poll(links).toBe('');
-    await expect(row.getByTestId(`admin-question-materials-${questionId}`)).toHaveText('Sem material');
-  });
-
-  // Até a 43-B o vínculo entrava no hash e congelava com a questão publicada.
-  // Desde então ele fica fora do conteúdo atestado: ajustável sem despublicar,
-  // e a aprovação continua valendo.
-  test('vínculo de questão publicada pode ser ajustado sem invalidar a aprovação', async ({ page }) => {
-    const admin = await createTestUser({
-      emailLocalPart: `cms21d-c-${Date.now()}`,
-      password: 'senha-teste-123',
-      role: 'admin',
-      status: 'active',
-    });
-    cleanup.push(() => deleteTestUser(admin.id));
-    const questionId = insertDraftQuestion('Questão publicada vínculo bloqueado');
-    const targetMaterialId = insertSecondDraftMaterial('Material alvo bloqueado');
-    cleanup.push(() => deleteE2EFixtures());
-
-    await login(page, admin);
-    await openEditorialArea(page);
-    await page.getByRole('button', { name: 'Questões Comentadas', exact: false }).click();
-
-    const row = page.locator(`#admin-question-${questionId}`);
-
-    // Aprova uma revisão mínima (fluxo já provado em 23-B) para poder publicar.
-    await row.getByRole('button', { name: 'Revisão' }).click();
-    const panel = page.locator('#provenance-review-panel');
-    await panel.getByRole('button', { name: 'Criar primeira revisão' }).click();
-    await panel.getByPlaceholder('Texto do claim').fill('Síntese de teste 21-D.');
-    await panel.getByPlaceholder(/Localização estável/).fill('question_stem');
-    await panel.getByRole('button', { name: 'Adicionar', exact: true }).click();
-    await panel.getByRole('button', { name: 'Aprovar', exact: true }).click();
-    await panel.getByRole('button', { name: 'Atestar — Aprovar revisão' }).click();
-    await expect(panel).toHaveAttribute('data-provenance-status', 'aprovado_para_esta_versao', { timeout: 10_000 });
-    await page.locator('#provenance-review-close').click();
-
-    // 44-H2: questão nova só é publicada com a revisão de IA "apto" do conteúdo atual (fixture: o que o servidor grava).
-    cleanup.push(aprovarQuestaoPorIA(questionId));
-
-    await row.getByRole('button', { name: 'Publicar', exact: true }).click();
-    await expect(row).toContainText('publicada', { timeout: 10_000 });
-
-    await row.getByRole('button', { name: 'Vínculo' }).click();
-    await row.locator(`#link-materials-${questionId}-search`).fill(`${MATERIAL_PREFIX}Material alvo bloqueado`);
-    await row.getByRole('button', { name: new RegExp(`^${MATERIAL_PREFIX}Material alvo bloqueado`) }).click();
-    await row.getByRole('button', { name: 'Salvar vínculo' }).click();
-
-    await expect(page.getByText('Vínculo com material atualizado.')).toBeVisible({ timeout: 10_000 });
-    await expect
-      .poll(() => psqlLocal(`select coalesce(string_agg(material_id::text, ','), '') from public.question_materials where question_id = '${questionId}';`))
-      .toBe(targetMaterialId);
-    expect(psqlLocal(`select status from public.questions where id = '${questionId}';`)).toBe('published');
-    expect(psqlLocal(`select app.has_current_approved_revision(null, '${questionId}'::uuid);`)).toBe('t');
-  });
-
   test('seletor de fonte pesquisável (título e DOI) com campos evidenciais completos; vínculo aparece na lista', async ({
     page,
   }) => {
@@ -335,43 +191,5 @@ test.describe('CMS — fluxo humano de revisão (21-D)', () => {
         `where r.question_id = '${questionId}' and cs.source_id = '${sourceId}';`
     );
     expect(linked).toBe('contextualizes|indirectly_reported|p. 42');
-  });
-
-  test('referência de material sem fonte curada: associação explícita preserva texto/ordem/URL', async ({ page }) => {
-    const admin = await createTestUser({
-      emailLocalPart: `cms21d-e-${Date.now()}`,
-      password: 'senha-teste-123',
-      role: 'admin',
-      status: 'active',
-    });
-    cleanup.push(() => deleteTestUser(admin.id));
-    const { materialId, referenceId } = insertDraftMaterialWithReference('Material com referência solta');
-    const sourceId = insertSource('ref', 'Fonte curada de teste 21-D para referência');
-    cleanup.push(() => deleteE2EFixtures());
-
-    await login(page, admin);
-    await openEditorialArea(page);
-
-    const row = page.locator(`[data-compendium-row-id="${materialId}"]`);
-    await expect(row).toBeVisible();
-    await row.getByRole('button', { name: 'Editar' }).click();
-    await row.getByText('Referências').click();
-
-    const panel = page.locator('#material-references-panel');
-    await expect(panel).toBeVisible();
-    await expect(panel.getByText('Referência de teste 21-D sem fonte curada')).toBeVisible();
-
-    const sourceInput = panel.locator('input[placeholder*="Buscar fonte"]');
-    await sourceInput.fill('Fonte curada de teste 21-D');
-    await expect(panel.getByText('Fonte curada de teste 21-D para referência')).toBeVisible({ timeout: 10_000 });
-    await panel.getByText('Fonte curada de teste 21-D para referência').click();
-    await panel.getByRole('button', { name: 'Associar' }).click();
-
-    await expect(panel.getByText('Referência associada à fonte.')).toBeVisible();
-
-    const stored = psqlLocal(
-      `select citation_text || '|' || sort_order::text || '|' || source_id from public.material_references where id = '${referenceId}';`
-    );
-    expect(stored).toBe(`Referência de teste 21-D sem fonte curada|0|${sourceId}`);
   });
 });

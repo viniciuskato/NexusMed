@@ -35,6 +35,8 @@ autorais ficam fora das telas de estudo, de forma reversível) e a produção ed
 está encerrada. Onde este arquivo ou outro documento falar de
 material, trecho, ciclo material ⇄ questões ou produção de conteúdo, vale a
 D-18 (`docs/operacao/DECISIONS.md`).
+O interruptor da QUEST-1 é `MATERIAIS_NA_TELA` em `src/config/materiaisNaTela.ts`
+(`false` hoje; `true` traz as telas de material de volta, sem mexer no banco).
 
 ## Leia primeiro, nesta ordem
 

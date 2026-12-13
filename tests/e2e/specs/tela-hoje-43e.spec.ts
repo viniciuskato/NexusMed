@@ -13,8 +13,9 @@ import {
 
 // Unidade 43-E, ajustada na PAINEL-2 (D-14), contra o Supabase local de verdade: a antiga tela "Hoje" deixou de
 // existir e o Início é a entrada do estudante ativo (sem tirar do reload a restauração da última tela, 22-A).
-// Abre pelo menu, mostra "Continuar lendo" e o atalho "Testar o que li" — cada um levando à tela certa — e, sem
-// rede, avisa e nunca afirma número nenhum. (Os cards para hoje saíram na CORTE-1, D-14.)
+// Abre pelo menu e, sem rede, avisa e nunca afirma número nenhum. (Os cards para hoje saíram na CORTE-1, D-14.)
+// QUEST-1 (D-18): "Continuar lendo", "Minha leitura", "Testar o que li" e a Biblioteca saíram do Início e do menu
+// com os materiais; o material e a leitura deste spec são só dados de apoio (fixture), que o Início não mostra.
 
 const STEM_PREFIX = 'e2e-43e-';
 
@@ -93,7 +94,7 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
     await expect(page.locator('#nav-dashboard')).toHaveAttribute('aria-current', 'page');
     await expect(page).toHaveURL(/#\/dashboard$/);
-    await expect(page.getByRole('button', { name: 'Testar o que li' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Testar o que li' })).toHaveCount(0);
     await expect(page.getByText(/(?<!\p{L})(cards?|cartões|cartão)(?!\p{L})/iu)).toHaveCount(0);
     for (const antigo of ['#nav-today', '#nav-resources', '#dock-nav-today', '#dock-nav-resources']) {
       await expect(page.locator(antigo)).toHaveCount(0);
@@ -101,14 +102,14 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     await expect(page.getByText(/^Hoje$|Meu desempenho/)).toHaveCount(0);
   });
 
-  test('o menu é Início, Biblioteca e Questões (topo e celular), cabe sem rolagem lateral e o logotipo volta ao Início', async ({
+  test('o menu é Início e Questões (topo e celular; QUEST-1: sem Biblioteca), cabe sem rolagem lateral e o logotipo volta ao Início', async ({
     page,
   }) => {
     const student = await criarEstudante('menu');
     await login(page, student);
 
-    await expect(page.locator('#header-main-nav').getByRole('button')).toHaveText(['Início', 'Biblioteca', 'Questões']);
-    await expect(page.locator('#mobile-floating-dock').getByRole('button')).toHaveText(['Início', 'Biblioteca', 'Questões']);
+    await expect(page.locator('#header-main-nav').getByRole('button')).toHaveText(['Início', 'Questões']);
+    await expect(page.locator('#mobile-floating-dock').getByRole('button')).toHaveText(['Início', 'Questões']);
 
     await page.locator('#nav-questions').click();
     await expect(page.locator('#nav-questions')).toHaveAttribute('aria-current', 'page');
@@ -118,7 +119,7 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     await expect(page.locator('#nav-dashboard')).toHaveAttribute('aria-current', 'page');
 
     // O logotipo também leva ao Início.
-    await page.locator('#nav-compendiums').click();
+    await page.locator('#nav-questions').click();
     await expect(inicio(page)).toHaveCount(0);
     await page.getByRole('button', { name: /NexusMed/ }).first().click();
     await expect(inicio(page)).toBeVisible();
@@ -140,7 +141,7 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
       expect(sobra.pagina, `rolagem lateral em ${largura}px`).toBeLessThanOrEqual(0);
     }
 
-    // Celular: o dock tem os três botões e a tela cabe na largura, sem rolagem lateral.
+    // Celular: o dock tem os dois botões e a tela cabe na largura, sem rolagem lateral.
     await page.setViewportSize({ width: 360, height: 740 });
     await page.locator('#dock-nav-questions').click();
     await expect(inicio(page)).toHaveCount(0);
@@ -174,7 +175,7 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     await outraAba.close();
   });
 
-  test('"Continuar lendo" e "Testar o que li": cada botão do Início leva à tela certa, e a resposta aparece em Questões de residência', async ({
+  test('QUEST-1: com material lido e questão ligada a ele, o Início não mostra leitura nem "Testar o que li"; a resposta aparece em Questões de residência', async ({
     page,
   }) => {
     const t = `${Date.now()}`;
@@ -189,40 +190,25 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
 
     await login(page, student);
     await expect(inicio(page)).toBeVisible();
+    await expect(page.locator('#painel-erros-total')).toBeVisible();
 
-    // O material lido aparece em "Minha leitura" como "Lido"; "Continuar lendo" só aparece depois de abrir o
-    // material (a sessão de leitura é do aparelho).
-    // (A lista começa em "Falta ler", que esconde o material já lido: "Todos" o mostra.)
-    const linhaDoMaterial = page.locator(`[data-material-leitura]`).filter({ hasText: titulo });
-    await expect(linhaDoMaterial).toHaveCount(0);
-    await bloco(page, 'leitura').getByRole('button', { name: 'Todos' }).click();
-    await expect(linhaDoMaterial).toContainText('Lido');
+    // Nada de material no Início: sem "Minha leitura", sem "Continuar lendo", sem "Testar o que li", sem "Retomar".
+    await expect(bloco(page, 'leitura')).toHaveCount(0);
+    await expect(bloco(page, 'continuar')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Continuar lendo' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Testar o que li' })).toHaveCount(0);
+    await expect(page.getByText(titulo)).toHaveCount(0);
+    await expect(page.getByTitle(/Retomar leitura/)).toHaveCount(0);
 
-    // Abre o material pela lista.
-    await linhaDoMaterial.click();
-    // Espera o leitor montar: é ele que grava a sessão de leitura.
-    await expect(page.getByRole('heading', { name: 'Seção de teste 22-A' }).first()).toBeVisible({ timeout: 15_000 });
-    await page.locator('#nav-dashboard').click();
-    const continuar = page.getByRole('region', { name: 'Continuar lendo' });
-    await expect(continuar).toContainText(titulo);
-    await expect(continuar).toContainText('Você parou em: Seção de teste 22-A');
-    await continuar.getByRole('button', { name: 'Continuar de onde parei' }).click();
-    await expect(inicio(page)).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Seção de teste 22-A' }).first()).toBeVisible({ timeout: 15_000 });
-
-    // Testar o que li: abre o modal da 43-C com o material lido.
-    await page.locator('#nav-dashboard').click();
-    await page.getByRole('region', { name: 'Atalhos' }).getByRole('button', { name: 'Testar o que li' }).click();
-    const modal = page.getByRole('dialog', { name: 'Testar o que li' });
-    await expect(modal.getByRole('checkbox', { name: titulo })).toBeChecked();
-    await expect(modal.getByText('1 questão disponível')).toBeVisible();
-    await modal.getByRole('button', { name: 'Começar' }).click();
-    const cartao = page.locator('[data-answer-origin]').first();
-    await expect(cartao).toContainText(`${STEM_PREFIX}cobra o material lido`);
+    // A questão ligada ao material segue em Questões, sem botão para o material.
+    await page.locator('#painel-fazer-questoes').click();
+    const cartao = page.locator('[data-answer-origin]').filter({ hasText: `${STEM_PREFIX}cobra o material lido` }).first();
+    await expect(cartao).toBeVisible({ timeout: 15_000 });
+    await expect(cartao.getByRole('button', { name: /Biblioteca/ })).toHaveCount(0);
     await cartao.getByText('Certa', { exact: true }).first().click();
     await cartao.getByRole('button', { name: 'Confirmar Resposta' }).click();
     await expect(cartao).toHaveAttribute('data-answer-origin', 'session', { timeout: 15_000 });
+    await expect(cartao.getByRole('button', { name: /Revisar Conteúdo na Biblioteca/ })).toHaveCount(0);
 
     // De volta ao Início: a resposta certa já conta em "Questões de residência" (1 respondida, 100%).
     await page.locator('#nav-dashboard').click();
@@ -235,7 +221,8 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     test.setTimeout(90_000);
     const student = await criarEstudante('rede');
     await login(page, student);
-    await expect(page.locator('#painel-leitura-total')).toBeVisible();
+    // QUEST-1: sem o bloco "Minha leitura", o número que prova a carga é o dos erros.
+    await expect(page.locator('#painel-erros-total')).toBeVisible();
 
     await page.locator('#nav-questions').click();
     await expect(page.getByRole('heading', { name: 'Banco de Questões Médicas' })).toBeVisible();
@@ -245,13 +232,12 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     // O cliente do Supabase tenta algumas vezes antes de desistir: o aviso aparece depois de alguns segundos.
     await expect(inicio(page)).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Sem conexão' })).toHaveCount(1, { timeout: 30_000 });
-    await expect(page.locator('#painel-leitura-total')).toHaveCount(0);
     await expect(page.locator('#painel-erros-total')).toHaveCount(0);
     await expect(page.locator('#painel-acerto-geral')).toHaveCount(0);
 
     await page.unroute('**/rest/v1/**');
     await page.getByRole('button', { name: 'Tentar agora' }).click();
-    await expect(page.locator('#painel-leitura-total')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#painel-erros-total')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('status').filter({ hasText: 'Sem conexão' })).toHaveCount(0);
   });
 });

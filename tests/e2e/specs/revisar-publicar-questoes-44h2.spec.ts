@@ -30,7 +30,7 @@ async function abrirEnvioDeQuestoes(page: Page) {
   await page.locator('#btn-user-profile-menu').click();
   await page.locator('#nav-enviar-material').click();
   await expect(page.locator('#enviar-material-view')).toBeVisible();
-  await page.locator('#enviar-modo-questoes').click();
+  // QUEST-1 (D-18): a tela de envio abre direto em questões (a aba de material saiu).
   await expect(page.getByRole('heading', { name: /Novo envio de questões|Corrigir o envio/ })).toBeVisible();
 }
 
@@ -158,7 +158,7 @@ test.describe('Questões: revisão por IA e publicação pelo veredito (44-H2)',
     await item.getByRole('button', { name: 'Abrir as questões publicadas' }).click();
 
     // RESID-1 (D-14): das 2 publicadas, só a de banca real (ENARE 2024) aparece; a autoral, sem banca nem ano, fica fora da tela.
-    await expect(page.locator('#questions-testar-scope')).toContainText('1 questão dos materiais');
+    await expect(page.locator('#questions-testar-scope')).toContainText('Questões do envio: 1 questão');
     const card = page.locator('[data-answer-origin]').first();
     await expect(card.getByTestId('selo-da-questao')).toHaveText('Revisado por IA — ainda não lido por uma pessoa');
     await card.getByText('Obstrutivo', { exact: false }).first().click();
@@ -179,7 +179,7 @@ test.describe('Questões: revisão por IA e publicação pelo veredito (44-H2)',
       ),
     ).toBe(`${autor.id}|aberto`);
 
-    // 5. O admin vê o erro da questão na Área Editorial, junto dos de material, e o marca como resolvido.
+    // 5. O admin vê o erro da questão na Área Editorial (QUEST-1: só os de questão aparecem) e o marca como resolvido.
     const contextoAdmin = await browser.newContext();
     cleanup.push(() => contextoAdmin.close());
     const paginaAdmin = await contextoAdmin.newPage();

@@ -333,7 +333,7 @@ Caderno pessoal: P11 — conta e sessão (45-F) — PR #112
 - **Concluídas** (as que mudaram de estado; a lista completa está na tabela
   da seção 13): 44-B, 44-D, 44-E, 44-F, 44-G, 44-H1, 44-H2, 45-F, 45-H, 46-E.
 - **Canceladas:** 45-K (o #97 foi fechado); 44-A e 44-C2 (D-18, 13/12/2026).
-- **Pronta:** QUEST-1 (D-18). **Planejada:** QUEST-2 (D-18).
+- **Em PR:** QUEST-1 (D-18). **Planejada:** QUEST-2 (D-18).
 - **Planejadas, sem congelamento da D-7:** 45-I (com a parte
   LGPD, AUD-30.3 e 30.4, pendente), 46-A, 46-D.
   46-B segue em andamento e a 46-C segue esperando a P-2.
@@ -949,7 +949,7 @@ questões, simulados ou o caderno de erros além de tirar a ligação com o
 material; indicar livro ou diretriz no erro (D-18, item 2); a página "Como
 escrever questões", que fica como está até o dono decidir.
 **Depende de.** Nada.
-**Estado.** Pronta (pedida pelo dono em 13/12/2026).
+**Estado.** Em PR (pedida pelo dono em 13/12/2026).
 
 ### QUEST-2 — Remover o código de materiais (D-18)
 
@@ -1619,7 +1619,7 @@ conflitam aqui. "Publicado" significa em produção
 | RESID-1 | Concluída | #126 | — |
 | IMPORT-2 | Concluída | #127 | — |
 | PAINEL-2 | Concluída | #128 | — |
-| QUEST-1 | Pronta (D-18) | — | — |
+| QUEST-1 | Em PR (D-18) | — | — |
 | QUEST-2 | Planejada (D-18) | — | — |
 | EVID-1 | Concluída; sai das telas com a QUEST-1 (D-18) | #129 | — |
 | 45-A | Concluída; correções da revisão do #76 no #81 | #74, #76, #81 | 24/09 (parte 2: migration depois do merge — INC-2026-004); correções: 25/09 (INC-2026-005) |

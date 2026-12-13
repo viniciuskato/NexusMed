@@ -37,6 +37,7 @@ import { useAutoRetry } from '../../hooks/useAutoRetry';
 import { errosDasQuestoes, respostasDasQuestoes } from '../../utils/questoesDeResidencia';
 import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { contagemDosErros } from '../../utils/errosDoCaderno';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 
 interface IntegratedCadernoErrosProps {
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
@@ -306,7 +307,9 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
             Diagnóstico e Correção de Falhas Clínicas
           </h1>
           <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-            Seus erros são seu maior ativo de aprendizagem. Compreenda a causa raiz de cada resposta incorreta, converta pontos cegos em revisão e estude a teoria correspondente na Biblioteca Médica.
+            {MATERIAIS_NA_TELA
+              ? 'Seus erros são seu maior ativo de aprendizagem. Compreenda a causa raiz de cada resposta incorreta, converta pontos cegos em revisão e estude a teoria correspondente na Biblioteca Médica.'
+              : 'Seus erros são seu maior ativo de aprendizagem. Compreenda a causa raiz de cada resposta incorreta e converta pontos cegos em revisão.'}
           </p>
         </div>
 
@@ -349,7 +352,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
       </div>
 
       {/* ── KPIs do Caderno de Erros ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+      <div className={`grid grid-cols-2 ${MATERIAIS_NA_TELA ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3.5`}>
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] elev-xs space-y-1">
           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
             Total Catalogado
@@ -386,17 +389,20 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
           </span>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] elev-xs space-y-1">
-          <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            Conexão com Biblioteca
-          </span>
-          <p className="text-2xl font-black text-teal-600 dark:text-teal-400 tabular-nums">
-            100%
-          </p>
-          <span className="text-[11px] text-teal-700 dark:text-teal-300 font-medium block">
-            Links diretos e ABNT
-          </span>
-        </div>
+        {/* D-18 (QUEST-1): sem materiais na tela, não há ligação com a Biblioteca para medir. */}
+        {MATERIAIS_NA_TELA && (
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] elev-xs space-y-1">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              Conexão com Biblioteca
+            </span>
+            <p className="text-2xl font-black text-teal-600 dark:text-teal-400 tabular-nums">
+              100%
+            </p>
+            <span className="text-[11px] text-teal-700 dark:text-teal-300 font-medium block">
+              Links diretos e ABNT
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ── Diagnóstico Metacognitivo de Causas Raiz ── */}
@@ -481,8 +487,11 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
 
           let prescription = {
             title: 'Prescrição de Estudo: Reforço Teórico Imediato',
-            text: 'Mais de 40% das suas incorreções decorrem de conceitos ou diretrizes não consolidados. Antes de fazer novas baterias de questões, priorize os Compêndios Teóricos e revisite a fisiopatologia básica.',
-            badge: 'Foco: Biblioteca & Diretrizes',
+            // D-18 (QUEST-1): sem materiais na tela, a prescrição não manda para os compêndios nem para a Biblioteca.
+            text: MATERIAIS_NA_TELA
+              ? 'Mais de 40% das suas incorreções decorrem de conceitos ou diretrizes não consolidados. Antes de fazer novas baterias de questões, priorize os Compêndios Teóricos e revisite a fisiopatologia básica.'
+              : 'Mais de 40% das suas incorreções decorrem de conceitos ou diretrizes não consolidados.',
+            badge: MATERIAIS_NA_TELA ? 'Foco: Biblioteca & Diretrizes' : 'Foco: Reforço Teórico',
             color: 'border-amber-400/40 bg-amber-500/10 text-amber-900 dark:text-amber-200',
           };
 
@@ -614,8 +623,9 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
           {filteredMistakes.map(({ answer, question }) => {
             const disc = disciplines.find((d) => d.id === question.disciplineId);
             const th = themes.find((t) => t.id === question.themeId);
-            const comp = compendiums.find((c) => c.id === question.compendiumRefId);
-            const compId = comp?.id || question.compendiumRefId;
+            // D-18 (QUEST-1): sem materiais na tela, o erro não leva a material nem a trecho.
+            const comp = MATERIAIS_NA_TELA ? compendiums.find((c) => c.id === question.compendiumRefId) : undefined;
+            const compId = MATERIAIS_NA_TELA ? comp?.id || question.compendiumRefId : undefined;
             const log = errorLogsByQuestion[question.id];
             const reasonKey = log?.errorReason || answer.errorReason || 'lacuna_teorica';
             const reason = reasonConfig[reasonKey] || reasonConfig.lacuna_teorica;

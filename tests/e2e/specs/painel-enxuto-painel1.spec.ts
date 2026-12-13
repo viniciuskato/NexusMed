@@ -18,6 +18,8 @@ import {
 // lendo", "Minha leitura", "Questões de residência", "Erros para revisar" e os atalhos —, cabe em 360px e em 1280px
 // sem rolagem lateral, e o caderno de erros fica a um botão dele. Sem cartões, sequência de dias, nível/XP, desafios,
 // conquistas, Missão nem Passagem de Plantão.
+// QUEST-1 (D-18): "Continuar lendo" e "Minha leitura" saíram com os materiais; o material e a leitura deste spec
+// ficam como dados de apoio (fixture), que o Início não mostra.
 
 const STEM = 'e2e-painel1-questao';
 
@@ -114,18 +116,17 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
       await page.setViewportSize({ width: largura, height: altura });
       await page.locator(largura === 360 ? '#dock-nav-dashboard' : '#nav-dashboard').click();
       await expect(page.locator('#painel-view')).toBeVisible();
-      await expect(page.locator('#painel-leitura-total')).toBeVisible();
+      await expect(page.locator('#painel-erros-total')).toBeVisible();
 
-      // Sem leitura aberta não há "Continuar lendo".
-      await expect(page.locator('#painel-view [data-painel-bloco]')).toHaveCount(4);
+      // QUEST-1: sem "Continuar lendo" nem "Minha leitura".
+      await expect(page.locator('#painel-view [data-painel-bloco]')).toHaveCount(3);
       await expect(page.locator('#painel-view [data-painel-bloco] h2')).toHaveText([
-        'Minha leitura',
         'Questões de residência',
         'Erros para revisar',
         'Atalhos',
       ]);
       await expect(page.getByText(/(?<!\p{L})(cartões|cartão)(?!\p{L})|dias seguidos|Missão|Passagem de Plant|Acurácia/iu)).toHaveCount(0);
-      await expect(page.locator('#painel-leitura-total')).toHaveText(/^Você leu 0 de \d+ partes?$/);
+      await expect(page.locator('#painel-leitura-total')).toHaveCount(0);
       await expect(bloco(page, 'questoes')).toContainText(/Nenhuma questão respondida ainda|Ainda não há questões de residência publicadas\./);
       await expect(page.locator('#painel-erros-total')).toHaveText('Nenhum erro para revisar.');
       await expect(page.getByRole('button', { name: 'Abrir caderno de erros' })).toBeVisible();
@@ -141,7 +142,7 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
     }
   });
 
-  test('com dados: leitura, acerto geral, por disciplina, por banca, evolução e erros vêm do servidor; o caderno de erros abre pelo botão', async ({
+  test('com dados: acerto geral, por disciplina, por banca, evolução e erros vêm do servidor; o caderno de erros abre pelo botão', async ({
     page,
   }, testInfo) => {
     const seed = getSeedIds();
@@ -177,15 +178,12 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
     await login(page, student);
     await expect(page.locator('#painel-view')).toBeVisible();
 
-    // Minha leitura: o material com 1 de 2 seções.
-    const linha = page.locator('[data-material-leitura]').filter({ hasText: titulo });
-    await expect(linha).toContainText('Lendo — 50%');
-    await expect(page.locator('#painel-leitura-total')).toHaveText(/^Você leu \d+ de \d+ partes?$/);
-    // O filtro começa em "Falta ler", que mantém o que está em andamento; "Todos" também o mostra.
-    await expect(bloco(page, 'leitura').getByRole('button', { name: 'Falta ler' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(linha).toBeVisible();
-    await bloco(page, 'leitura').getByRole('button', { name: 'Todos' }).click();
-    await expect(linha).toBeVisible();
+    // QUEST-1: o material lido (1 de 2 seções) não aparece no Início: sem "Minha leitura" nem "Continuar lendo".
+    await expect(page.locator('#painel-acerto-geral')).toBeVisible();
+    await expect(bloco(page, 'leitura')).toHaveCount(0);
+    await expect(page.locator('#painel-leitura-total')).toHaveCount(0);
+    await expect(page.locator('[data-material-leitura]')).toHaveCount(0);
+    await expect(page.getByText(titulo)).toHaveCount(0);
 
     // Questões de residência: 3 respondidas, 67%, na banca E2E e na disciplina do seed.
     await expect(page.locator('#painel-acerto-geral')).toHaveText('67%');
@@ -226,9 +224,5 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
     await expect(page.locator('#nav-dashboard')).toHaveAttribute('aria-current', 'page');
     await page.getByRole('button', { name: 'Início', exact: true }).first().click();
     await expect(page.locator('#painel-view')).toBeVisible();
-
-    // O clique no material abre o leitor.
-    await linha.click();
-    await expect(page.getByText('Seção de teste 22-A').first()).toBeVisible({ timeout: 15_000 });
   });
 });

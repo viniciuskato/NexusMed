@@ -40,15 +40,18 @@ test.describe('Navegação pelo histórico do navegador', () => {
     await expect(page.getByRole('heading', { name: 'Banco de Questões Médicas' })).toBeVisible();
     await expect(page).toHaveURL(/#\/questions$/);
 
-    await page.locator('#nav-compendiums').click();
-    await expect(page.locator('#nav-compendiums')).toHaveAttribute('aria-current', 'page');
+    // QUEST-1 (D-18): a Biblioteca saiu do menu; o segundo destino agora é o Início.
+    await page.locator('#nav-dashboard').click();
+    await expect(page.locator('#nav-dashboard')).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveURL(/#\/dashboard$/);
 
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Banco de Questões Médicas' })).toBeVisible();
     await expect(page).toHaveURL(/#\/questions$/);
 
     await page.goForward();
-    await expect(page.locator('#nav-compendiums')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#nav-dashboard')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#painel-view')).toBeVisible();
   });
 
   test('link direto para uma tela abre essa tela depois do login', async ({ page }) => {
@@ -79,6 +82,27 @@ test.describe('Navegação pelo histórico do navegador', () => {
       await expect(page.locator('#painel-view')).toBeVisible();
       await expect(page).toHaveURL(/#\/dashboard$/);
       await expect(page.locator('#app-load-error')).toHaveCount(0);
+    });
+  }
+
+  // QUEST-1 (D-18): a Biblioteca, a leitura e "Como escrever um material" saíram das telas; um link salvo
+  // para elas cai no Início (também para o admin, que antes abria "Como escrever um material").
+  for (const tela of ['compendiums', 'compendium-reader', 'como-escrever-material']) {
+    test(`link salvo para #/${tela} (material fora das telas, QUEST-1) cai no Início, sem erro`, async ({ page }) => {
+      const admin = await createTestUser({
+        emailLocalPart: `nav-material-${tela}-${Date.now()}`,
+        password: 'senha-teste-123',
+        role: 'admin',
+        status: 'active',
+      });
+      cleanup.push(() => deleteTestUser(admin.id));
+
+      await login(page, admin, `/#/${tela}`);
+      await expect(page.locator('#painel-view')).toBeVisible();
+      await expect(page).toHaveURL(/#\/dashboard$/);
+      await expect(page.locator('#app-load-error')).toHaveCount(0);
+      await expect(page.locator('#nav-compendiums')).toHaveCount(0);
+      await expect(page.locator('#dock-nav-compendiums')).toHaveCount(0);
     });
   }
 

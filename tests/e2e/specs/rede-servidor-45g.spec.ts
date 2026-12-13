@@ -17,8 +17,9 @@ import { createTestUser, deleteTestUser, getSeedIds, psqlLocal, type CreatedTest
 // Cada teste abre um contexto de navegador novo (é o "aparelho novo"). Rede
 // simulada com `page.route` na API REST (nunca `context.setOffline`, que
 // bloquearia a própria página — ver offline-queue.spec.ts).
-
-const SEED_MATERIAL_TITLE = 'Insuficiência Cardíaca — Visão Geral (Seed)';
+//
+// QUEST-1 (D-18): os cenários da seção lida e do leitor sem rede saíram — o
+// leitor não abre mais (interruptor em src/config/materiaisNaTela.ts).
 
 async function login(page: Page, user: CreatedTestUser) {
   await page.goto('/');
@@ -36,13 +37,6 @@ async function logout(page: Page) {
 
 async function openQuestionsBank(page: Page) {
   await page.locator('#dock-nav-questions').click();
-}
-
-async function openSeedMaterial(page: Page) {
-  await page.locator('#dock-nav-compendiums').click();
-  await page.getByRole('button', { name: 'Modo árvore' }).click();
-  await page.getByRole('button', { name: SEED_MATERIAL_TITLE, exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Fisiopatologia Básica' }).first()).toBeVisible({ timeout: 15_000 });
 }
 
 /** Derruba (ou devolve) a API REST do Supabase — inteira ou só um caminho — para esta página. */
@@ -95,32 +89,6 @@ test.describe('45-G — sem rede a tela avisa; com rede o estado é o do servido
       .toBe(0);
   });
 
-  test('aparelho novo: seção lida em outro aparelho aparece lida, e clicar desmarca', async ({ page }) => {
-    const { materialId } = getSeedIds();
-    const sectionId = psqlLocal(`select id from public.material_sections where material_id = '${materialId}' order by sort_order limit 1;`);
-    psqlLocal(
-      `insert into public.reading_progress (user_id, material_id, read_section_ids, percent) values ('${user.id}', '${materialId}', array['${sectionId}']::uuid[], 100);`
-    );
-
-    await login(page, user);
-    await openSeedMaterial(page);
-    const lida = page.getByRole('button', { name: 'Lida', exact: true }).first();
-    await expect(lida).toBeEnabled({ timeout: 10_000 });
-
-    await lida.click();
-
-    await expect(page.getByRole('button', { name: 'Marcar lida', exact: true }).first()).toBeVisible();
-    await expect
-      .poll(
-        () =>
-          psqlLocal(
-            `select coalesce(array_length(read_section_ids, 1), 0) from public.reading_progress where user_id = '${user.id}' and material_id = '${materialId}';`
-          ),
-        { timeout: 15_000 }
-      )
-      .toBe('0');
-  });
-
   test('sem conexão com o servidor, a lista de questões avisa uma vez e carrega sozinha quando ela volta', async ({ page }) => {
     await login(page, user);
     await setRestReachable(page, false);
@@ -130,19 +98,6 @@ test.describe('45-G — sem rede a tela avisa; com rede o estado é o do servido
 
     // O servidor volta; o navegador nunca disparou "online" (a rede do aparelho
     // não caiu). A tela tenta de novo sozinha.
-    await setRestReachable(page, true);
-    await expect(offlineNotice(page)).toHaveCount(0, { timeout: 20_000 });
-  });
-
-  test('o material aberto não some quando a rede cai: o leitor avisa uma vez e segue mostrando o texto', async ({ page }) => {
-    await login(page, user);
-    // O material já foi carregado pelo app; a rede cai antes de abrir o leitor.
-    await setRestReachable(page, false);
-    await openSeedMaterial(page);
-
-    await expect(offlineNotice(page)).toHaveCount(1, { timeout: 15_000 });
-    await expect(page.getByText('Texto demonstrativo de seção para fins de teste local.').first()).toBeVisible();
-
     await setRestReachable(page, true);
     await expect(offlineNotice(page)).toHaveCount(0, { timeout: 20_000 });
   });

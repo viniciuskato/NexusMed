@@ -4,6 +4,7 @@ import { FileUp, X, CheckCircle2, AlertTriangle, Upload } from 'lucide-react';
 import { Compendium, Discipline, Question, QuestionMaterialLink, Theme } from '../../types';
 import { SafeMarkdown, parseInline } from '../common/SafeMarkdown';
 import { QuestionMaterialLinksEditor } from './QuestionMaterialLinksEditor';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { questionsRepository } from '../../repositories/QuestionsRepository';
 import { getErrorMessage } from '../../utils/errorMessage';
 import {
@@ -662,17 +663,20 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
               })}
             </div>
 
-            <div className="p-3.5 rounded-xl border border-stone-200 dark:border-[#243452]">
-              <QuestionMaterialLinksEditor
-                htmlId="import-questions-lot-materials"
-                label="Materiais cobrados por este lote"
-                helperText="Valem para as questões do arquivo que não citam material em “Materiais cobertos” (as que citam, com ou sem seção, ficam com o que o arquivo diz). Ajuste por questão depois, pelo botão Vínculo na lista de questões. Sem material escolhido, as questões entram sem vínculo."
-                compendiums={compendiums}
-                value={lotLinks}
-                onChange={setLotLinks}
-                withoutSections
-              />
-            </div>
+            {/* D-18 (QUEST-1): sem materiais na tela, o lote não oferece ligar as questões a material. */}
+            {MATERIAIS_NA_TELA && (
+              <div className="p-3.5 rounded-xl border border-stone-200 dark:border-[#243452]">
+                <QuestionMaterialLinksEditor
+                  htmlId="import-questions-lot-materials"
+                  label="Materiais cobrados por este lote"
+                  helperText="Valem para as questões do arquivo que não citam material em “Materiais cobertos” (as que citam, com ou sem seção, ficam com o que o arquivo diz). Ajuste por questão depois, pelo botão Vínculo na lista de questões. Sem material escolhido, as questões entram sem vínculo."
+                  compendiums={compendiums}
+                  value={lotLinks}
+                  onChange={setLotLinks}
+                  withoutSections
+                />
+              </div>
+            )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-stone-200 dark:border-[#243452]">
               <button

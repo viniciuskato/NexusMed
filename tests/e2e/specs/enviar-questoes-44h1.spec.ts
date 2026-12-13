@@ -17,6 +17,9 @@ import { loteParaEnvio, questaoParaEnvio } from '../fixtures/questoesParaEnvio';
 // só é aceito com o arquivo aceito pelo importador; fica guardado com o autor
 // certo, no estado inicial, com os materiais escolhidos; só o autor (e admin) o
 // vê. Nada é revisado nem publicado aqui (44-H2).
+//
+// QUEST-1 (D-18): a tela de envio abre sempre em questões e se chama "Enviar
+// questões" (menu e título); não há mais o botão da aba Questões/Material.
 
 async function login(page: Page, user: CreatedTestUser, path = '/') {
   await page.goto(path);
@@ -100,9 +103,9 @@ test.describe('Como escrever e enviar questões (44-H1)', () => {
     expect(revisar).toContain('"APTO PARA ENVIAR"');
     expect(revisar).toContain('=== PADRÃO NEXUSMED DE QUESTÕES — FIM ===');
 
-    // O link do fluxo leva a "Enviar material", já na aba de questões.
+    // O link do fluxo leva à tela de envio, já em questões (QUEST-1: ela se chama "Enviar questões").
     await page.getByRole('button', { name: 'Enviar material, na aba Questões' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Enviar material' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Enviar questões' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Novo envio de questões' })).toBeVisible();
   });
 
@@ -116,8 +119,7 @@ test.describe('Como escrever e enviar questões (44-H1)', () => {
     const totalDeQuestoesAntes = psqlLocal('select count(*) from public.questions;');
 
     await login(page, student);
-    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar material');
-    await page.locator('#enviar-modo-questoes').click();
+    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar questões');
     await expect(page.locator('#envio-questoes-resultado')).toContainText('Cole o texto ou carregue o arquivo');
     await expect(page.locator('#btn-enviar-questoes')).toBeDisabled();
 
@@ -158,8 +160,7 @@ test.describe('Como escrever e enviar questões (44-H1)', () => {
     const { disciplina, tema } = catalogoDoSeed();
     const student = await novoUsuario('q-pend', 'admin');
     await login(page, student);
-    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar material');
-    await page.locator('#enviar-modo-questoes').click();
+    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar questões');
 
     const texto = [
       questaoParaEnvio(1, { disciplina, tema, materiais: 'Material que não existe' }),
@@ -189,7 +190,7 @@ test.describe('Como escrever e enviar questões (44-H1)', () => {
     }
 
     await login(page, a);
-    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar material');
+    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar questões');
     await expect(page.locator('#meus-envios-lista')).toContainText(tituloA);
     await expect(page.locator('#meus-envios-lista')).not.toContainText(tituloB);
 
@@ -197,7 +198,7 @@ test.describe('Como escrever e enviar questões (44-H1)', () => {
     cleanup.push(() => contextoB.close());
     const paginaB = await contextoB.newPage();
     await login(paginaB, b);
-    await abrirPeloMenu(paginaB, '#nav-enviar-material', 'Enviar material');
+    await abrirPeloMenu(paginaB, '#nav-enviar-material', 'Enviar questões');
     await expect(paginaB.locator('#meus-envios-lista')).toContainText(tituloB);
     await expect(paginaB.locator('#meus-envios-lista')).not.toContainText(tituloA);
     await expect(paginaB.locator('body')).not.toContainText(tituloA);
@@ -226,14 +227,11 @@ test.describe('Como escrever e enviar questões (44-H1)', () => {
       psqlLocal(`insert into public.question_submissions (author_id, title, content_md) values ('${student.id}', 'Esperando ${i} ${tag}', '## Questão 1');`);
     }
     await login(page, student);
-    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar material');
-    await page.locator('#enviar-modo-questoes').click();
+    await abrirPeloMenu(page, '#nav-enviar-material', 'Enviar questões');
     await page.locator('#envio-questoes-texto').fill(loteParaEnvio(1, { disciplina, tema, materiais: `${MATERIAL_PREFIX}limite-${tag}` }));
     await expect(page.locator('#envio-questoes-resultado')).toContainText('Arquivo aceito');
     await expect(page.locator('#envio-questoes-fila-cheia')).toContainText('3 envios esperando revisão');
     await expect(page.locator('#btn-enviar-questoes')).toBeDisabled();
-    // A fila é uma só (44-H2): 3 esperando, de material e de questões somados. A aba de material trava também.
-    await page.locator('#enviar-modo-material').click();
-    await expect(page.locator('#envio-fila-cheia')).toContainText('3 envios esperando revisão');
+    // QUEST-1 (D-18): a aba de material saiu da tela; a conferência da fila nela saiu junto.
   });
 });

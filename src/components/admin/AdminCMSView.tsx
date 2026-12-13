@@ -65,6 +65,7 @@ const CREATE_NEW_THEME = '__create_new_theme__';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { useScrollMemory } from '../../hooks/useScrollMemory';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 
 interface AdminProfileRow {
   id: string;
@@ -100,7 +101,9 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     'compendiums' | 'questions' | 'users' | 'feedback' | 'envios' | 'erros' | 'database'
   >('admin_active_tab', 'compendiums');
   // A aba "Flashcards SRS" saiu (CORTE-1, D-14): quem a deixou salva volta para Conteúdos.
-  const activeTab = (abaSalva as string) === 'flashcards' ? 'compendiums' : abaSalva;
+  const abaSemFlashcards = (abaSalva as string) === 'flashcards' ? 'compendiums' : abaSalva;
+  // D-18 (QUEST-1): sem materiais na tela, a aba de Conteúdos não existe; quem a tinha salva cai em Questões.
+  const activeTab = !MATERIAIS_NA_TELA && abaSemFlashcards === 'compendiums' ? 'questions' : abaSemFlashcards;
   useScrollMemory(`admin:${activeTab}`);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [highlightedQuestionId, setHighlightedQuestionId] = useState<string | null>(null);
@@ -225,7 +228,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   };
 
   const handleOpenFeedbackTarget = (item: UserFeedback) => {
-    if (item.materialId) {
+    if (MATERIAIS_NA_TELA && item.materialId) {
       const comp = compendiums.find((c) => c.id === item.materialId);
       if (comp) {
         setActiveTab('compendiums');
@@ -847,17 +850,20 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
       {/* ── Navigation Tabs ────────────────────────────────────────── */}
       <div className="flex items-center gap-2 border-b border-stone-200 dark:border-[#243452] pb-3 text-xs font-bold overflow-x-auto no-scrollbar">
-        <button
-          onClick={() => setActiveTab('compendiums')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            activeTab === 'compendiums'
-              ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
-              : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>Conteúdos & Mecanismos ({compendiums.length})</span>
-        </button>
+        {/* D-18 (QUEST-1): a aba de materiais só existe com materiais na tela. */}
+        {MATERIAIS_NA_TELA && (
+          <button
+            onClick={() => setActiveTab('compendiums')}
+            className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+              activeTab === 'compendiums'
+                ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
+                : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Conteúdos & Mecanismos ({compendiums.length})</span>
+          </button>
+        )}
 
         <button
           onClick={() => setActiveTab('questions')}
@@ -905,7 +911,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           }`}
         >
           <Inbox className="w-4 h-4" />
-          <span>Envios (material e questões)</span>
+          <span>{MATERIAIS_NA_TELA ? 'Envios (material e questões)' : 'Envios de questões'}</span>
         </button>
 
         <button
@@ -961,7 +967,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       {/* ══════════════════════════════════════════════════════════════ */}
       {/* ── TAB: COMPENDIUMS & MECANISMOS ─────────────────────────── */}
       {/* ══════════════════════════════════════════════════════════════ */}
-      {activeTab === 'compendiums' && (
+      {MATERIAIS_NA_TELA && activeTab === 'compendiums' && (
         <div className="space-y-6">
           <div className="flex items-center justify-between bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
             <div>
@@ -2179,13 +2185,16 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   ) : null}
                 </div>
                 <p className="text-stone-600 dark:text-slate-400 font-medium line-clamp-1">{q.questionStem}</p>
-                <p className="text-[11px] text-stone-500 dark:text-slate-400" data-testid={`admin-question-materials-${q.id}`}>
-                  {questionMaterialIds(q).length === 0
-                    ? 'Sem material'
-                    : `Materiais cobrados: ${questionMaterialIds(q)
-                        .map((id) => compendiums.find((c) => c.id === id)?.title ?? 'material indisponível')
-                        .join(' · ')}`}
-                </p>
+                {/* D-18 (QUEST-1): o vínculo da questão com material só aparece com materiais na tela. */}
+                {MATERIAIS_NA_TELA && (
+                  <p className="text-[11px] text-stone-500 dark:text-slate-400" data-testid={`admin-question-materials-${q.id}`}>
+                    {questionMaterialIds(q).length === 0
+                      ? 'Sem material'
+                      : `Materiais cobrados: ${questionMaterialIds(q)
+                          .map((id) => compendiums.find((c) => c.id === id)?.title ?? 'material indisponível')
+                          .join(' · ')}`}
+                  </p>
+                )}
               </div>
 
               {/* Ações — linha própria e com flex-wrap: numa questão (4
@@ -2204,16 +2213,18 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     <ShieldCheck className="w-3.5 h-3.5" />
                     <span>Revisão</span>
                   </button>
-                  <button
-                    onClick={() =>
-                      editingLinkQuestionId === q.id ? handleCancelQuestionLink() : handleOpenQuestionLink(q)
-                    }
-                    className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-600 dark:text-stone-300 font-semibold flex items-center gap-1 transition-colors"
-                    title="Materiais que esta questão cobra, com seção opcional (não altera enunciado, alternativas, gabarito nem status, e vale também para questão publicada)"
-                  >
-                    <Link className="w-3.5 h-3.5" />
-                    <span>Vínculo</span>
-                  </button>
+                  {MATERIAIS_NA_TELA && (
+                    <button
+                      onClick={() =>
+                        editingLinkQuestionId === q.id ? handleCancelQuestionLink() : handleOpenQuestionLink(q)
+                      }
+                      className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-600 dark:text-stone-300 font-semibold flex items-center gap-1 transition-colors"
+                      title="Materiais que esta questão cobra, com seção opcional (não altera enunciado, alternativas, gabarito nem status, e vale também para questão publicada)"
+                    >
+                      <Link className="w-3.5 h-3.5" />
+                      <span>Vínculo</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
                     className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-colors ${
@@ -2240,7 +2251,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 </div>
               </div>
 
-              {editingLinkQuestionId === q.id && (
+              {MATERIAIS_NA_TELA && editingLinkQuestionId === q.id && (
                 <div className="flex flex-wrap items-end gap-2 p-3 rounded-lg bg-stone-50 dark:bg-[#0B1424] border border-stone-200 dark:border-[#243452]">
                   <div className="min-w-[260px] flex-1">
                     <QuestionMaterialLinksEditor
@@ -2534,7 +2545,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     {f.status === 'resolvido' ? 'Resolvido' : 'Pendente'}
                   </span>
                   <span className="font-bold text-stone-900 dark:text-slate-100">{f.title}</span>
-                  {(f.questionId || f.materialId) && (
+                  {(f.questionId || (MATERIAIS_NA_TELA && f.materialId)) && (
                     <button
                       onClick={() => handleOpenFeedbackTarget(f)}
                       className="text-[11px] text-teal-700 dark:text-teal-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"

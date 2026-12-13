@@ -4,9 +4,6 @@ import {
   deleteTestUser,
   getSeedIds,
   countQuestionReactions,
-  countNotesForMaterial,
-  getNoteText,
-  getReadingProgress,
   countSimulationRows,
   type CreatedTestUser,
 } from '../fixtures/localSupabase';
@@ -48,13 +45,11 @@ async function secondDeviceLoggedIn(browser: Browser, user: CreatedTestUser): Pr
   return page;
 }
 
-// PAINEL-2: os acervos (Biblioteca, Questões) são botões do dock.
-async function goToResource(page: Page, id: 'compendiums' | 'questions') {
-  await page.locator(`#dock-nav-${id}`).click();
-}
-
+// PAINEL-2: Questões é botão do dock. QUEST-1 (D-18): a Biblioteca saiu das
+// telas, e com ela os cenários de anotação de compêndio e de seção lida deste
+// arquivo (o leitor não abre mais; as RPCs seguem cobertas no pgTAP).
 async function goToQuestionsBank(page: Page) {
-  await goToResource(page, 'questions');
+  await page.locator('#dock-nav-questions').click();
 }
 
 test.describe('Reação/nota/progresso de leitura — duas abas da mesma conta', () => {
@@ -92,70 +87,6 @@ test.describe('Reação/nota/progresso de leitura — duas abas da mesma conta',
     await expect
       .poll(() => countQuestionReactions(user.id, seed.questionId), { timeout: 15_000 })
       .toBe(1); // upsert por (user_id, question_id) — nunca 2 linhas, mesmo com 2 abas gravando ao mesmo tempo
-    await page2.context().close();
-  });
-
-  test('duas abas editam a mesma anotação de compêndio quase ao mesmo tempo: funde, nunca duplica nem perde as duas edições', async ({ page, browser }) => {
-    await login(page, user);
-    await goToResource(page, 'compendiums');
-    await page.getByText('Insuficiência Cardíaca — Visão Geral (Seed)', { exact: true }).first().click();
-    await page.getByRole('button', { name: 'Anotações pessoais' }).click();
-    const textarea = page.locator('textarea');
-    await expect(textarea).toBeVisible({ timeout: 10_000 });
-    await textarea.fill('Anotação da aba 1 — hipertrofia excêntrica.');
-
-    const page2 = await secondDeviceLoggedIn(browser, user);
-    await goToResource(page2, 'compendiums');
-    await page2.getByText('Insuficiência Cardíaca — Visão Geral (Seed)', { exact: true }).first().click();
-    await page2.getByRole('button', { name: 'Anotações pessoais' }).click();
-    const textarea2 = page2.locator('textarea');
-    await expect(textarea2).toBeVisible({ timeout: 10_000 });
-    await textarea2.fill('Anotação da aba 2 — remodelamento ventricular.');
-
-    await Promise.all([
-      page.getByRole('button', { name: 'Salvar anotação' }).click(),
-      page2.getByRole('button', { name: 'Salvar anotação' }).click(),
-    ]);
-
-    await expect
-      .poll(() => countNotesForMaterial(seed.materialId, user.id), { timeout: 15_000 })
-      .toBe(1); // nunca 2 linhas — schema garante 1 nota por (usuário, alvo)
-
-    await expect
-      .poll(() => getNoteText(seed.materialId, user.id), { timeout: 15_000 })
-      .not.toBeNull();
-    const finalText = getNoteText(seed.materialId, user.id) ?? '';
-    expect(finalText.length).toBeGreaterThan(0);
-    // Nenhuma das duas edições pode ter sido silenciosamente descartada: ou o
-    // servidor aceitou uma delas por completo (texto igual a uma das duas), ou
-    // fundiu as duas (upsert_note/mergeConflictingNoteText) e o texto final
-    // contém ambos os fragmentos.
-    const containsTab1 = finalText.includes('aba 1');
-    const containsTab2 = finalText.includes('aba 2');
-    expect(containsTab1 || containsTab2).toBe(true);
-    await page2.context().close();
-  });
-
-  test('duas abas marcam a mesma seção como lida quase ao mesmo tempo: idempotente, sem corromper o percentual', async ({ page, browser }) => {
-    await login(page, user);
-    await goToResource(page, 'compendiums');
-    await page.getByText('Insuficiência Cardíaca — Visão Geral (Seed)', { exact: true }).first().click();
-    const markReadBtn = page.getByRole('button', { name: /Marcar lida|Lida/ }).first();
-    await expect(markReadBtn).toBeVisible({ timeout: 10_000 });
-
-    const page2 = await secondDeviceLoggedIn(browser, user);
-    await goToResource(page2, 'compendiums');
-    await page2.getByText('Insuficiência Cardíaca — Visão Geral (Seed)', { exact: true }).first().click();
-    const markReadBtn2 = page2.getByRole('button', { name: /Marcar lida|Lida/ }).first();
-    await expect(markReadBtn2).toBeVisible({ timeout: 10_000 });
-
-    await Promise.all([markReadBtn.click(), markReadBtn2.click()]);
-
-    await expect
-      .poll(() => getReadingProgress(seed.materialId, user.id)?.percent ?? -1, { timeout: 15_000 })
-      .toBe(100); // seed tem 1 única seção — marcá-la lida (mesmo em duas abas) sempre converge para 100%
-    const progress = getReadingProgress(seed.materialId, user.id);
-    expect(progress?.readSectionIds).toHaveLength(1); // nunca duplica a seção no array por causa da corrida
     await page2.context().close();
   });
 });

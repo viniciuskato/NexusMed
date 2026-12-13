@@ -11,6 +11,7 @@ import { useDialogA11y } from '../hooks/useDialogA11y';
 import { parseInline } from './common/SafeMarkdown';
 import { HighlightedText } from './common/HighlightedText';
 import { searchMaterials, type MaterialSearchResult } from '../repositories/MaterialSearchRepository';
+import { MATERIAIS_NA_TELA } from '../config/materiaisNaTela';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -74,7 +75,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   useEffect(() => {
     latestSearchKeyRef.current = searchKey;
-    if (!isOpen || !searchKey) return;
+    // D-18 (QUEST-1): sem materiais na tela, a busca não procura materiais.
+    if (!MATERIAIS_NA_TELA || !isOpen || !searchKey) return;
     const timer = setTimeout(() => {
       searchMaterials(trimmedQuery, { disciplineId: disciplineId || undefined, onlyUnread }).then(
         (results) => {
@@ -88,7 +90,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     return () => clearTimeout(timer);
   }, [isOpen, searchKey, trimmedQuery, disciplineId, onlyUnread]);
 
-  const materialStatus: 'idle' | 'loading' | 'done' | 'error' = !searchKey
+  const materialStatus: 'idle' | 'loading' | 'done' | 'error' = !MATERIAIS_NA_TELA || !searchKey
     ? 'idle'
     : materialSearch?.key !== searchKey
     ? 'loading'
@@ -128,7 +130,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const totalResults =
     materialResults.length +
     results.questions.length;
-  const showCompendiums = activeFilter === 'all' || activeFilter === 'compendium';
+  const showCompendiums = MATERIAIS_NA_TELA && (activeFilter === 'all' || activeFilter === 'compendium');
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
@@ -187,18 +189,20 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           >
             Tudo ({totalResults})
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveFilter('compendium')}
-            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeFilter === 'compendium'
-                ? 'bg-teal-700 dark:bg-teal-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-[#142038]'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Conteúdos ({materialResults.length})</span>
-          </button>
+          {MATERIAIS_NA_TELA && (
+            <button
+              type="button"
+              onClick={() => setActiveFilter('compendium')}
+              className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                activeFilter === 'compendium'
+                  ? 'bg-teal-700 dark:bg-teal-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-[#142038]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Conteúdos ({materialResults.length})</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setActiveFilter('question')}
