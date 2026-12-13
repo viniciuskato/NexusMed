@@ -7,6 +7,16 @@ procedimentos vivem em `docs/operacao/`. Objetivo: uma sessão nova
 entender o presente e a próxima ação em até 10 minutos lendo este arquivo
 mais a porta de entrada abaixo.
 
+**Antes de iniciar desenvolvimento, revisão ou manutenção**, consulte a
+entrada da equipe na `main` (`adaptadores/desenvolvimento.md`), os
+protocolos `docs/dev-multiplataforma.md` e `docs/pr-seriado.md`,
+o `registry.json` e os contratos vigentes dos agentes convocados.
+Registre o SHA consultado fora do repositório público. Confira a
+`main` remota, as instruções aplicáveis e a tarefa. Se faltar acesso para
+confirmar uma regra necessária, informe a limitação e pare a ação afetada.
+Uma referência não concede autorização. Não publique checkpoints de
+sessão neste repositório, inclusive em issues, PRs e comentários.
+
 **O NexusMed é o caderno digital do dono (D-13, 03/10/2026), não um produto
 comercial:** só o dono publica, o revisor de IA aconselha, e material e
 questões se ligam pelo trecho do material (`docs/operacao/DECISIONS.md`, D-13).
@@ -28,10 +38,10 @@ produto) e a **sessão de materiais** (desde a D-15, os subagentes `medico-pesqu
 "Modelo D-7"; decisão: `DECISIONS.md`, D-7. Desde a D-8 (28/09), numa janela só: a diretoria é o agente `dev-senior`, a
 sessão de defeitos é o subagente `dev-junior` e a revisão é do subagente
 `dev-revisor` (`DECISIONS.md`, D-8). Desde a D-9 (29/09), com o "aprovado"
-do dono a um plano, a diretoria executa e publica tudo o que ele descreve
-(`DECISIONS.md`, D-9). Desde a D-12 (03/10), sem limite de publicações por
-dia nem proibição à noite (revisto pela D-12, 03/10: sem limite por dia nem
-horário), e a revisão dos envios da D-11 é feita pela equipe no Claude Code,
+do dono a um plano, a diretoria coordena sua execução e o merge
+condicionado. A D-17 restringe a publicação conforme o fluxo abaixo.
+Desde a D-12 (03/10), sem limite diário nem restrição de horário,
+a revisão dos envios da D-11 é feita pela equipe no Claude Code,
 com a cota da conta, sem API paga (`DECISIONS.md`, D-12).
 
 **Se você é a sessão de defeitos:** este arquivo,
@@ -342,12 +352,15 @@ seção "Armadilhas já descobertas".
   2026-09-18) — nunca push direto: cada push em `main` é um deploy real.
   Migration da qual o frontend depende é aplicada no remoto **antes** do
   merge. Detalhe em `docs/operacao/RUNBOOK.md`, seção 3.
-- **D-6 (25/09):** revisão com rótulo e check `revisado`, rótulo posto pela
-  sessão que revisou, nunca pela trilha (pelo dono só se o classificador
-  bloquear a sessão, depois do veredito postado no PR) (regras em
-  `docs/operacao/EXECUTOR_PROTOCOL.md`, "Revisão"; atualizar branch só com
-  merge, nunca rebase), merge por squash, no máximo duas trilhas e três PRs
-  esperando o dono, processo congelado até 09/10.
+- **Fila serial (D-17).** Uma unidade ativa e um PR aberto por vez.
+  Antes de delegar ou implementar, verifique a fila e a base conforme
+  [RUNBOOK, seção 0](docs/operacao/RUNBOOK.md).
+- **Revisão e publicação (D-8, D-9 e D-17).** O revisor independente
+  avalia o SHA exato. Só após o APROVADO a diretoria registra o veredito
+  e aplica o rótulo `revisado`. O dono aplica migrations remotas.
+  A diretoria mescla por squash preso ao SHA aprovado nas condições do
+  [RUNBOOK, seção 3](docs/operacao/RUNBOOK.md). Atualize branch apenas
+  por merge, nunca rebase.
 - **O diário de cada mudança é o PR**, não os documentos de operação.
   `PROJECT_STATE.md`/`TASKS.md`/`DECISIONS.md` registram estado presente,
   fila e decisões duráveis em poucas linhas, com link para o PR.
@@ -355,9 +368,8 @@ seção "Armadilhas já descobertas".
   generalizável; runbook guarda procedimento; teste/CI torna a prevenção
   executável.** Não duplicar a mesma narrativa entre camadas.
 - **Modelo D-7 (28/09): diretoria, sessão de defeitos e sessão de
-  materiais** — substitui as trilhas (23/09) e revê a D-6 acima no que fala
-  de trilhas, de PRs esperando, da meta e de "processo congelado até 09/10"
-  (09/10 passa a ser a revisão da D-7). O código vem da fila de defeitos e,
+  materiais** — substitui as antigas trilhas da D-6. A fila de publicação
+  segue a D-17. O código vem da fila de defeitos e,
   desde a D-10 (29/09) e a D-13 (03/10), das unidades do plano que o dono
   pede; todo PR é revisado por quem não o escreveu, antes do merge; a diretoria
   mescla o que está num plano que o dono aprovou (D-9). Modelo:

@@ -6,6 +6,23 @@
 > `docs/archive/diretoria/registro.md` / `docs/archive/` para o histórico
 > encerrado). Ordem cronológica, mais recente no topo.
 
+## 2026-12-12 — Fila serial e publicação de software (D-17)
+
+Uma unidade em execução e um PR aberto por vez, inclusive rascunhos
+e atualizações automáticas. O [RUNBOOK](RUNBOOK.md), seções 0 e 3,
+detalha as verificações da fila, da base e da publicação.
+
+Continuam valendo a revisão independente da D-8, o escopo de autorização
+da D-9 e a retirada dos limites de horário e quantidade diária pela
+D-12. A diretoria registra o veredito e aplica `revisado` em nome do
+revisor após APROVADO no SHA exato. Mescla por squash preso a esse SHA
+somente no escopo autorizado, com base conferida, checks verdes e sem
+bloqueios. O dono mantém migrations no remoto antes do merge, deploy
+manual, publicação de funções, segredos e configuração de serviços. A delegação anterior de
+migrations à diretoria e os antigos limites de PRs são históricos.
+Os critérios de publicação editorial permanecem inalterados.
+
+
 ## 2026-10-17 — Capítulo de livro aberto na internet vale como fonte do material (D-16)
 
 Origem: decisão do dono de 17/10/2026, na rodada de correções dos agentes. À pergunta "no material do NexusMed, um capítulo de livro aberto na internet (como os do NCBI Bookshelf) pode servir de fonte?", ele escolheu "Sim, se tiver endereço fixo (NBK, DOI ou PMCID)" (resposta "1B").
