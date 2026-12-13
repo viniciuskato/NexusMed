@@ -2,6 +2,7 @@ import React from 'react';
 import { LayoutDashboard, BookOpen, HelpCircle, Database, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { LastReadingSession } from '../../types';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 
 interface MobileBottomNavProps {
   activeView: string;
@@ -35,12 +36,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       icon: LayoutDashboard,
       isActive: activeView === 'dashboard' || activeView === 'errors',
     },
-    {
-      id: 'compendiums',
-      label: 'Biblioteca',
-      icon: BookOpen,
-      isActive: activeView === 'compendiums' || activeView === 'compendium-reader',
-    },
+    // D-18 (QUEST-1): sem materiais na tela, sem Biblioteca.
+    ...(MATERIAIS_NA_TELA
+      ? [
+          {
+            id: 'compendiums',
+            label: 'Biblioteca',
+            icon: BookOpen,
+            isActive: activeView === 'compendiums' || activeView === 'compendium-reader',
+          },
+        ]
+      : []),
     {
       id: 'questions',
       label: 'Questões',
@@ -65,7 +71,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <div className="fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-40 w-auto max-w-[94vw] flex flex-col items-center gap-2 pointer-events-none">
       {/* Pílula flutuante de retomada rápida quando fora do leitor */}
-      {lastReadingSession && !isReading && !isSimuladoSession && (
+      {MATERIAIS_NA_TELA && lastReadingSession && !isReading && !isSimuladoSession && (
         <button
           type="button"
           onClick={onResumeReading}

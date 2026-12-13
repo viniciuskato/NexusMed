@@ -949,7 +949,7 @@ questões, simulados ou o caderno de erros além de tirar a ligação com o
 material; indicar livro ou diretriz no erro (D-18, item 2); a página "Como
 escrever questões", que fica como está até o dono decidir.
 **Depende de.** Nada.
-**Estado.** Pronta (pedida pelo dono em 13/12/2026).
+**Estado.** Em PR (pedida pelo dono em 13/12/2026).
 
 ### QUEST-2 — Remover o código de materiais (D-18)
 
@@ -1619,7 +1619,7 @@ conflitam aqui. "Publicado" significa em produção
 | RESID-1 | Concluída | #126 | — |
 | IMPORT-2 | Concluída | #127 | — |
 | PAINEL-2 | Concluída | #128 | — |
-| QUEST-1 | Pronta (D-18) | — | — |
+| QUEST-1 | Em PR (D-18) | — | — |
 | QUEST-2 | Planejada (D-18) | — | — |
 | EVID-1 | Concluída; sai das telas com a QUEST-1 (D-18) | #129 | — |
 | 45-A | Concluída; correções da revisão do #76 no #81 | #74, #76, #81 | 24/09 (parte 2: migration depois do merge — INC-2026-004); correções: 25/09 (INC-2026-005) |

@@ -28,6 +28,7 @@ import {
 import { parentCandidates } from '../../utils/materialNavigation';
 import { ListaDeEnvios, type EnvioDaLista } from './ListaDeEnvios';
 import { EnviarQuestoesForm } from './EnviarQuestoesForm';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { EnviarImagemDoMaterial } from './EnviarImagemDoMaterial';
 
 // ============================================================================
@@ -74,7 +75,8 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
   onAbrirQuestoes,
 }) => {
   // 44-H1: a mesma tela envia material ou questões; "Meus envios" lista os dois tipos.
-  const [modo, setModo] = useState<'material' | 'questoes'>(modoInicial);
+  // D-18 (QUEST-1): sem materiais na tela, só o modo de questões existe.
+  const [modo, setModo] = useState<'material' | 'questoes'>(MATERIAIS_NA_TELA ? modoInicial : 'questoes');
   const [texto, setTexto] = useState('');
   const [nomeDoArquivo, setNomeDoArquivo] = useState('');
   const [avisoDoArquivo, setAvisoDoArquivo] = useState('');
@@ -134,8 +136,10 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
     (e) => e.status === 'aguardando_revisao' || e.status === 'em_revisao',
   ).length;
   // Os dois tipos numa lista só, do mais novo para o mais antigo.
+  // D-18 (QUEST-1): sem materiais na tela, a lista não mostra envios de material (eles seguem no banco).
   const todosOsEnvios = useMemo(
-    () => [...envios, ...enviosDeQuestoes].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    () =>
+      [...(MATERIAIS_NA_TELA ? envios : []), ...enviosDeQuestoes].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [envios, enviosDeQuestoes],
   );
   // A fila é uma só: 3 esperando por pessoa, material e questões somados (o banco é a autoridade).
@@ -285,14 +289,16 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
     <div id="enviar-material-view" className="space-y-8 max-w-4xl mx-auto">
       <header className="space-y-3">
         <h1 className="text-2xl sm:text-3xl font-bold font-serif-reading text-slate-900 dark:text-white">
-          Enviar material
+          {MATERIAIS_NA_TELA ? 'Enviar material' : 'Enviar questões'}
         </h1>
-        <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-          Cole ou carregue o arquivo .md do seu material, escrito no padrão do NexusMed. O envio só é liberado
-          quando o arquivo está aceito e sem pendência. Enviar não publica nada: o material fica na fila de
-          revisão.
-        </p>
-        {onAbrirComoEscrever && (
+        {MATERIAIS_NA_TELA && (
+          <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+            Cole ou carregue o arquivo .md do seu material, escrito no padrão do NexusMed. O envio só é liberado
+            quando o arquivo está aceito e sem pendência. Enviar não publica nada: o material fica na fila de
+            revisão.
+          </p>
+        )}
+        {MATERIAIS_NA_TELA && onAbrirComoEscrever && (
           <p className="text-sm text-slate-700 dark:text-slate-300">
             Ainda não tem o arquivo?{' '}
             <button
@@ -308,29 +314,31 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
         )}
       </header>
 
-      <div role="group" aria-label="O que você quer enviar" className="flex flex-wrap gap-2" id="enviar-modo">
-        {(
-          [
-            ['material', 'Material'],
-            ['questoes', 'Questões'],
-          ] as const
-        ).map(([valor, rotulo]) => (
-          <button
-            key={valor}
-            type="button"
-            id={`enviar-modo-${valor}`}
-            aria-pressed={modo === valor}
-            onClick={() => setModo(valor)}
-            className={`min-h-11 px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${
-              modo === valor
-                ? 'bg-teal-600 border-teal-600 text-white'
-                : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-            }`}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
+      {MATERIAIS_NA_TELA && (
+        <div role="group" aria-label="O que você quer enviar" className="flex flex-wrap gap-2" id="enviar-modo">
+          {(
+            [
+              ['material', 'Material'],
+              ['questoes', 'Questões'],
+            ] as const
+          ).map(([valor, rotulo]) => (
+            <button
+              key={valor}
+              type="button"
+              id={`enviar-modo-${valor}`}
+              aria-pressed={modo === valor}
+              onClick={() => setModo(valor)}
+              className={`min-h-11 px-4 py-2 rounded-xl border text-sm font-semibold cursor-pointer transition-colors ${
+                modo === valor
+                  ? 'bg-teal-600 border-teal-600 text-white'
+                  : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      )}
 
       {!envioDeMaterialDisponivel && (
         <p
@@ -636,7 +644,7 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
           envios={todosOsEnvios}
           disciplines={disciplines}
           themes={themes}
-          vazio="Você ainda não enviou nenhum material nem questões."
+          vazio={MATERIAIS_NA_TELA ? 'Você ainda não enviou nenhum material nem questões.' : 'Você ainda não enviou nenhuma questão.'}
           avisoDaFila={fraseDaEspera(situacao)}
           onCorrigir={corrigir}
           onTentarDeNovo={tentarDeNovo}

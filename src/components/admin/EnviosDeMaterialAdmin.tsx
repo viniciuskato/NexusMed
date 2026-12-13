@@ -12,6 +12,7 @@ import { useServerLoad } from '../../hooks/useServerLoad';
 import { ConnectionNotice } from '../common/ConnectionNotice';
 import { ListaDeEnvios, type EnvioDaLista } from '../material/ListaDeEnvios';
 import { publicarEnvioPeloAdmin } from '../../utils/publicarEnvioPeloAdmin';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 
 // Aba "Envios" da Área Editorial (44-E): todos os envios, de material e de
 // questões (44-H2). O revisor de IA só dá o parecer (44-F, D-12); desde a P8 o
@@ -30,7 +31,8 @@ export const EnviosDeMaterialAdmin: React.FC<EnviosDeMaterialAdminProps> = ({ di
   const [envios, setEnvios] = useState<Array<MaterialSubmission | QuestionSubmission>>([]);
   const { status, reload } = useServerLoad(async () => {
     const [materiais, questoes] = await Promise.all([
-      materialSubmissionsRepository.listAll(),
+      // D-18 (QUEST-1): sem materiais na tela, os envios de material não aparecem (seguem no banco).
+      MATERIAIS_NA_TELA ? materialSubmissionsRepository.listAll() : Promise.resolve<MaterialSubmission[]>([]),
       questionSubmissionsRepository.listAll(),
     ]);
     // Os dois tipos numa lista só, do mais novo para o mais antigo.
@@ -52,10 +54,10 @@ export const EnviosDeMaterialAdmin: React.FC<EnviosDeMaterialAdminProps> = ({ di
     <div id="admin-envios-de-material" className="space-y-4">
       <div className="bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
         <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">
-          Envios de material e de questões
+          {MATERIAIS_NA_TELA ? 'Envios de material e de questões' : 'Envios de questões'}
         </h3>
         <p className="text-[11px] text-stone-500 dark:text-slate-400">
-          Materiais e questões enviados pelo site, do mais novo para o mais antigo. O revisor de IA dá o parecer
+          {MATERIAIS_NA_TELA ? 'Materiais e questões enviados' : 'Questões enviadas'} pelo site, do mais novo para o mais antigo. O revisor de IA dá o parecer
           (o veredito e os achados), a cada 15 minutos, quando o computador do dono está ligado; ele só aconselha, e
           quem decide e publica é você. “Publicar” (ou “Aplicar atualização”) funciona com qualquer parecer e pede
           confirmação quando o parecer não é “apto”; sem “apto”, o conteúdo vai ao ar sem o selo “Revisado por IA”.
@@ -70,7 +72,7 @@ export const EnviosDeMaterialAdmin: React.FC<EnviosDeMaterialAdminProps> = ({ di
         mostrarAutor
         onAbrirMaterial={onAbrirMaterial}
         onPublicar={publicar}
-        vazio="Nenhum material nem questões foram enviados ainda."
+        vazio={MATERIAIS_NA_TELA ? 'Nenhum material nem questões foram enviados ainda.' : 'Nenhuma questão foi enviada ainda.'}
       />
     </div>
   );

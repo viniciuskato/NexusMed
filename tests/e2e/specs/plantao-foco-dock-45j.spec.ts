@@ -32,7 +32,8 @@ async function receivesTapAtCenter(target: Locator): Promise<boolean> {
   });
 }
 
-const DOCK_ITEMS = ['#dock-nav-dashboard', '#dock-nav-compendiums', '#dock-nav-questions'];
+// QUEST-1 (D-18): a Biblioteca saiu do dock; ficam Início e Questões.
+const DOCK_ITEMS = ['#dock-nav-dashboard', '#dock-nav-questions'];
 
 async function expectEveryDockItemReceivesTap(page: Page) {
   for (const selector of DOCK_ITEMS) {
@@ -71,11 +72,12 @@ test.describe('45-J — Plantão de Foco e menu inferior em tela estreita', () =
     const widget = page.getByRole('complementary', { name: 'Plantão de Foco' });
     await expect(widget).toBeVisible();
 
-    // Widget fechado (estado inicial): os três botões recebem o toque, e o
-    // clique em "Biblioteca" chega ao destino.
+    // Widget fechado (estado inicial): os botões recebem o toque, e o
+    // clique em "Questões" chega ao destino (QUEST-1: sem "Biblioteca" no dock).
+    await expect(page.locator('#dock-nav-compendiums')).toHaveCount(0);
     await expectEveryDockItemReceivesTap(page);
-    await page.locator('#dock-nav-compendiums').click();
-    await expect(page.getByRole('button', { name: 'Modo árvore' })).toBeVisible();
+    await page.locator('#dock-nav-questions').click();
+    await expect(page.getByRole('heading', { name: 'Banco de Questões Médicas' })).toBeVisible();
 
     // O widget é alcançável e abre.
     const openWidget = page.getByTitle('Abrir Plantão de Foco Clínico (Pomodoro)');

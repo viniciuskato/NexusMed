@@ -24,6 +24,7 @@ import { triggerCelebration, CELEBRATION_STREAK_LENGTH } from '../../services/ce
 import { ContextualFeedbackPopover } from '../feedback/ContextualFeedbackPopover';
 import { SeloDaQuestao, useSeloDaQuestao } from '../material/SeloDeRevisao';
 import { ReportarErroDaQuestao } from '../material/ReportarErroDoMaterial';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { ConnectionNotice } from '../common/ConnectionNotice';
 import { LoadStatus, loadStatusOf } from '../../services/connectivity';
 import { useAutoRetry } from '../../hooks/useAutoRetry';
@@ -529,25 +530,27 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           {selo && <SeloDaQuestao selo={selo} />}
 
           {/* Vínculo com material da biblioteca */}
-          {hasValidMaterial ? (
-            <button
-              type="button"
-              onClick={() => onOpenCompendium(compendiumIdToOpen, question.compendiumSectionId, question.id)}
-              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-              title="Abrir compêndio referenciado na biblioteca"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-              <span>Biblioteca: {matchedCompendium?.title || 'Material Vinculado'}</span>
-            </button>
-          ) : (
-            <span
-              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 inline-flex items-center gap-1.5"
-              title="Material teórico ainda pendente de catalogação na biblioteca"
-            >
-              <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              <span>Material: Pendente</span>
-            </span>
-          )}
+          {/* D-18 (QUEST-1): sem materiais na tela, a questão não mostra nem abre material. */}
+          {MATERIAIS_NA_TELA &&
+            (hasValidMaterial ? (
+              <button
+                type="button"
+                onClick={() => onOpenCompendium(compendiumIdToOpen, question.compendiumSectionId, question.id)}
+                className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                title="Abrir compêndio referenciado na biblioteca"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                <span>Biblioteca: {matchedCompendium?.title || 'Material Vinculado'}</span>
+              </button>
+            ) : (
+              <span
+                className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60 inline-flex items-center gap-1.5"
+                title="Material teórico ainda pendente de catalogação na biblioteca"
+              >
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span>Material: Pendente</span>
+              </span>
+            ))}
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -865,28 +868,30 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             )}
           </div>
 
-          {/* Vínculo de Conteúdo Teórico da Biblioteca */}
-          <div>
-            {hasValidMaterial ? (
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenCompendium(compendiumIdToOpen, question.compendiumSectionId, question.id)
-                }
-                className="w-full p-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center justify-center gap-2 elev-xs transition-colors cursor-pointer"
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>
-                  Revisar Conteúdo na Biblioteca: {matchedCompendium?.title || 'Abrir Compêndio'}
-                </span>
-              </button>
-            ) : (
-              <div className="w-full p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-medium flex items-center justify-center gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Material da Biblioteca: Pendente de Associação</span>
-              </div>
-            )}
-          </div>
+          {/* Vínculo de Conteúdo Teórico da Biblioteca (D-18, QUEST-1: só com materiais na tela) */}
+          {MATERIAIS_NA_TELA && (
+            <div>
+              {hasValidMaterial ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenCompendium(compendiumIdToOpen, question.compendiumSectionId, question.id)
+                  }
+                  className="w-full p-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center justify-center gap-2 elev-xs transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4" />
+                  <span>
+                    Revisar Conteúdo na Biblioteca: {matchedCompendium?.title || 'Abrir Compêndio'}
+                  </span>
+                </button>
+              ) : (
+                <div className="w-full p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-medium flex items-center justify-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Material da Biblioteca: Pendente de Associação</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Aviso automático de catalogação quando errou */}
           {isIncorrect && (

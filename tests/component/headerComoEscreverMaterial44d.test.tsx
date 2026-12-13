@@ -1,5 +1,10 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// QUEST-1 (D-18): este arquivo testa telas de material que ficam guardadas atrás do interruptor
+// `MATERIAIS_NA_TELA` (desligado em produção). Aqui ele vem ligado, para provar que `true` traz as
+// telas de volta como eram; o comportamento desligado está em `materiaisForaDaTela*Quest1.test.tsx`.
+vi.mock('../../src/config/materiaisNaTela', () => ({ MATERIAIS_NA_TELA: true }));
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
 // jsdom não tem ResizeObserver (usado pelo Header para a altura do cabeçalho).

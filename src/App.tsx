@@ -28,6 +28,7 @@ import {
 } from './utils/questoesDeResidencia';
 import { questionMatchesMaterialScope } from './utils/questionMaterials';
 import { jaEntrouNestaAba, marcarEntradaNestaAba } from './utils/navEntrada';
+import { MATERIAIS_NA_TELA } from './config/materiaisNaTela';
 
 registerSyncHandlers();
 
@@ -117,7 +118,13 @@ const ComoEscreverMaterialView = lazyWithReload(() => import('./components/mater
 // Início, ver a restauração de navegação abaixo. 'today' ("Hoje") e 'desempenho'
 // ("Meu desempenho") deixaram de ser telas: link ou estado salvo delas vira o Início.
 const VIEW_INICIAL = 'dashboard';
-const VIEWS_QUE_VIRARAM_O_INICIO: readonly string[] = ['today', 'desempenho'];
+// D-18 (QUEST-1): sem materiais na tela, a Biblioteca, a leitura e "Como escrever um material" também viram o Início.
+const VIEWS_DE_MATERIAL: readonly string[] = ['compendiums', 'compendium-reader', 'como-escrever-material'];
+const VIEWS_QUE_VIRARAM_O_INICIO: readonly string[] = [
+  'today',
+  'desempenho',
+  ...(MATERIAIS_NA_TELA ? [] : VIEWS_DE_MATERIAL),
+];
 const PERSISTED_VIEWS = [
   'dashboard',
   'compendiums',
@@ -163,7 +170,7 @@ function AuthenticatedApp() {
   // Deep-link / Context State
   const [selectedCompendiumId, setSelectedCompendiumId] = useState<string | null>(null);
   // 44-H1: qual aba de "Enviar material" abre (a de questões, quando se vem de "Como escrever questões").
-  const [modoDoEnvio, setModoDoEnvio] = useState<'material' | 'questoes'>('material');
+  const [modoDoEnvio, setModoDoEnvio] = useState<'material' | 'questoes'>(MATERIAIS_NA_TELA ? 'material' : 'questoes');
   const [selectedSectionId, setSelectedSectionId] = useState<string | undefined>(undefined);
   // Qual tela da Biblioteca estava ativa por último — 'reader' enquanto o
   // usuário está lendo um compêndio, mesmo depois de navegar temporariamente
@@ -201,7 +208,8 @@ function AuthenticatedApp() {
     if (VIEWS_DE_ENVIO.includes(view) && !canSendRef.current) return;
     // O menu "Enviar material" abre sempre na aba Material; quem quer a aba Questões a pede depois
     // ("Como escrever questões"), com setModoDoEnvio('questoes') logo em seguida.
-    if (view === 'enviar-material') setModoDoEnvio('material');
+    // D-18 (QUEST-1): sem materiais na tela, o envio abre sempre em Questões.
+    if (view === 'enviar-material') setModoDoEnvio(MATERIAIS_NA_TELA ? 'material' : 'questoes');
     // Navegar pelo menu principal é sempre uma saída explícita do escopo de um
     // material — sem isso, "Questões" no menu continuaria mostrando só as questões
     // do último material aberto, sem o usuário ter pedido esse recorte.
@@ -499,6 +507,8 @@ function AuthenticatedApp() {
 
   // Navigators
   const handleOpenCompendium = (compendiumId?: string, sectionId?: string, originQuestionId?: string) => {
+    // D-18 (QUEST-1): sem materiais na tela, nada abre material (os botões já não aparecem; isto cobre o resto).
+    if (!MATERIAIS_NA_TELA) return;
     if (
       activeView === 'questions' ||
       activeView === 'errors' ||
@@ -564,6 +574,7 @@ function AuthenticatedApp() {
   };
 
   const handleResumeReading = () => {
+    if (!MATERIAIS_NA_TELA) return;
     const session = StorageService.getLastReadingSession();
     if (session?.compendiumId) {
       handleOpenCompendium(session.compendiumId, session.sectionId);
@@ -709,12 +720,12 @@ function AuthenticatedApp() {
               lastReadingSession={lastReadingSession}
               onSelectView={handleSelectView}
               onOpenCompendium={(compendiumId, sectionId) => handleOpenCompendium(compendiumId, sectionId)}
-              onTestarOQueLi={() => setIsTestarOpen(true)}
+              onTestarOQueLi={MATERIAIS_NA_TELA ? () => setIsTestarOpen(true) : undefined}
               onImportarQuestoes={isAdmin ? handleAbrirImportarQuestoes : undefined}
             />
           )}
 
-          {activeView === 'compendiums' && (
+          {MATERIAIS_NA_TELA && activeView === 'compendiums' && (
             <CompendiumView
               compendiums={compendiums}
               disciplines={disciplines}
@@ -727,7 +738,7 @@ function AuthenticatedApp() {
             />
           )}
 
-          {activeView === 'compendium-reader' && !activeCompendium && (
+          {MATERIAIS_NA_TELA && activeView === 'compendium-reader' && !activeCompendium && (
             <div
               id="material-nao-encontrado"
               className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center max-w-lg mx-auto my-12 elev-md"
@@ -754,7 +765,7 @@ function AuthenticatedApp() {
             </div>
           )}
 
-          {activeView === 'compendium-reader' && activeCompendium && (
+          {MATERIAIS_NA_TELA && activeView === 'compendium-reader' && activeCompendium && (
             <CompendiumReader
               compendium={activeCompendium}
               compendiums={compendiums}
@@ -799,7 +810,7 @@ function AuthenticatedApp() {
               focusQuestionId={focusQuestionId}
               initialStatusFilter={filterStatusForQuestions}
               onClearScope={clearQuestionsScope}
-              returnToCompendiumContext={lastReadingSession}
+              returnToCompendiumContext={MATERIAIS_NA_TELA ? lastReadingSession : null}
               onReturnToCompendium={() => {
                 if (lastReadingSession) {
                   handleOpenCompendium(lastReadingSession.compendiumId, lastReadingSession.sectionId);
@@ -856,7 +867,7 @@ function AuthenticatedApp() {
           )}
 
           {/* 44-D: qualquer usuário ativo (o gate de status vem antes, no topo do componente) */}
-          {activeView === 'como-escrever-material' && isAdmin && (
+          {MATERIAIS_NA_TELA && activeView === 'como-escrever-material' && isAdmin && (
             <ComoEscreverMaterialView
               disciplines={disciplines}
               themes={themes}
@@ -887,9 +898,9 @@ function AuthenticatedApp() {
               themes={themes}
               compendiums={compendiums}
               modoInicial={modoDoEnvio}
-              onAbrirComoEscrever={() => handleSelectView('como-escrever-material')}
+              onAbrirComoEscrever={MATERIAIS_NA_TELA ? () => handleSelectView('como-escrever-material') : undefined}
               onAbrirComoEscreverQuestoes={() => handleSelectView('como-escrever-questoes')}
-              onAbrirMaterial={handleAbrirMaterialPublicado}
+              onAbrirMaterial={MATERIAIS_NA_TELA ? handleAbrirMaterialPublicado : undefined}
               onAbrirQuestoes={handleAbrirQuestoesPublicadas}
             />
           )}
@@ -939,7 +950,7 @@ function AuthenticatedApp() {
         activeView={activeView}
         onSelectView={handleSelectView}
         errorLogCount={errorCount}
-        lastReadingSession={activeView === VIEW_INICIAL ? null : lastReadingSession}
+        lastReadingSession={!MATERIAIS_NA_TELA || activeView === VIEW_INICIAL ? null : lastReadingSession}
         onResumeReading={handleResumeReading}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenCreateSimulado={() => setIsCreateSimuladoOpen(true)}
@@ -963,7 +974,7 @@ function AuthenticatedApp() {
         }}
       />
 
-      {isTestarOpen && (
+      {MATERIAIS_NA_TELA && isTestarOpen && (
         <TestarOQueLiModal
           compendiums={compendiums}
           themes={themes}

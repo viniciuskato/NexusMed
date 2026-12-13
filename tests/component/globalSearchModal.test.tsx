@@ -1,5 +1,10 @@
 import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+
+// QUEST-1 (D-18): este arquivo testa telas de material que ficam guardadas atrás do interruptor
+// `MATERIAIS_NA_TELA` (desligado em produção). Aqui ele vem ligado, para provar que `true` traz as
+// telas de volta como eram; o comportamento desligado está em `materiaisForaDaTela*Quest1.test.tsx`.
+vi.mock('../../src/config/materiaisNaTela', () => ({ MATERIAIS_NA_TELA: true }));
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Discipline } from '../../src/types';
 import type { MaterialSearchResult } from '../../src/repositories/MaterialSearchRepository';

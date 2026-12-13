@@ -18,6 +18,7 @@ import {
 import { ThemeMode } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { SyncStatusIndicator } from './common/SyncStatusIndicator';
+import { MATERIAIS_NA_TELA } from '../config/materiaisNaTela';
 import { Logo } from './common/Logo';
 import { BaixarCartoesAnki } from './conta/BaixarCartoesAnki';
 
@@ -77,7 +78,10 @@ export const Header: React.FC<HeaderProps> = ({
   // saíram.
   const navItems = [
     { id: 'dashboard', label: 'Início', icon: LayoutDashboard, activeAlso: ['errors'] },
-    { id: 'compendiums', label: 'Biblioteca', icon: BookOpen, activeAlso: ['compendium-reader'] },
+    // D-18 (QUEST-1): sem materiais na tela, sem Biblioteca.
+    ...(MATERIAIS_NA_TELA
+      ? [{ id: 'compendiums', label: 'Biblioteca', icon: BookOpen, activeAlso: ['compendium-reader'] }]
+      : []),
     { id: 'questions', label: 'Questões', icon: HelpCircle, activeAlso: ['simulados', 'simulado-session'] },
   ];
   const navButtonClass = (active: boolean) =>
@@ -288,20 +292,22 @@ export const Header: React.FC<HeaderProps> = ({
                   {/* P6 (03/10): só o dono (admin) envia material e questões; para os amigos o menu de envio não existe. */}
                   {isAdmin && (
                     <>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        id="nav-como-escrever-material"
-                        aria-current={activeView === 'como-escrever-material' ? 'page' : undefined}
-                        onClick={() => {
-                          onSelectView('como-escrever-material');
-                          setUserDropdownOpen(false);
-                        }}
-                        className="w-full text-left px-4 py-2 text-xs text-[#172033] dark:text-[#E5E7EB] hover:bg-slate-100 dark:hover:bg-[#182235] flex items-center gap-2 cursor-pointer"
-                      >
-                        <FilePenLine className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                        <span>Como escrever um material</span>
-                      </button>
+                      {MATERIAIS_NA_TELA && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          id="nav-como-escrever-material"
+                          aria-current={activeView === 'como-escrever-material' ? 'page' : undefined}
+                          onClick={() => {
+                            onSelectView('como-escrever-material');
+                            setUserDropdownOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2 text-xs text-[#172033] dark:text-[#E5E7EB] hover:bg-slate-100 dark:hover:bg-[#182235] flex items-center gap-2 cursor-pointer"
+                        >
+                          <FilePenLine className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
+                          <span>Como escrever um material</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -330,7 +336,7 @@ export const Header: React.FC<HeaderProps> = ({
                         className="w-full text-left px-4 py-2 text-xs text-[#172033] dark:text-[#E5E7EB] hover:bg-slate-100 dark:hover:bg-[#182235] flex items-center gap-2 cursor-pointer"
                       >
                         <Upload className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
-                        <span>Enviar material</span>
+                        <span>{MATERIAIS_NA_TELA ? 'Enviar material' : 'Enviar questões'}</span>
                       </button>
                     </>
                   )}

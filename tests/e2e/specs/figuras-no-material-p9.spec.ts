@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import {
   createTestUser,
@@ -10,11 +10,13 @@ import {
   runCleanup,
   type CreatedTestUser,
 } from '../fixtures/localSupabase';
-import { materialParaEnvio } from '../fixtures/materialParaEnvio';
 
 // P9 — figuras no material. Contra o app real (build de teste) e o Supabase local: o admin sobe a imagem pelo site,
 // recebe o trecho pronto para colar no .md, o arquivo passa pela checagem do padrão, é enviado e publicado, e o aluno
 // ativo vê a figura com legenda e fonte. Quem não é ativo, e a figura que nenhum material publicado cita, não leem a imagem.
+//
+// QUEST-1 (D-18): o cenário pelo site (subir a figura no envio de material, publicar e ler no leitor) saiu — o envio
+// de material e o leitor não aparecem mais. Fica a garantia de acesso pela API (RLS e storage), que não depende de tela.
 
 // PNG de 1 x 1 pixel.
 const PNG = Buffer.from(
@@ -23,38 +25,6 @@ const PNG = Buffer.from(
 );
 
 const q = (s: string) => s.replace(/'/g, "''");
-
-async function login(page: Page, user: CreatedTestUser, path = '/') {
-  await page.goto(path);
-  await page.locator('#auth-email-input').fill(user.email);
-  await page.locator('#auth-password-input').fill(user.password);
-  await page.locator('#btn-auth-submit').click();
-  await expect(page.locator('#btn-user-profile-menu')).toBeVisible({ timeout: 20_000 });
-}
-
-function catalogoDoSeed(): { disciplina: string; tema: string } {
-  const seed = getSeedIds();
-  return {
-    disciplina: psqlLocal(`select name from public.disciplines where id = '${seed.disciplineId}';`),
-    tema: psqlLocal(`select name from public.themes where id = '${seed.themeId}';`),
-  };
-}
-
-async function abrirEnvio(page: Page) {
-  await page.locator('#btn-user-profile-menu').click();
-  await page.locator('#nav-enviar-material').click();
-  await expect(page.locator('#enviar-material-view')).toBeVisible();
-}
-
-async function openLibraryTree(page: Page) {
-  const desktopTrigger = page.locator('#nav-compendiums');
-  if (await desktopTrigger.isVisible()) {
-    await desktopTrigger.click();
-  } else {
-    await page.locator('#dock-nav-compendiums').click();
-  }
-  await page.getByRole('button', { name: 'Modo árvore' }).click();
-}
 
 /** O cliente do Supabase de uma pessoa (a chave anon e a sessão dela): o que o navegador dela enxerga, sem a service role. */
 async function clienteDe(user: CreatedTestUser) {
@@ -90,98 +60,6 @@ test.describe('Figuras no material (P9)', () => {
       psqlLocal(`delete from public.material_figures where id in (${ids.map((i) => `'${i}'`).join(', ')});`);
     });
   }
-
-  test('o admin sobe a imagem, cola o trecho no material, publica, e o aluno ativo vê a figura com legenda e fonte', async ({ page, browser }) => {
-    const { disciplina, tema } = catalogoDoSeed();
-    const tag = `${Date.now()}`;
-    const titulo = `P9 figura ${tag}`;
-    const admin = await novoUsuario('p9-admin', 'admin');
-    const aluno = await novoUsuario('p9-aluno', 'student');
-    const figuras: string[] = [];
-    limparFiguras(figuras);
-    cleanup.push(() => {
-      psqlLocal(`delete from public.materials where title = '${q(titulo)}';`);
-    });
-
-    await login(page, admin);
-    await abrirEnvio(page);
-
-    // 1. "Enviar imagem": só PNG, JPEG ou WebP; o botão só habilita com a imagem e os três campos.
-    await expect(page.locator('#enviar-imagem')).toBeVisible();
-    const enviarImagem = page.getByTestId('imagem-enviar');
-    await expect(enviarImagem).toBeDisabled();
-    await page.getByTestId('imagem-arquivo').setInputFiles({ name: 'desenho.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') });
-    await expect(page.getByTestId('imagem-aviso')).toContainText('PNG, JPEG ou WebP');
-    await page.getByTestId('imagem-arquivo').setInputFiles({ name: 'curva.png', mimeType: 'image/png', buffer: PNG });
-    await expect(page.getByTestId('imagem-escolhida')).toContainText('curva.png');
-    await page.getByTestId('imagem-alt').fill('Curva fluxo-volume com obstrução');
-    await page.getByTestId('imagem-legenda').fill('Curva fluxo-volume normal e obstrutiva.');
-    await page.getByTestId('imagem-fonte').fill('Diretriz de espirometria, 2024');
-    await page.getByTestId('imagem-numero').fill('1');
-    await expect(enviarImagem).toBeEnabled();
-    await enviarImagem.click();
-
-    // 2. O trecho pronto: bloco de três linhas com o identificador da imagem enviada.
-    const trecho = await page.getByTestId('imagem-trecho').inputValue();
-    const linhas = trecho.split('\n');
-    expect(linhas).toHaveLength(3);
-    const id = linhas[0].match(/^!\[Curva fluxo-volume com obstrução\]\(figura:([0-9a-f-]{36})\)$/)?.[1];
-    expect(id).toBeTruthy();
-    figuras.push(id!);
-    expect(linhas[1]).toBe('**Figura 1.** Curva fluxo-volume normal e obstrutiva.');
-    expect(linhas[2]).toBe('Fonte: Diretriz de espirometria, 2024');
-
-    // No servidor: a linha da figura, com o hash do arquivo, e o arquivo no bucket privado.
-    expect(psqlLocal(`select mime_type || '|' || byte_size || '|' || created_by from public.material_figures where id = '${id}';`)).toBe(
-      `image/png|${PNG.length}|${admin.id}`,
-    );
-    expect(psqlLocal(`select count(*) from storage.objects where bucket_id = 'material-figures' and name = '${id}.png';`)).toBe('1');
-    expect(psqlLocal(`select public from storage.buckets where id = 'material-figures';`)).toBe('f');
-
-    // 3. O mesmo bloco, ainda pendente (como a IA o entrega), trava o envio; trocado pelo trecho, o arquivo é aceito.
-    const corpoComTrecho = `Texto antes da figura [1](#ref-1).\n\n${trecho}\n\nTexto depois da figura [2](#ref-2).`;
-    const pendente = '![Curva fluxo-volume](figura:PENDENTE)\n**Figura 1.** Curva normal e obstrutiva.\nFonte: sugerida, diretriz de espirometria.\nMostrar: duas curvas, a normal e a obstrutiva.';
-    await page.locator('#envio-texto').fill(materialParaEnvio({ titulo, disciplina, tema, corpo: `Texto antes [1](#ref-1).\n\n${pendente}\n\nTexto depois [2](#ref-2).` }));
-    await expect(page.locator('#envio-pendencias')).toContainText('Figura pendente');
-    await expect(page.locator('#btn-enviar-material')).toBeDisabled();
-
-    await page.locator('#envio-texto').fill(materialParaEnvio({ titulo, disciplina, tema, corpo: corpoComTrecho }));
-    await expect(page.locator('#envio-resultado')).toContainText('Arquivo aceito');
-    await expect(page.locator('#btn-enviar-material')).toBeEnabled();
-    await page.locator('#btn-enviar-material').click();
-    await expect(page.locator('#envio-sucesso')).toContainText(titulo);
-
-    // 4. O admin publica pela aba Envios (o revisor só aconselha).
-    await page.goto('/#/admin');
-    await page.locator('#admin-tab-envios').click();
-    const item = page.locator('#admin-envios-lista > li', { hasText: titulo });
-    await item.getByTestId('publicar-envio').click();
-    await item.getByTestId('confirmar-publicar').click();
-    await expect(item.getByTestId('resultado-da-publicacao')).toHaveText('Material publicado.');
-    expect(psqlLocal(`select status from public.materials where title = '${q(titulo)}';`)).toBe('published');
-    // O identificador da figura é parte do texto publicado, e portanto do que o hash do material cobre.
-    expect(psqlLocal(`select count(*) from public.material_sections s join public.materials m on m.id = s.material_id where m.title = '${q(titulo)}' and s.content like '%(figura:${id})%';`)).toBe('1');
-
-    // 5. O aluno ativo abre o material e vê a figura, a legenda e a fonte.
-    const contexto = await browser.newContext();
-    const paginaDoAluno = await contexto.newPage();
-    try {
-      await login(paginaDoAluno, aluno);
-      await openLibraryTree(paginaDoAluno);
-      await paginaDoAluno.getByRole('button', { name: titulo, exact: true }).click();
-      const figura = paginaDoAluno.locator('figure[data-testid="figura-do-material"]');
-      await expect(figura).toBeVisible({ timeout: 20_000 });
-      const imagem = figura.locator('img');
-      await expect(imagem).toHaveAttribute('alt', 'Curva fluxo-volume com obstrução');
-      await expect.poll(() => imagem.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 20_000 }).toBeGreaterThan(0);
-      await expect(figura.getByTestId('figura-legenda')).toHaveText('Figura 1. Curva fluxo-volume normal e obstrutiva.');
-      await expect(figura.getByTestId('figura-fonte')).toHaveText('Fonte: Diretriz de espirometria, 2024');
-      // A imagem vem do Storage do próprio projeto, por URL assinada (não de um endereço qualquer).
-      expect(await imagem.getAttribute('src')).toContain(`${getLocalConfig().apiUrl}/storage/v1/object/sign/material-figures/${id}.png`);
-    } finally {
-      await contexto.close();
-    }
-  });
 
   test('só usuário ativo lê a imagem, e só a que um material publicado cita', async () => {
     const admin = await novoUsuario('p9-api-admin', 'admin');

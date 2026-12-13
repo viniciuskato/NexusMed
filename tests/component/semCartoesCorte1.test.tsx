@@ -70,10 +70,11 @@ function renderHeader(activeView = 'dashboard') {
 }
 
 describe('CORTE-1 — menu do topo', () => {
-  it('lista exatamente Início, Biblioteca e Questões (PAINEL-2: sem Hoje, sem Meu desempenho, sem menu Recursos)', () => {
+  // QUEST-1 (D-18): a Biblioteca saiu do menu com os materiais.
+  it('lista exatamente Início e Questões (PAINEL-2: sem Hoje, sem Meu desempenho, sem menu Recursos; QUEST-1: sem Biblioteca)', () => {
     renderHeader();
     const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
-    expect(within(nav).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Início', 'Biblioteca', 'Questões']);
+    expect(within(nav).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Início', 'Questões']);
     expect(document.getElementById('nav-thematic-study')).toBeNull();
     expect(document.getElementById('nav-resources')).toBeNull();
   });
@@ -86,10 +87,11 @@ describe('CORTE-1 — menu do topo', () => {
 });
 
 describe('CORTE-1 — dock do celular', () => {
-  it('lista exatamente Início, Biblioteca e Questões (e CMS para o admin), sem menu Recursos', () => {
+  // QUEST-1 (D-18): a Biblioteca saiu do dock com os materiais.
+  it('lista exatamente Início e Questões (e CMS para o admin), sem menu Recursos nem Biblioteca (QUEST-1)', () => {
     const { unmount } = render(<MobileBottomNav activeView="dashboard" onSelectView={vi.fn()} />);
     const dock = screen.getByRole('navigation', { name: 'Navegação Principal' });
-    expect(within(dock).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Início', 'Biblioteca', 'Questões']);
+    expect(within(dock).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Início', 'Questões']);
     expect(document.getElementById('dock-nav-thematic-study')).toBeNull();
     expect(document.getElementById('dock-nav-resources')).toBeNull();
     unmount();
@@ -98,7 +100,7 @@ describe('CORTE-1 — dock do celular', () => {
     render(<MobileBottomNav activeView="dashboard" onSelectView={vi.fn()} />);
     expect(
       within(screen.getByRole('navigation', { name: 'Navegação Principal' })).getAllByRole('button').map((b) => b.textContent?.trim())
-    ).toEqual(['Início', 'Biblioteca', 'Questões', 'CMS']);
+    ).toEqual(['Início', 'Questões', 'CMS']);
   });
 });
 

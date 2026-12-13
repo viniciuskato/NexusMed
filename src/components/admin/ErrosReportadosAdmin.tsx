@@ -7,6 +7,7 @@ import { useServerLoad } from '../../hooks/useServerLoad';
 import { ConnectionNotice } from '../common/ConnectionNotice';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { dataDoEnvio } from '../material/ListaDeEnvios';
+import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 
 // Aba "Erros reportados" da Área Editorial (44-G): os erros que os usuários
 // apontaram em materiais publicados, com o material, o trecho, o texto, quem e
@@ -19,7 +20,8 @@ export const ErrosReportadosAdmin: React.FC = () => {
   const [aviso, setAviso] = useState('');
   const { status, reload } = useServerLoad(async () => {
     const lista = await materialErrorReportsRepository.listAll();
-    return () => setReportes(lista);
+    // D-18 (QUEST-1): sem materiais na tela, só os erros apontados em questões aparecem (os de material seguem no banco).
+    return () => setReportes(MATERIAIS_NA_TELA ? lista : lista.filter((r) => r.questionId));
   }, 'erros-reportados-admin');
 
   // Abertos primeiro; dentro de cada grupo, do mais novo para o mais antigo (a lista já vem assim).
@@ -47,7 +49,9 @@ export const ErrosReportadosAdmin: React.FC = () => {
       <div className="bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
         <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">Erros reportados</h3>
         <p className="text-[11px] text-stone-500 dark:text-slate-400">
-          Erros que usuários apontaram em materiais e questões publicados. Abertos primeiro.{' '}
+          {MATERIAIS_NA_TELA
+            ? 'Erros que usuários apontaram em materiais e questões publicados.'
+            : 'Erros que usuários apontaram em questões publicadas.'} Abertos primeiro.{' '}
           <span data-testid="erros-abertos">
             {abertos === 0 ? 'Nenhum erro aberto.' : `${abertos} aberto${abertos > 1 ? 's' : ''}.`}
           </span>
