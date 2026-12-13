@@ -5,13 +5,20 @@
 parte. Substitui a antiga sequência de prompts e os documentos por
 iniciativa.
 
-**Última revisão da diretoria:** 03/10/2026 (seções 1, 5 e 13, pela D-13).
+**Última revisão da diretoria:** 13/12/2026 (D-18: seções 5, 8, 12 e 13).
 **Estado verificado no código:** 24/09/2026 (seção 2).
 
 > **Desde a D-13 (03/10/2026), o NexusMed é o caderno digital do dono**, e o
 > congelamento de funcionalidade da D-7 já tinha caído com a D-10
 > (29/09/2026). Seção 5 e
 > `docs/operacao/DECISIONS.md`, D-13.
+
+> **Desde a D-18 (13/12/2026), o NexusMed é plataforma de questões de
+> residência, não de materiais.** Os materiais saem das telas de forma
+> reversível (QUEST-1), as questões são só de provas reais e a produção
+> editorial está encerrada. Onde este plano falar do ciclo material →
+> questões → erro, de trecho do material ou de produção de conteúdo, vale
+> a D-18 (`docs/operacao/DECISIONS.md`).
 
 Como ler, conforme o que você procura:
 - **Entender o plano:** seções 1 a 4.
@@ -122,7 +129,7 @@ mais.
 | `docs/operacao/PROJECT_STATE.md` | Estado dos ambientes (produção, Supabase, CI) |
 | `docs/operacao/EXECUTOR_PROTOCOL.md`, `RUNBOOK.md`, `AGENTS.md` | Como executar com segurança |
 | `docs/editorial/PADRAO-NEXUSMED-CONTEUDOS.md`, `-QUESTOES.md` | Como produzir conteúdo |
-| `docs/editorial/PLANO-ANTIMICROBIANOS.md` | Plano da produção editorial em andamento |
+| `docs/editorial/PLANO-ANTIMICROBIANOS.md` | Plano da produção editorial, encerrada pela D-18 (histórico) |
 
 ---
 
@@ -283,16 +290,23 @@ O porquê de cada uma está em `docs/operacao/DECISIONS.md`, na data indicada.
 | Frente | Objetivo | Unidades |
 |---|---|---|
 | **43 — Ciclo de estudo** | O estudante percorre os cinco passos com um clique cada | 43-A a 43-E |
-| **44 — Base de materiais** | O banco cresce sem duplicar nem envelhecer | 44-A, 44-B, 44-C1, 44-C2 |
+| **44 — Base de materiais** | O banco cresce sem duplicar nem envelhecer. Desde a D-18, tirar os materiais das telas | 44-A, 44-B, 44-C1, 44-C2; QUEST-1 e QUEST-2 (D-18) |
 | **45 — Confiabilidade** | O que o estudante faz não se perde; a atestação é sempre do item certo | 45-A a 45-K |
 | **46 — Base técnica e operação** | Código mais barato de mudar; backup e rollback | 46-A a 46-E |
 | **Pendências do dono** | O que só a conta dona do projeto consegue fazer | P-1, P-2 e P-4 |
-| **Produção editorial** | Conteúdo, não código — frente paralela, operada pelo dono com o Gemini (D-5); acompanhada aqui para a ordem fazer sentido | seção 12 |
+| **Produção editorial** | Encerrada pela D-18 (13/12/2026); histórico | seção 12 |
 
 A numeração continua a sequência histórica de entregas (40, 41, 42…) e não
 muda quando a ordem muda.
 
 ## 5. Sequência (D-13, desde 03/10/2026)
+
+**D-18 (13/12/2026).** O NexusMed fica só com questões de residência. A
+próxima unidade de produto é a QUEST-1 (materiais fora das telas, de forma
+reversível); a QUEST-2 (remover o código de materiais) vem depois, quando o
+dono a pedir. Canceladas: 44-A e 44-C2. Seguem planejadas as unidades
+técnicas 45-I, 46-A, 46-C e 46-D, e a 46-B segue em andamento. O critério
+abaixo é o da D-13 e vale no que não fala de material.
 
 **Critério.** O NexusMed é o caderno digital do dono (D-13): o código serve
 ao ciclo material → questões → erro → flashcard, ligado pelo trecho (seção)
@@ -584,7 +598,7 @@ copiar, e cópia diverge.
 disciplina de questão derivada dos materiais que ela cobra.
 **Depende de.** 43-A (mesmo formulário; é ela que faz o pai definir a
 disciplina).
-**Estado.** Planejada. Sem congelamento da D-7 (D-10, 29/09).
+**Estado.** Cancelada pela D-18 (13/12/2026): o NexusMed não tem mais materiais na tela.
 
 ---
 
@@ -721,7 +735,7 @@ nova, ver na hora quais materiais ela afeta.
 
 **Fora de escopo.** Correção automática; nota de qualidade; checagem por IA.
 **Depende de.** 44-B e 44-C1.
-**Estado.** Planejada. Sem congelamento da D-7 (D-10, 29/09).
+**Estado.** Cancelada pela D-18 (13/12/2026): o NexusMed não tem mais materiais na tela.
 
 ### 44-D — Como escrever um material, dentro do site
 
@@ -898,6 +912,55 @@ muitas informações. Quero ele mais direto e visual." Plano aprovado em 04/10 (
 **Estado.** Em revisão.
 
 ---
+
+### QUEST-1 — Materiais fora das telas (D-18)
+
+**Por quê.** O dono estuda pelos livros e diretrizes e decidiu que o
+NexusMed é plataforma de questões de residência (D-18). Telas, botões e
+buscas de material viram ruído e manutenção sem uso.
+
+**Aceite — o estudante vê:**
+- O menu e o painel não mostram mais materiais: sem biblioteca, sem leitura,
+  sem "continue lendo" e sem "Testar o que li".
+- A busca não traz materiais.
+- O caderno de erros mostra só os erros (questão, resposta e comentário),
+  sem levar a trecho de material.
+- Questões, simulados, desempenho e caderno de erros continuam como estão.
+
+**Aceite — quem produz vê:**
+- A Área Editorial não mostra materiais, envios de material nem o vínculo
+  de questão com material. Questões, importação de provas e usuários
+  continuam.
+
+**Restrições e armadilhas conhecidas.**
+- Reversível: nenhum dado é apagado nem alterado (materiais, seções,
+  figuras, histórico, envios e vínculos com questões ficam no banco). Sem
+  migration. A volta é uma mudança de código, sem restaurar dado.
+- Salvar uma questão pela Área Editorial não pode apagar o vínculo dela com
+  material que já existe no banco (o mesmo cuidado do "Salvar" sem mudança,
+  `AGENTS.md`, risco 17).
+- As telas de estudo continuam recebendo só questões de residência
+  (`AGENTS.md`, risco 24).
+
+**Fora de escopo.** Apagar código ou dados de materiais (QUEST-2); mudar
+questões, simulados ou o caderno de erros além de tirar a ligação com o
+material; indicar livro ou diretriz no erro (D-18, item 2).
+**Depende de.** Nada.
+**Estado.** Pronta (pedida pelo dono em 13/12/2026).
+
+### QUEST-2 — Remover o código de materiais (D-18)
+
+**Por quê.** Depois que a QUEST-1 estiver no ar e o dono confirmar que não
+quer a volta dos materiais, o código que sobra só custa manutenção.
+
+**Aceite.** Nada muda na tela em relação à QUEST-1; o código, os testes e
+os documentos de materiais saem do repositório.
+
+**Restrições.** Remover tabelas, funções ou dados do banco é decisão à
+parte do dono; esta unidade só remove código.
+**Fora de escopo.** Migration que apaga dados.
+**Depende de.** QUEST-1 no ar e pedido do dono.
+**Estado.** Planejada.
 
 ## 9. Frente 45 — Confiabilidade
 
@@ -1464,6 +1527,9 @@ continua disponível como rotina no RUNBOOK.
 
 ## 12. Produção editorial
 
+> **Encerrada pela D-18 (13/12/2026).** O NexusMed não recebe mais
+> materiais nem questões autorais. O texto abaixo é histórico.
+
 Conteúdo não é unidade de implementação: é uma frente paralela à do sistema,
 operada pelo dono do produto, com o Gemini como redator (D-5, 24/09). Depende
 do que é construído e dita prioridades.
@@ -1532,10 +1598,10 @@ conflitam aqui. "Publicado" significa em produção
 | 43-C | Concluída | #96 | a conferir |
 | 43-D | Concluída | #80 | 25/09 (migration aplicada ~13h45 depois do merge — INC-2026-005) |
 | 43-E | Concluída | #102 | a conferir |
-| 44-A | Planejada (sem congelamento da D-7) | — | — |
+| 44-A | Cancelada (D-18) | — | — |
 | 44-B | Concluída | #104 | — |
 | 44-C1 | Concluída | #85 | a conferir |
-| 44-C2 | Planejada (sem congelamento da D-7; antes 44-C) | — | — |
+| 44-C2 | Cancelada (D-18) | — | — |
 | 44-D | Concluída | #100 | a conferir |
 | 44-E | Concluída | #104 | — |
 | 44-F | Concluída | #104 | — |
@@ -1547,8 +1613,10 @@ conflitam aqui. "Publicado" significa em produção
 | PAINEL-1 | Concluída; será substituída pela PAINEL-2 | #119 | — |
 | CORTE-1 | Concluída | #125 | — |
 | RESID-1 | Concluída | #126 | — |
-| IMPORT-2 | Em revisão | #127 | — |
+| IMPORT-2 | Concluída | #127 | — |
 | PAINEL-2 | Concluída | #128 | — |
+| QUEST-1 | Pronta (D-18) | — | — |
+| QUEST-2 | Planejada (D-18) | — | — |
 | EVID-1 | Em revisão | — | — |
 | 45-A | Concluída; correções da revisão do #76 no #81 | #74, #76, #81 | 24/09 (parte 2: migration depois do merge — INC-2026-004); correções: 25/09 (INC-2026-005) |
 | 45-B | Concluída | #71 | 24/09 |

@@ -6,6 +6,36 @@
 > `docs/archive/diretoria/registro.md` / `docs/archive/` para o histórico
 > encerrado). Ordem cronológica, mais recente no topo.
 
+## 2026-12-13 — O NexusMed fica só com questões de residência (D-18)
+
+Decisão do dono em 13/12/2026: o NexusMed deixa de ser plataforma de
+materiais e passa a ser **plataforma de questões de residência**. O dono
+estuda pelos livros e diretrizes e usa os agentes da equipe para casos,
+exercícios e resumos; produzir material com IA para o site saiu do escopo.
+
+1. **Materiais fora do sistema, de forma reversível.** Os materiais saem
+   de todas as telas, inclusive da Área Editorial e do envio de material.
+   Os dados (materiais, seções, figuras, histórico, vínculos com questões)
+   ficam no banco, como os cartões na D-14. Nada é apagado. A volta é uma
+   mudança de código, sem restaurar dado. Unidade QUEST-1.
+2. **Caderno de erros mostra só os erros.** Sem ligação com trecho de
+   material e sem indicar livro ou diretriz: a fonte é do dono.
+3. **Só questões de provas reais.** As questões autorais saem das telas,
+   de forma reversível: continuam no banco e na Área Editorial. A regra
+   já existe desde a RESID-1 (D-14); esta decisão a confirma e suspende a
+   produção de questões autorais (o Lote 1 de antimicrobianos, PR #147,
+   foi fechado sem merge).
+4. **Primeiro esconder, depois remover.** A QUEST-1 só tira os materiais
+   da tela. Remover o código de materiais é a QUEST-2, uma unidade à
+   parte, feita depois e só quando o dono a pedir.
+
+Consequências: as unidades 44-A e 44-C2 ficam canceladas; a produção
+editorial (seção 12 do plano, `PLANO-ANTIMICROBIANOS.md`) e as ondas AS1
+do `TASKS.md` ficam encerradas; a D-15 (médico pesquisador e formatador
+escrevendo para o site) deixa de ter uso no NexusMed. Na D-13 e na D-14,
+o que fala de material, trecho e ciclo material ⇄ questões passa a ser
+histórico; continuam valendo "só o dono publica" e o foco em residência.
+
 ## 2026-12-12 — Fila serial e publicação de software (D-17)
 
 Uma unidade em execução e um PR aberto por vez, inclusive rascunhos

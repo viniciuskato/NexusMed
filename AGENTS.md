@@ -27,6 +27,14 @@ caderno de erros. Onde um documento antigo falar em plataforma comercial, em
 envio por qualquer usuário, em "apto" como portão de publicação ou em
 flashcards na tela, vale a D-13 e, depois dela, a D-14.
 
+**Desde 13/12/2026 (D-18), o NexusMed é plataforma de questões de
+residência, não de materiais:** os materiais saem das telas de forma
+reversível (unidade QUEST-1; os dados ficam no banco), o caderno de erros
+mostra só os erros, só entram questões de provas reais e a produção
+editorial está encerrada. Onde este arquivo ou outro documento falar de
+material, trecho, ciclo material ⇄ questões ou produção de conteúdo, vale a
+D-18 (`docs/operacao/DECISIONS.md`).
+
 ## Leia primeiro, nesta ordem
 
 **Papéis da D-7 (desde 28/09/2026), ainda em vigor.** Três sessões: a

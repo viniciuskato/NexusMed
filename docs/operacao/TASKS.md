@@ -18,8 +18,9 @@
 
 | ID | Prioridade | Estado | Dependência | Impacto em produção | Próxima ação |
 |---|---|---|---|---|---|
-| AS1 — primeira onda editorial: auditoria científica e conversão dos temas 12 (Dispneia) e 19 (Endocardite Infecciosa); decidir a duplicata da Endocardite antes de fechar o tema 19 | P2 | pendente | Nenhuma | Nenhum até publicação | A prova de 21/09 passou; o conteúdo continua valendo (cobertura de todo o conhecimento médico, por partes — `DECISIONS.md`, 2026-09-23). Entra na produção editorial (seção 12 do plano) quando a diretoria ordenar os ramos |
-| AS1 — segunda onda editorial: auditoria dos materiais dos temas 1 (Avaliação da Função Renal), 8 a 11 (Hemograma/Anemias) e 16 (Semiologia Cardíaca); decidir as duplicatas de Função Renal e de Semiologia Cardíaca | P2 | pendente | Nenhuma | Nenhum até publicação | Idem à primeira onda |
+| — | — | — | — | — | Nenhuma tarefa aberta. |
+
+Encerradas em 2026-12-13, pela D-18 (o NexusMed fica só com questões de residência): as duas ondas editoriais **AS1** (temas 12 e 19; temas 1, 8 a 11 e 16). Os materiais continuam no banco, fora das telas.
 
 Encerrada em 2026-10-03, pela diretoria: **TASK-2026-09-24-01** (simulados finalizados na janela do INC-2026-004 com nota vazia). A contagem só de leitura no remoto deu 0 simulados finalizados na janela e 0 sem nota: nada a corrigir.
 
