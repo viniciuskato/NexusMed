@@ -13,6 +13,14 @@ materiais e passa a ser **plataforma de questões de residência**. O dono
 estuda pelos livros e diretrizes e usa os agentes da equipe para casos,
 exercícios e resumos; produzir material com IA para o site saiu do escopo.
 
+Origem: o dono, em 13/12/2026: "o Nexus Med, por hora, eu acredito que eu
+vou deixar ele apenas para questões de residência"; sobre os materiais,
+"vamos retirá-los" e "deixar eles fora do sistema de forma reversível";
+sobre o caderno de erros, "Só deixa mostrando os erros, só."; sobre as
+questões, "por hora, vamos deixar só as provas reais. Vamos tirar as
+autorais, mas também de forma reversível"; e aceitou esconder primeiro e
+remover o código depois, numa unidade separada.
+
 1. **Materiais fora do sistema, de forma reversível.** Os materiais saem
    de todas as telas, inclusive da Área Editorial e do envio de material.
    Os dados (materiais, seções, figuras, histórico, vínculos com questões)
@@ -20,7 +28,7 @@ exercícios e resumos; produzir material com IA para o site saiu do escopo.
    mudança de código, sem restaurar dado. Unidade QUEST-1.
 2. **Caderno de erros mostra só os erros.** Sem ligação com trecho de
    material e sem indicar livro ou diretriz: a fonte é do dono.
-3. **Só questões de provas reais.** As questões autorais saem das telas,
+3. **Por ora, só questões de provas reais.** As questões autorais saem das telas,
    de forma reversível: continuam no banco e na Área Editorial. A regra
    já existe desde a RESID-1 (D-14); esta decisão a confirma e suspende a
    produção de questões autorais (o Lote 1 de antimicrobianos, PR #147,
@@ -32,7 +40,9 @@ exercícios e resumos; produzir material com IA para o site saiu do escopo.
 Consequências: as unidades 44-A e 44-C2 ficam canceladas; a produção
 editorial (seção 12 do plano, `PLANO-ANTIMICROBIANOS.md`) e as ondas AS1
 do `TASKS.md` ficam encerradas; a D-15 (médico pesquisador e formatador
-escrevendo para o site) deixa de ter uso no NexusMed. Na D-13 e na D-14,
+escrevendo para o site) e a D-16 (fonte do material) deixam de ter uso no
+NexusMed. Essas consequências são da diretoria, derivadas da decisão, e o
+dono as conferiu no PR que registrou a D-18. Na D-13 e na D-14,
 o que fala de material, trecho e ciclo material ⇄ questões passa a ser
 histórico; continuam valendo "só o dono publica" e o foco em residência.
 

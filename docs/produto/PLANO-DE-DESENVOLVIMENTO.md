@@ -5,7 +5,7 @@
 parte. Substitui a antiga sequência de prompts e os documentos por
 iniciativa.
 
-**Última revisão da diretoria:** 13/12/2026 (D-18: seções 5, 8, 12 e 13).
+**Última revisão da diretoria:** 13/12/2026 (D-18: aviso do topo e seções 0, 4, 5, 8, 12 e 13).
 **Estado verificado no código:** 24/09/2026 (seção 2).
 
 > **Desde a D-13 (03/10/2026), o NexusMed é o caderno digital do dono**, e o
@@ -332,8 +332,9 @@ Caderno pessoal: P11 — conta e sessão (45-F) — PR #112
 **Estado das unidades** (tabela da seção 13).
 - **Concluídas** (as que mudaram de estado; a lista completa está na tabela
   da seção 13): 44-B, 44-D, 44-E, 44-F, 44-G, 44-H1, 44-H2, 45-F, 45-H, 46-E.
-- **Cancelada:** 45-K (o #97 foi fechado).
-- **Planejadas, sem congelamento da D-7:** 44-A, 44-C2, 45-I (com a parte
+- **Canceladas:** 45-K (o #97 foi fechado); 44-A e 44-C2 (D-18, 13/12/2026).
+- **Pronta:** QUEST-1 (D-18). **Planejada:** QUEST-2 (D-18).
+- **Planejadas, sem congelamento da D-7:** 45-I (com a parte
   LGPD, AUD-30.3 e 30.4, pendente), 46-A, 46-D.
   46-B segue em andamento e a 46-C segue esperando a P-2.
 
@@ -921,7 +922,8 @@ buscas de material viram ruído e manutenção sem uso.
 
 **Aceite — o estudante vê:**
 - O menu e o painel não mostram mais materiais: sem biblioteca, sem leitura,
-  sem "continue lendo" e sem "Testar o que li".
+  sem "continue lendo", sem "Testar o que li" e sem a página "Como escrever
+  um material" (44-D).
 - A busca não traz materiais.
 - O caderno de erros mostra só os erros (questão, resposta e comentário),
   sem levar a trecho de material.
@@ -944,7 +946,8 @@ buscas de material viram ruído e manutenção sem uso.
 
 **Fora de escopo.** Apagar código ou dados de materiais (QUEST-2); mudar
 questões, simulados ou o caderno de erros além de tirar a ligação com o
-material; indicar livro ou diretriz no erro (D-18, item 2).
+material; indicar livro ou diretriz no erro (D-18, item 2); a página "Como
+escrever questões", que fica como está até o dono decidir.
 **Depende de.** Nada.
 **Estado.** Pronta (pedida pelo dono em 13/12/2026).
 
@@ -1528,7 +1531,8 @@ continua disponível como rotina no RUNBOOK.
 ## 12. Produção editorial
 
 > **Encerrada pela D-18 (13/12/2026).** O NexusMed não recebe mais
-> materiais nem questões autorais. O texto abaixo é histórico.
+> materiais e, por ora, nem questões autorais (suspensas, de forma
+> reversível). O texto abaixo é histórico.
 
 Conteúdo não é unidade de implementação: é uma frente paralela à do sistema,
 operada pelo dono do produto, com o Gemini como redator (D-5, 24/09). Depende
@@ -1617,7 +1621,7 @@ conflitam aqui. "Publicado" significa em produção
 | PAINEL-2 | Concluída | #128 | — |
 | QUEST-1 | Pronta (D-18) | — | — |
 | QUEST-2 | Planejada (D-18) | — | — |
-| EVID-1 | Em revisão | — | — |
+| EVID-1 | Concluída; materiais fora das telas pela D-18 | #129 | — |
 | 45-A | Concluída; correções da revisão do #76 no #81 | #74, #76, #81 | 24/09 (parte 2: migration depois do merge — INC-2026-004); correções: 25/09 (INC-2026-005) |
 | 45-B | Concluída | #71 | 24/09 |
 | 45-C | Concluída (item de desempenho movido para a 46-D) | #73 | 24/09 |
