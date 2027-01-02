@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ErrorLogItem, Question, QuestionAnswerRecord } from '../../src/types';
 
-// HIGIA-6 (R4): o caderno afirmava um motivo de erro que ninguém perguntou. Ele não mostra nem exporta
-// motivo; o dado gravado (errorReason) continua como está.
+// HIGIA-6 (R4): o caderno afirmava um motivo de erro que ninguém perguntou. O dado gravado (errorReason) continua
+// como está e não aparece. Desde a HIGIA-12a a tela mostra o motivo que a própria pessoa informa; a exportação, não.
 
-const PROIBIDO = /lacuna|pegadinha|distrator|prescri[çc][ãa]o|taxonomia|causa|motivo|diagn[óo]stic|dossi[êe]/i;
+const PROIBIDO = /lacuna|pegadinha|distrator|prescri[çc][ãa]o|taxonomia|causa|diagn[óo]stic|dossi[êe]/i;
+const NA_EXPORTACAO_TAMBEM = /motivo/i;
 
 function questao(id: string, extra: Partial<Question>): Question {
   return {
@@ -172,6 +173,7 @@ describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
     const previa = janela.textContent ?? '';
     expect(previa).not.toMatch(/causa|lacuna|pegadinha/i);
     expect(previa).not.toMatch(PROIBIDO);
+    expect(previa).not.toMatch(NA_EXPORTACAO_TAMBEM);
     expect(within(janela).getByText('Escolha o que entra e copie ou imprima.')).toBeTruthy();
     expect(within(janela).getByText('Minha anotação:')).toBeTruthy();
     expect(within(janela).getByText('Para lembrar:')).toBeTruthy();
@@ -181,6 +183,7 @@ describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
     const copiado = writeText.mock.calls[0][0];
     expect(copiado).not.toMatch(/causa|lacuna|pegadinha/i);
     expect(copiado).not.toMatch(PROIBIDO);
+    expect(copiado).not.toMatch(NA_EXPORTACAO_TAMBEM);
     const data = new Date().toLocaleDateString('pt-BR');
     expect(copiado.startsWith(`# Meus erros — Hígia\n*${data}*\n\n`)).toBe(true);
     expect(copiado).toContain('- **Minha anotação:** Rever a dose\n');

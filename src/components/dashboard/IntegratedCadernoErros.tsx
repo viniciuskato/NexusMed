@@ -20,6 +20,7 @@ import {
   QuestionAttemptSummary,
   QuestionReviewResult,
   ErrorLogItem,
+  MotivoDoErro,
 } from '../../types';
 import { answersRepository } from '../../repositories/AnswersRepository';
 import { errorNotebookRepository } from '../../repositories/ErrorNotebookRepository';
@@ -52,6 +53,7 @@ import { casaComABusca, termosDaBusca } from '../../utils/buscaDeTexto';
 import { ErroAberto } from '../revisao/ErroAberto';
 import { useDiaDoAparelho } from '../revisao/useDiaDoAparelho';
 import { useRespostasNaFila } from '../revisao/useRespostasNaFila';
+import { BotoesDoMotivo, linhaDoMotivo, MOTIVOS, NAO_INFORMADO } from '../questions/MotivoDoErro';
 
 interface IntegratedCadernoErrosProps {
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
@@ -91,6 +93,22 @@ const tituloDaSecao = `${bloco} text-slate-600 dark:text-slate-300`;
 const linha =
   'w-full min-h-16 py-2.5 flex items-center gap-2.5 text-left cursor-pointer border-t border-slate-200 dark:border-[#243452]';
 const seta = 'w-5 h-5 shrink-0 text-slate-500 dark:text-slate-400';
+const linhaPorMotivo = `w-full min-h-11 py-2 flex items-center gap-2.5 text-left border-t border-slate-200 dark:border-[#243452] ${leitura} text-slate-900 dark:text-slate-100`;
+
+/** Botão de filtro que liga e desliga, o mesmo na situação e no motivo. */
+const chip = (ligado: boolean) =>
+  `min-h-11 px-3.5 py-2 rounded-xl border ${rotulo} transition-colors cursor-pointer ${
+    ligado
+      ? 'bg-[#0f766e] border-[#0f766e] text-white'
+      : 'bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#243452] text-slate-700 dark:text-slate-200'
+  }`;
+
+/** As quatro linhas de "Por motivo" e as opções do filtro, sempre nesta ordem (HIGIA-12a). */
+type FiltroDeMotivo = MotivoDoErro | 'nao_informado';
+const FILTROS_DE_MOTIVO: readonly { valor: FiltroDeMotivo; nome: string }[] = [
+  ...MOTIVOS,
+  { valor: 'nao_informado', nome: NAO_INFORMADO },
+];
 
 /** O começo do enunciado, numa linha; inteiro, ele está ao abrir. */
 const Comeco = ({ question }: { question: Question }) => (
@@ -132,6 +150,9 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   const [selectedDiscipline, setSelectedDiscipline] = useState<string>(disciplinaInicial ?? 'all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'resolved'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [motivoFiltrado, setMotivoFiltrado] = useState<FiltroDeMotivo | null>(null);
+  // Conta os toques em "Por motivo": cada um leva de novo até a lista.
+  const [idasALista, setIdasALista] = useState(0);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [vendoTodasDeHoje, setVendoTodasDeHoje] = useState(false);
   const [numerosAbertos, setNumerosAbertos] = useState(true);
@@ -193,11 +214,22 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   }, [errorLogs]);
   const anotacoes = useMemo(() => anotacoesPorQuestao(errorLogs), [errorLogs]);
 
+  /** O motivo do erro mais recente da questão; nulo para a que só entrou pelo chute, sem entrada no caderno. */
+  const motivoDe = (questionId: string): FiltroDeMotivo | null => {
+    const log = errorLogsByQuestion[questionId];
+    return log ? log.informedReason ?? 'nao_informado' : null;
+  };
   const termos = termosDaBusca(searchQuery);
-  const filtrosLigados = [termos.length > 0, selectedDiscipline !== 'all', selectedStatus !== 'all'].filter(Boolean).length;
+  const filtrosLigados = [
+    termos.length > 0,
+    selectedDiscipline !== 'all',
+    selectedStatus !== 'all',
+    motivoFiltrado !== null,
+  ].filter(Boolean).length;
   const errosFiltrados = erros.filter(({ item, question }) => {
     if (selectedStatus !== 'all' && (item.situacao === 'dominada') !== (selectedStatus === 'resolved')) return false;
     if (selectedDiscipline !== 'all' && question.disciplineId !== selectedDiscipline) return false;
+    if (motivoFiltrado && motivoDe(question.id) !== motivoFiltrado) return false;
     return casaComABusca(
       [question.questionStem, question.clinicalVignette, question.highYieldSummary || '', question.institution],
       termos
@@ -215,6 +247,12 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     { valor: dominadas, nome: `${dominadas === 1 ? 'dominada' : 'dominadas'} (${taxa}%)` },
     { valor: comAnotacao, nome: 'com anotação' },
   ];
+  // Conta por questão, sobre "Todos os erros" e não sobre o que os filtros deixam; o chute sem entrada fica fora.
+  const porMotivo = FILTROS_DE_MOTIVO.map((motivo) => ({
+    ...motivo,
+    quantas: erros.filter(({ question }) => motivoDe(question.id) === motivo.valor).length,
+  }));
+  const temMotivoAContar = porMotivo.some((m) => m.quantas > 0);
 
   const nomeDaDisciplina = (question: Question) =>
     disciplines.find((d) => d.id === question.disciplineId)?.name || 'Medicina';
@@ -231,13 +269,30 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     if (vendoTodasDeHoje) primeiraDoResto.current?.focus({ preventScroll: true });
   }, [vendoTodasDeHoje]);
 
+  // "Por motivo" filtra a lista e leva até ela, com o filtro à vista para se tirar.
+  const tituloDaLista = useRef<HTMLHeadingElement>(null);
+  const filtrarPeloMotivo = (motivo: FiltroDeMotivo) => {
+    setMotivoFiltrado(motivo);
+    setFiltrosAbertos(true);
+    setIdasALista((n) => n + 1);
+  };
+  useEffect(() => {
+    if (!idasALista) return;
+    tituloDaLista.current?.focus({ preventScroll: true });
+    tituloDaLista.current?.closest('section')?.scrollIntoView?.({
+      block: 'start',
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }, [idasALista]);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const applyErrorLogUpdate = (updated: ErrorLogItem) => {
-    setLido((prev) => prev && { ...prev, caderno: prev.caderno.map((l) => (l.id === updated.id ? updated : l)) });
+  // Só o que a gravação mudou: o resto da entrada pode ter mudado enquanto ela ia.
+  const applyErrorLogUpdate = (id: string, mudanca: Partial<ErrorLogItem>) => {
+    setLido((prev) => prev && { ...prev, caderno: prev.caderno.map((l) => (l.id === id ? { ...l, ...mudanca } : l)) });
   };
 
   const handleToggleResolved = async (questionId: string, resolved: boolean) => {
@@ -245,7 +300,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     if (!log) return;
     const updated: ErrorLogItem = { ...log, resolved };
     await errorNotebookRepository.updateErrorLog(updated);
-    applyErrorLogUpdate(updated);
+    applyErrorLogUpdate(updated.id, { resolved });
     onUpdate();
     showToast(resolved ? 'Questão marcada como dominada!' : 'Questão reaberta no caderno de erros.');
   };
@@ -260,7 +315,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     for (const entrada of aGravar) {
       const updated: ErrorLogItem = { ...entrada, userNotes };
       await errorNotebookRepository.updateErrorLog(updated);
-      applyErrorLogUpdate(updated);
+      applyErrorLogUpdate(updated.id, { userNotes });
     }
     setEditingNoteId(null);
     setNoteDraft('');
@@ -386,9 +441,12 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
           </section>
 
           {/* ── 2. Todos os erros ── */}
-          <section aria-labelledby="caderno-todos-titulo" className={secao}>
+          <section
+            aria-labelledby="caderno-todos-titulo"
+            className={`${secao} scroll-mt-[calc(var(--app-header-height)+0.5rem)]`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="caderno-todos-titulo" className={tituloDaSecao}>
+              <h2 id="caderno-todos-titulo" ref={tituloDaLista} tabIndex={-1} className={tituloDaSecao}>
                 Todos os erros · {total}
               </h2>
               <button
@@ -438,15 +496,29 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                       type="button"
                       onClick={() => setSelectedStatus(situacao)}
                       aria-pressed={selectedStatus === situacao}
-                      className={`min-h-11 px-3.5 py-2 rounded-xl border ${rotulo} transition-colors cursor-pointer ${
-                        selectedStatus === situacao
-                          ? 'bg-[#0f766e] border-[#0f766e] text-white'
-                          : 'bg-white dark:bg-[#0F172A] border-slate-300 dark:border-[#243452] text-slate-700 dark:text-slate-200'
-                      }`}
+                      className={chip(selectedStatus === situacao)}
                     >
                       {nome}
                     </button>
                   ))}
+                </div>
+                <div className="space-y-2">
+                  <p id="caderno-filtro-motivo" className={`${rotulo} text-slate-900 dark:text-slate-100`}>
+                    Motivo
+                  </p>
+                  <div role="group" aria-labelledby="caderno-filtro-motivo" className="flex flex-wrap gap-2">
+                    {FILTROS_DE_MOTIVO.map(({ valor, nome }) => (
+                      <button
+                        key={valor}
+                        type="button"
+                        onClick={() => setMotivoFiltrado(motivoFiltrado === valor ? null : valor)}
+                        aria-pressed={motivoFiltrado === valor}
+                        className={chip(motivoFiltrado === valor)}
+                      >
+                        {nome}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -459,6 +531,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                   const estaAberto = aberto === question.id;
                   const aguardando = respostasNaFila.includes(question.id);
                   const tema = themes.find((t) => t.id === question.themeId)?.name;
+                  const entrada = errorLogsByQuestion[question.id];
                   return (
                     <li key={question.id}>
                       <button
@@ -485,6 +558,12 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                           {item.entrouPorChute && (
                             <span className={`block ${selo} ${textoSuave}`}>Você acertou no chute</span>
                           )}
+                          {/* Aberto, o motivo está logo abaixo, com os botões. */}
+                          {entrada && !estaAberto && (
+                            <span className={`block text-sm ${quebra} ${textoSuave}`}>
+                              {linhaDoMotivo(entrada.informedReason)}
+                            </span>
+                          )}
                         </span>
                         {estaAberto ? (
                           <ChevronUp className={seta} aria-hidden="true" />
@@ -492,6 +571,20 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                           <ChevronDown className={seta} aria-hidden="true" />
                         )}
                       </button>
+                      {estaAberto && entrada && (
+                        <div className="space-y-2 pb-4">
+                          <p id={`motivo-de-${question.id}`} className={`${leitura} font-semibold ${textoSuave}`}>
+                            {linhaDoMotivo(entrada.informedReason)}
+                          </p>
+                          <BotoesDoMotivo
+                            key={entrada.id}
+                            questionId={question.id}
+                            valor={entrada.informedReason ?? null}
+                            onGravado={(informedReason) => applyErrorLogUpdate(entrada.id, { informedReason })}
+                            rotuladoPor={`motivo-de-${question.id}`}
+                          />
+                        </div>
+                      )}
                       {estaAberto && (
                         <ErroAberto
                           question={question}
@@ -499,7 +592,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                           dia={dia}
                           compendiums={compendiums}
                           aguardando={aguardando}
-                          temEntrada={errorLogsByQuestion[question.id] !== undefined}
+                          temEntrada={entrada !== undefined}
                           review={reviews[question.id] ?? null}
                           onReview={(review) => setReviews((prev) => ({ ...prev, [question.id]: review }))}
                           onReler={() => void reload()}
@@ -548,6 +641,40 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                   </li>
                 ))}
               </ul>
+            )}
+            {numerosAbertos && temMotivoAContar && (
+              <div className="space-y-2">
+                <h3 id="caderno-motivos-titulo" className={tituloDaSecao}>
+                  Por motivo
+                </h3>
+                <div role="group" aria-labelledby="caderno-motivos-titulo">
+                  {porMotivo.map(({ valor, nome, quantas }) => {
+                    const conteudo = (
+                      <>
+                        <span className={`flex-1 min-w-0 ${quebra}`}>{nome}</span>{' '}
+                        <span className="font-extrabold tabular-nums">{quantas}</span>
+                      </>
+                    );
+                    return quantas > 0 ? (
+                      <button
+                        key={valor}
+                        type="button"
+                        onClick={() => filtrarPeloMotivo(valor)}
+                        className={`${linhaPorMotivo} cursor-pointer`}
+                      >
+                        {conteudo}
+                        <ChevronRight className={seta} aria-hidden="true" />
+                      </button>
+                    ) : (
+                      // Com 0 não há o que filtrar; o vão da seta mantém os números alinhados.
+                      <div key={valor} className={linhaPorMotivo}>
+                        {conteudo}
+                        <span className="w-5 shrink-0" aria-hidden="true" />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </section>
         </>

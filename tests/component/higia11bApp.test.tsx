@@ -365,14 +365,14 @@ describe('HIGIA-11b — Início e caderno mostram a agenda', () => {
     dadosD();
     await abrirCaderno();
     expect(linhas()).toEqual([
-      'Medicina Preventiva Hoje Enunciado P',
-      'Cardiologia Hoje Enunciado C',
-      'Pediatria Hoje Enunciado B',
-      'Ginecologia Amanhã Enunciado G',
+      'Medicina Preventiva Hoje Enunciado P Motivo: não informado',
+      'Cardiologia Hoje Enunciado C Motivo: não informado',
+      'Pediatria Hoje Enunciado B Motivo: não informado',
+      'Ginecologia Amanhã Enunciado G Motivo: não informado',
       'Cirurgia Amanhã Enunciado K Você acertou no chute',
-      'Pediatria Em 2 dias Enunciado E',
-      'Cirurgia Dominada Enunciado X',
-      'Clínica Médica Dominada Enunciado Y',
+      'Pediatria Em 2 dias Enunciado E Motivo: não informado',
+      'Cirurgia Dominada Enunciado X Motivo: não informado',
+      'Clínica Médica Dominada Enunciado Y Motivo: não informado',
     ]);
     const ids = () => linhas().map((l) => /Enunciado (\w)/.exec(l)![1]).join('');
     const fixos = () => {
@@ -720,7 +720,7 @@ describe('HIGIA-11b — a revisão do dia', () => {
     expect(tem(/^Mais 23 na fila/)).toBe(true);
     expect(screen.getByRole('heading', { name: 'Todos os erros · 43' })).toBeTruthy();
     expect(todos().getAllByText('Aguardando correção')).toHaveLength(5);
-    expect(linhas()[0]).toBe('Cardiologia Aguardando correção Enunciado Q01');
+    expect(linhas()[0]).toBe('Cardiologia Aguardando correção Enunciado Q01 Motivo: não informado');
 
     await filaMuda(ids.slice(0, 20).map(pendente));
     expect(tem('Nada para hoje.')).toBe(true);
@@ -798,7 +798,7 @@ describe('HIGIA-11b — a revisão do dia', () => {
     expect([tem('1 certa e 1 errada'), tem('1 aguardando correção'), tem('Próxima revisão: amanhã, 3 questões.')]).toEqual([true, true, true]);
     await voltarAoCaderno();
     expect(tem('Nada para hoje.')).toBe(true);
-    expect(linhas()[0]).toBe('Cardiologia Aguardando correção Enunciado C');
+    expect(linhas()[0]).toBe('Cardiologia Aguardando correção Enunciado C Motivo: não informado');
     clicar(botao('Voltar ao Início'));
     await screen.findByRole('heading', { name: 'Início', level: 1 });
     await assentar();
@@ -806,7 +806,7 @@ describe('HIGIA-11b — a revisão do dia', () => {
     await irAoCaderno();
     outraAba('C');
     await filaMuda([]);
-    expect(linhas()).toContain('Cardiologia Em 2 dias Enunciado C');
+    expect(linhas()).toContain('Cardiologia Em 2 dias Enunciado C Motivo: não informado');
   });
 
   it('12b. a correção que chega no fim entra na conta', async () => {
@@ -917,8 +917,8 @@ describe('HIGIA-11b — a revisão do dia', () => {
     clicar(botao('Sair da revisão'));
     await tituloDoCaderno();
     await assentar();
-    expect(linhas()).toContain('Cardiologia Em 2 dias Enunciado C');
-    expect(linhas()).toContain('Medicina Preventiva Em 4 dias Enunciado P');
+    expect(linhas()).toContain('Cardiologia Em 2 dias Enunciado C Motivo: não informado');
+    expect(linhas()).toContain('Medicina Preventiva Em 4 dias Enunciado P Motivo: não informado');
   });
 });
 
@@ -951,12 +951,12 @@ describe('HIGIA-11b — a meia-noite com o app à vista, e o voltar do navegador
     window.history.replaceState(null, '', '/');
     await abrirCaderno();
     expect(linhasDeHoje()).toHaveLength(3);
-    expect(linhas()).toContain('Pediatria Em 2 dias Enunciado E');
+    expect(linhas()).toContain('Pediatria Em 2 dias Enunciado E Motivo: não informado');
     const leituras = h.getAttempts.mock.calls.length;
     await virarODia();
     expect(limpo(secaoDeHoje())).toContain('5 questões');
-    expect(linhas()).toContain('Ginecologia Hoje Enunciado G');
-    expect(linhas()).toContain('Pediatria Amanhã Enunciado E');
+    expect(linhas()).toContain('Ginecologia Hoje Enunciado G Motivo: não informado');
+    expect(linhas()).toContain('Pediatria Amanhã Enunciado E Motivo: não informado');
     expect(h.getAttempts.mock.calls.length).toBe(leituras);
   });
 
