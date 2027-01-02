@@ -8,6 +8,7 @@ import {
   QuestionAnswerRecord,
   SimuladoSessionData,
   ErrorLogItem,
+  MotivoDoErro,
   ThemeMode,
   MigrationSummary,
   UserFeedback,
@@ -364,9 +365,19 @@ export const StorageService = {
     const logs = this.getErrorLogs();
     const idx = logs.findIndex((e) => e.id === errorItem.id || e.questionId === errorItem.questionId);
     if (idx >= 0) {
-      logs[idx] = errorItem;
+      // O motivo informado só muda por `setInformedReason`.
+      logs[idx] = { ...errorItem, informedReason: logs[idx].informedReason };
       setItem(getUserKey(STORAGE_KEYS.ERROR_LOG), logs);
     }
+  },
+  setInformedReason(questionId: string, informedReason: MotivoDoErro | null): void {
+    const logs = this.getErrorLogs();
+    const [ultima] = logs
+      .filter((e) => e.questionId === questionId)
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+    if (!ultima) throw new Error('Caderno de erros: esta questão não tem entrada.');
+    ultima.informedReason = informedReason;
+    setItem(getUserKey(STORAGE_KEYS.ERROR_LOG), logs);
   },
 
   // --- Reading Progress (Isolado por UID) ---

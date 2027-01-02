@@ -336,6 +336,9 @@ export interface SimuladoSessionData {
   totalTimeSeconds: number;
 }
 
+/** O motivo que a própria pessoa informa (HIGIA-12a). Sem ele (nulo), o erro é "não informado". */
+export type MotivoDoErro = 'nao_sabia' | 'confundi' | 'li_rapido';
+
 export interface ErrorLogItem {
   id: string;
   questionId: string;
@@ -345,6 +348,8 @@ export interface ErrorLogItem {
   errorReason: 'lacuna_teorica' | 'pegadinha' | 'falta_atencao' | 'tempo_esgotado' | 'raciocinio_clinico';
   userNotes: string;
   resolved: boolean;
+  /** `informed_reason` do banco; não tem relação com `errorReason`, que ninguém perguntou. */
+  informedReason?: MotivoDoErro | null;
 }
 
 export type FeedbackType = 'sugestao' | 'problema' | 'elogio';

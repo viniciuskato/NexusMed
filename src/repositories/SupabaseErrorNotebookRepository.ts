@@ -1,5 +1,5 @@
 import { exigirLinhaAtualizada } from './linhaAtualizada';
-import { ErrorLogItem } from '../types';
+import { ErrorLogItem, MotivoDoErro } from '../types';
 import { supabase } from '../lib/supabaseClient';
 import { ErrorNotebookRepository } from './ErrorNotebookRepository';
 import { fetchAllRows, fetchAllRowsByIds } from './supabasePaging';
@@ -17,7 +17,7 @@ import { fetchAllRows, fetchAllRowsByIds } from './supabasePaging';
 // ErrorLogItem <-> error_notebook (+ question_options para as letras)
 //   id <-> id | questionId <-> question_id | timestamp <-> created_at
 //   errorReason <-> error_reason | userNotes <-> user_notes
-//   resolved <-> resolved
+//   resolved <-> resolved | informedReason <-> informed_reason
 //   selectedOption/correctOption (letras) <-> resolvidas via
 //     question_options.letter a partir de selected_option_id/correct_option_id
 //     (error_notebook guarda uuids, não letras).
@@ -26,9 +26,10 @@ import { fetchAllRows, fetchAllRowsByIds } from './supabasePaging';
 //  - INSERT em error_notebook está revogado de `authenticated` de propósito:
 //    a única forma de uma linha existir é a RPC `submit_question_attempt`
 //    (ver SupabaseAnswersRepository.ts). Esta classe nunca insere.
-//  - UPDATE está restrito por GRANT de coluna a `resolved` e `user_notes`
-//    apenas (rls_policies.sql linha ~907) — correct_option_id nunca pode ser
-//    alterado pelo cliente. `updateErrorLog` só envia essas duas colunas.
+//  - UPDATE está restrito por GRANT de coluna a `resolved`, `user_notes`
+//    (rls_policies.sql linha ~907) e `informed_reason` (migration da HIGIA-8) —
+//    correct_option_id nunca pode ser alterado pelo cliente. `updateErrorLog` só
+//    envia as duas primeiras; `setInformedReason`, só a terceira.
 // ============================================================================
 
 interface ErrorNotebookRow {
@@ -38,6 +39,7 @@ interface ErrorNotebookRow {
   error_reason: ErrorLogItem['errorReason'];
   user_notes: string;
   resolved: boolean;
+  informed_reason: MotivoDoErro | null;
   selected_option_id: string;
   correct_option_id: string;
 }
@@ -49,7 +51,9 @@ export class SupabaseErrorNotebookRepository implements ErrorNotebookRepository 
     const rows = await fetchAllRows<ErrorNotebookRow>((from, to) =>
       supabase
         .from('error_notebook')
-        .select('id, question_id, created_at, error_reason, user_notes, resolved, selected_option_id, correct_option_id')
+        .select(
+          'id, question_id, created_at, error_reason, informed_reason, user_notes, resolved, selected_option_id, correct_option_id'
+        )
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .range(from, to)
@@ -73,7 +77,28 @@ export class SupabaseErrorNotebookRepository implements ErrorNotebookRepository 
       errorReason: r.error_reason,
       userNotes: r.user_notes,
       resolved: r.resolved,
+      informedReason: r.informed_reason ?? null,
     }));
+  }
+
+  /** Na entrada mais recente da questão, e só nesta coluna: anotação e "dominada" nunca vão junto (HIGIA-12a). */
+  async setInformedReason(questionId: string, informedReason: MotivoDoErro | null): Promise<void> {
+    const ultima = await supabase
+      .from('error_notebook')
+      .select('id')
+      .eq('question_id', questionId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1);
+    if (ultima.error) throw ultima.error;
+    exigirLinhaAtualizada(ultima.data, 'Caderno de erros');
+    const { data, error } = await supabase
+      .from('error_notebook')
+      .update({ informed_reason: informedReason })
+      .eq('id', ultima.data![0].id)
+      .select('id');
+    if (error) throw error;
+    exigirLinhaAtualizada(data, 'Caderno de erros');
   }
 
   async updateErrorLog(errorItem: ErrorLogItem): Promise<void> {

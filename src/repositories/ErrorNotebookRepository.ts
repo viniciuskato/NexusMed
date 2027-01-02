@@ -1,4 +1,4 @@
-import { ErrorLogItem } from '../types';
+import { ErrorLogItem, MotivoDoErro } from '../types';
 import { StorageService, getStorageUser } from '../services/storage';
 import { SupabaseErrorNotebookRepository } from './SupabaseErrorNotebookRepository';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
@@ -8,6 +8,8 @@ import { ErrorNotebookUpdateOpPayload } from '../services/syncHandlers';
 export interface ErrorNotebookRepository {
   getErrorLogs(): Promise<ErrorLogItem[]>;
   updateErrorLog(errorItem: ErrorLogItem): Promise<void>;
+  /** O motivo informado na entrada mais recente da questão; `null` tira (HIGIA-12a). Falha se não gravou. */
+  setInformedReason(questionId: string, informedReason: MotivoDoErro | null): Promise<void>;
 }
 
 class LocalStorageErrorNotebookRepository implements ErrorNotebookRepository {
@@ -16,6 +18,9 @@ class LocalStorageErrorNotebookRepository implements ErrorNotebookRepository {
   }
   async updateErrorLog(errorItem: ErrorLogItem): Promise<void> {
     StorageService.updateErrorLog(errorItem);
+  }
+  async setInformedReason(questionId: string, informedReason: MotivoDoErro | null): Promise<void> {
+    StorageService.setInformedReason(questionId, informedReason);
   }
 }
 
@@ -43,6 +48,12 @@ class ResilientErrorNotebookRepository implements ErrorNotebookRepository {
       const payload: ErrorNotebookUpdateOpPayload = { errorItem };
       enqueue(userId, 'error_notebook_update', payload);
     }
+  }
+
+  // O motivo (HIGIA-12a) não passa pela fila: a tela só o marca depois que o servidor aceita.
+  async setInformedReason(questionId: string, informedReason: MotivoDoErro | null): Promise<void> {
+    if (!isSupabaseConfigured) return this.local.setInformedReason(questionId, informedReason);
+    return this.supa.setInformedReason(questionId, informedReason);
   }
 }
 
