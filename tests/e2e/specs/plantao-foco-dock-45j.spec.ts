@@ -120,14 +120,23 @@ async function conferirBarra(page: Page, quantasAbas: number) {
   expect(Math.max(...meios) - Math.min(...meios), 'barra numa linha').toBeLessThanOrEqual(1);
 }
 
-/** No fim da rolagem, o último botão da tela está acima da barra e recebe o toque na beirada de baixo. */
+/**
+ * No fim da rolagem, o último botão da tela está acima da barra e recebe o toque na beirada de baixo.
+ * A rolagem faz parte da medida repetida: o caderno mostra os botões do fim antes de ler os erros, e a página
+ * cresce quando eles chegam. Só vale a medida da tela já lida e com a página no fim de fato.
+ */
 async function conferirFim(page: Page, tela: string) {
   await telaAssentada(page);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect
     .poll(
       () =>
         page.evaluate(() => {
+          const pagina = document.documentElement;
+          window.scrollTo(0, pagina.scrollHeight);
+          const avisos = Array.from(document.querySelectorAll('main [role="status"]'));
+          if (avisos.some((el) => el.textContent?.trim().startsWith('Carregando'))) return 'a tela ainda está carregando';
+          const falta = pagina.scrollHeight - (window.scrollY + window.innerHeight);
+          if (falta > 1) return `a página parou a ${falta} px do fim`;
           const botoes = Array.from(document.querySelectorAll('main button, main a[href], main [role="button"]')).filter(
             (el) => el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden'
           );
