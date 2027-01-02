@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  BookMarked,
   BookOpen,
   CheckCircle2,
   AlertTriangle,
@@ -9,7 +8,6 @@ import {
   Search,
   FileEdit,
   Save,
-  Brain,
   Check,
   ArrowRight,
   ExternalLink,
@@ -38,6 +36,7 @@ import { errosDasQuestoes, respostasDasQuestoes } from '../../utils/questoesDeRe
 import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { contagemDosErros } from '../../utils/errosDoCaderno';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
+import { casaComABusca, termosDaBusca } from '../../utils/buscaDeTexto';
 
 interface IntegratedCadernoErrosProps {
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
@@ -64,7 +63,6 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   onSwitchToOverview,
 }) => {
   useScrollMemory('errors');
-  const [selectedReason, setSelectedReason] = useState<string>('all');
   const [selectedDiscipline, setSelectedDiscipline] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'resolved'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -166,54 +164,33 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
 
   // Filtros aplicados
   const filteredMistakes = useMemo(() => {
-    return allMistakes.filter(({ answer, question }) => {
+    const termos = termosDaBusca(searchQuery);
+    return allMistakes.filter(({ question }) => {
       const log = errorLogsByQuestion[question.id];
       const isResolved = log ? log.resolved : false;
 
       if (selectedStatus === 'pending' && isResolved) return false;
       if (selectedStatus === 'resolved' && !isResolved) return false;
 
-      const reason = log?.errorReason || answer.errorReason || 'lacuna_teorica';
-      if (selectedReason !== 'all' && reason !== selectedReason) {
-        return false;
-      }
       if (selectedDiscipline !== 'all' && question.disciplineId !== selectedDiscipline) {
         return false;
       }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesStem = question.questionStem.toLowerCase().includes(q);
-        const matchesVignette = question.clinicalVignette.toLowerCase().includes(q);
-        const matchesPearl = (question.highYieldSummary || '').toLowerCase().includes(q);
-        const matchesInstitution = question.institution.toLowerCase().includes(q);
-        return matchesStem || matchesVignette || matchesPearl || matchesInstitution;
-      }
-      return true;
+      return casaComABusca(
+        [question.questionStem, question.clinicalVignette, question.highYieldSummary || '', question.institution],
+        termos
+      );
     });
-  }, [allMistakes, errorLogsByQuestion, selectedStatus, selectedReason, selectedDiscipline, searchQuery]);
+  }, [allMistakes, errorLogsByQuestion, selectedStatus, selectedDiscipline, searchQuery]);
 
   // Métricas do Caderno
   const metrics = useMemo(() => {
     // A conta de total/dominadas/pendentes é a mesma do Início ("Erros para revisar"): uma só função.
     const { total, dominados: resolved, pendentes: pending } = contagemDosErros(answers, questions, errorLogs);
     let notesCount = 0;
-    const reasonCounts: Record<string, number> = {
-      lacuna_teorica: 0,
-      pegadinha: 0,
-      falta_atencao: 0,
-      raciocinio_clinico: 0,
-      tempo_esgotado: 0,
-    };
 
     for (const m of allMistakes) {
       const log = errorLogsByQuestion[m.question.id];
       if (log?.userNotes && log.userNotes.trim().length > 0) notesCount++;
-      const r = log?.errorReason || m.answer.errorReason || 'lacuna_teorica';
-      if (reasonCounts[r] !== undefined) {
-        reasonCounts[r]++;
-      } else {
-        reasonCounts.lacuna_teorica++;
-      }
     }
 
     return {
@@ -222,42 +199,8 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
       pending,
       notesCount,
       resolutionRate: total > 0 ? Math.round((resolved / total) * 100) : 0,
-      reasonCounts,
     };
   }, [allMistakes, errorLogsByQuestion, answers, questions, errorLogs]);
-
-  const reasonConfig: Record<string, { label: string; desc: string; color: string; badge: string }> = {
-    lacuna_teorica: {
-      label: 'Lacuna Teórica',
-      desc: 'Conceito, critério ou diretriz não consolidada na memória.',
-      color: 'border-amber-400 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300',
-      badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-amber-300 dark:border-amber-800',
-    },
-    pegadinha: {
-      label: 'Distrator / Pegadinha',
-      desc: 'Alternativa formulada intencionalmente pela banca para induzir ao erro.',
-      color: 'border-rose-400 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300',
-      badge: 'bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-300 border-rose-300 dark:border-rose-800',
-    },
-    falta_atencao: {
-      label: 'Falta de Atenção',
-      desc: 'Leitura precipitada do enunciado ("exceto", "incorreta", valores de referência).',
-      color: 'border-sky-400 bg-sky-50 dark:bg-sky-950/30 text-sky-800 dark:text-sky-300',
-      badge: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-300 border-sky-300 dark:border-sky-800',
-    },
-    raciocinio_clinico: {
-      label: 'Raciocínio Clínico',
-      desc: 'Dificuldade na hierarquização diagnóstica ou timing de condutas.',
-      color: 'border-purple-400 bg-purple-50 dark:bg-purple-950/30 text-purple-800 dark:text-purple-300',
-      badge: 'bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-300 border-purple-300 dark:border-purple-800',
-    },
-    tempo_esgotado: {
-      label: 'Tempo Esgotado',
-      desc: 'Pressão de tempo ou indecisão prolongada entre duas alternativas.',
-      color: 'border-slate-400 bg-slate-50 dark:bg-slate-900/40 text-slate-800 dark:text-slate-300',
-      badge: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-300 border-slate-300 dark:border-slate-700',
-    },
-  };
 
   const applyErrorLogUpdate = (updated: ErrorLogItem) => {
     setTodosOsErros((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
@@ -298,20 +241,9 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
 
       {/* Banner Superior do Caderno Integrado */}
       <div className="bg-gradient-to-r from-rose-950 via-slate-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white border border-rose-900/40 elev-md flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="max-w-2xl space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-xs font-semibold border border-rose-400/30">
-            <BookMarked className="w-3.5 h-3.5" />
-            <span>Caderno de Erros</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Diagnóstico e Correção de Falhas Clínicas
-          </h1>
-          <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-            {MATERIAIS_NA_TELA
-              ? 'Seus erros são seu maior ativo de aprendizagem. Compreenda a causa raiz de cada resposta incorreta, converta pontos cegos em revisão e estude a teoria correspondente na Biblioteca Médica.'
-              : 'Seus erros são seu maior ativo de aprendizagem. Compreenda a causa raiz de cada resposta incorreta e converta pontos cegos em revisão.'}
-          </p>
-        </div>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          Caderno de erros
+        </h1>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto shrink-0">
           {onSwitchToOverview && (
@@ -330,10 +262,10 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
             onClick={() => setIsExportModalOpen(true)}
             disabled={allMistakes.length === 0}
             className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-            title="Exportar dossiê para impressão ou Notion / Obsidian"
+            title="Baixar para imprimir ou guardar"
           >
             <FileDown className="w-4 h-4" />
-            <span>Exportar Dossiê</span>
+            <span>Baixar meus erros</span>
           </button>
           <button
             type="button"
@@ -355,13 +287,13 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
       <div className={`grid grid-cols-2 ${MATERIAIS_NA_TELA ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3.5`}>
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] elev-xs space-y-1">
           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            Total Catalogado
+            Erros no caderno
           </span>
           <p className="text-2xl font-black text-rose-600 dark:text-rose-400 tabular-nums">
             {metrics.total}
           </p>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-            {metrics.pending} pendentes de fixação
+            {metrics.pending} ainda por dominar
           </span>
         </div>
 
@@ -379,13 +311,13 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] elev-xs space-y-1">
           <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-            Notas de Aprendizado
+            Anotações
           </span>
           <p className="text-2xl font-black text-slate-900 dark:text-slate-100 tabular-nums">
             {metrics.notesCount}
           </p>
           <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-            Comentários metacognitivos
+            escritas por você
           </span>
         </div>
 
@@ -403,149 +335,6 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
             </span>
           </div>
         )}
-      </div>
-
-      {/* ── Diagnóstico Metacognitivo de Causas Raiz ── */}
-      <div className="bg-white dark:bg-[#0F172A] rounded-3xl border border-slate-200/90 dark:border-[#243452] p-5 sm:p-6 elev-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Brain className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>Taxonomia Metacognitiva: Por que você errou?</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Clique em uma causa para filtrar as questões correspondentes e agir no ponto exato.
-            </p>
-          </div>
-          {selectedReason !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setSelectedReason('all')}
-              className="text-xs text-teal-600 dark:text-teal-400 font-bold hover:underline self-start sm:self-auto cursor-pointer"
-            >
-              Limpar filtro de causa
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {Object.entries(reasonConfig).map(([key, config]) => {
-            const count = metrics.reasonCounts[key] || 0;
-            const percent = metrics.total > 0 ? Math.round((count / metrics.total) * 100) : 0;
-            const isSelected = selectedReason === key;
-
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedReason(isSelected ? 'all' : key)}
-                className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                  isSelected
-                    ? 'ring-2 ring-teal-500 border-teal-500 bg-teal-50/50 dark:bg-teal-950/30'
-                    : 'border-slate-200/80 dark:border-[#243452] bg-slate-50/50 dark:bg-[#142038]/50 hover:border-slate-300 dark:hover:border-slate-700'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                      {config.label}
-                    </span>
-                    <span className="text-[11px] font-black tabular-nums text-slate-600 dark:text-slate-300">
-                      {count}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
-                    {config.desc}
-                  </p>
-                </div>
-
-                <div className="mt-3 space-y-1">
-                  <div className="w-full bg-slate-200 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-teal-600 dark:bg-teal-400 h-full rounded-full transition-all"
-                      style={{ width: `${percent}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 block text-right font-semibold">
-                    {percent}% dos erros
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Raio-X Prescritivo Baseado no Padrão Predominante */}
-        {metrics.total > 0 && (() => {
-          const sortedReasons = (Object.entries(metrics.reasonCounts) as [string, number][]).sort((a, b) => Number(b[1]) - Number(a[1]));
-          const topReason = sortedReasons[0];
-          if (!topReason || topReason[1] === 0) return null;
-
-          const topKey = topReason[0];
-          const topCount = Number(topReason[1]);
-          const topPercent = Math.round((topCount / metrics.total) * 100);
-
-          let prescription = {
-            title: 'Prescrição de Estudo: Reforço Teórico Imediato',
-            // D-18 (QUEST-1): sem materiais na tela, a prescrição não manda para os compêndios nem para a Biblioteca.
-            text: MATERIAIS_NA_TELA
-              ? 'Mais de 40% das suas incorreções decorrem de conceitos ou diretrizes não consolidados. Antes de fazer novas baterias de questões, priorize os Compêndios Teóricos e revisite a fisiopatologia básica.'
-              : 'Mais de 40% das suas incorreções decorrem de conceitos ou diretrizes não consolidados.',
-            badge: MATERIAIS_NA_TELA ? 'Foco: Biblioteca & Diretrizes' : 'Foco: Reforço Teórico',
-            color: 'border-amber-400/40 bg-amber-500/10 text-amber-900 dark:text-amber-200',
-          };
-
-          if (topKey === 'pegadinha') {
-            prescription = {
-              title: 'Prescrição de Estudo: Calibração contra Distratores',
-              text: 'Seu padrão de erro aponta excelente base teórica, mas vulnerabilidade a distratores capciosos formulados pelas bancas. Adote a eliminação ativa obrigatória antes de assinalar a alternativa.',
-              badge: 'Foco: Análise de Distratores',
-              color: 'border-rose-400/40 bg-rose-500/10 text-rose-900 dark:text-rose-200',
-            };
-          } else if (topKey === 'falta_atencao') {
-            prescription = {
-              title: 'Prescrição de Estudo: Rastreio de Comandos Críticos',
-              text: 'Erros por leitura apressada do enunciado ("exceto", "incorreta", valores limítrofes). Diminua o ritmo em 15 segundos por questão e sublinhe o comando antes das alternativas.',
-              badge: 'Foco: Atenção ao Comando',
-              color: 'border-sky-400/40 bg-sky-500/10 text-sky-900 dark:text-sky-200',
-            };
-          } else if (topKey === 'raciocinio_clinico') {
-            prescription = {
-              title: 'Prescrição de Estudo: Fluxogramas de Decisão Clínica',
-              text: 'Dificuldade concentrada no encadeamento conduta vs diagnóstico ou no timing de exames complementares. Priorize fluxogramas e guidelines das especialidades envolvidas.',
-              badge: 'Foco: Fluxogramas Clínicos',
-              color: 'border-purple-400/40 bg-purple-500/10 text-purple-900 dark:text-purple-200',
-            };
-          } else if (topKey === 'tempo_esgotado') {
-            prescription = {
-              title: 'Prescrição de Estudo: Gestão de Ritmo de Prova',
-              text: 'O tempo limite está comprometendo a precisão na escolha final. Treine no modo Simulado com limite cronometrado de 2 a 3 minutos por questão.',
-              badge: 'Foco: Gestão de Cronômetro',
-              color: 'border-slate-400/40 bg-slate-500/10 text-slate-900 dark:text-slate-200',
-            };
-          }
-
-          return (
-            <div className={`p-4 rounded-2xl border ${prescription.color} flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mt-4`}>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-md bg-white/60 dark:bg-black/30 font-bold text-[10px] uppercase tracking-wider">
-                    {prescription.badge}
-                  </span>
-                  <span className="text-xs font-bold">{prescription.title} ({topPercent}% dos seus erros)</span>
-                </div>
-                <p className="text-xs leading-relaxed max-w-3xl opacity-90">{prescription.text}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedReason(topKey)}
-                className="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold transition-all shrink-0 cursor-pointer self-end sm:self-auto"
-              >
-                Filtrar apenas {reasonConfig[topKey]?.label}
-              </button>
-            </div>
-          );
-        })()}
       </div>
 
       {/* ── Barra de Busca e Filtros Avançados ── */}
@@ -609,30 +398,27 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
       {filteredMistakes.length === 0 ? (
         <div className="bg-white dark:bg-[#0F172A] rounded-3xl border border-slate-200 dark:border-[#243452] p-12 text-center text-slate-500 dark:text-slate-400 space-y-3 elev-xs">
           <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-500" />
-          <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Nenhuma questão encontrada com estes filtros!
-          </h4>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 max-w-md mx-auto">
             {allMistakes.length === 0
-              ? 'Você ainda não possui erros registrados. Resolva casos clínicos no Banco de Questões para alimentar seu diagnóstico!'
-              : 'Tente limpar a busca ou selecionar outro motivo ou especialidade.'}
+              ? 'Nenhum erro ainda. Quando você errar uma questão, ela aparece aqui.'
+              : 'Nenhum erro com esses filtros. Troque a disciplina, a situação ou a busca.'}
           </p>
         </div>
       ) : (
         <div className="space-y-4">
-          {filteredMistakes.map(({ answer, question }) => {
+          {filteredMistakes.map(({ question }) => {
             const disc = disciplines.find((d) => d.id === question.disciplineId);
             const th = themes.find((t) => t.id === question.themeId);
             // D-18 (QUEST-1): sem materiais na tela, o erro não leva a material nem a trecho.
             const comp = MATERIAIS_NA_TELA ? compendiums.find((c) => c.id === question.compendiumRefId) : undefined;
             const compId = MATERIAIS_NA_TELA ? comp?.id || question.compendiumRefId : undefined;
             const log = errorLogsByQuestion[question.id];
-            const reasonKey = log?.errorReason || answer.errorReason || 'lacuna_teorica';
-            const reason = reasonConfig[reasonKey] || reasonConfig.lacuna_teorica;
             const isResolved = log ? log.resolved : false;
             const userNote = log?.userNotes || '';
             const isEditingThis = editingNoteId === question.id;
             const review = reviews[question.id];
+            const comentario = review?.generalCommentary || question.generalCommentary;
+            const paraLembrar = review?.highYieldSummary || question.highYieldSummary;
             // P10: o trecho do material a que a questão está ligada (a seção), mostrado ao lado do erro.
             const linkedSection = question.compendiumSectionId
               ? comp?.sections.find((sec) => sec.id === question.compendiumSectionId)
@@ -662,13 +448,6 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {/* Badge de Diagnóstico de Erro */}
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${reason.badge}`}
-                    >
-                      {reason.label}
-                    </span>
-
                     {/* Badge de Dominada */}
                     {isResolved ? (
                       <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
@@ -696,22 +475,26 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                 </div>
 
                 <div className={linkedSection ? 'grid grid-cols-1 lg:grid-cols-2 gap-3 items-start' : undefined}>
-                  {/* Resumo Clínico & Pérola de Gabarito */}
-                  <div className="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/50 space-y-2 text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-300">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                      <span>Mecanismo Negligenciado & Distrator</span>
-                    </div>
-                    <p className="text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
-                      {parseInline(review?.generalCommentary || question.generalCommentary || 'Revise o mecanismo fisiopatológico ou os critérios diagnósticos desta diretriz.')}
-                    </p>
-                    {(review?.highYieldSummary || question.highYieldSummary) && (
-                      <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#0B1220]/80 border border-rose-200/50 dark:border-rose-900/40 text-[11px] text-slate-800 dark:text-slate-200">
-                        <strong className="text-teal-700 dark:text-teal-400">Ponto-chave da diretriz: </strong>
-                        {parseInline(review?.highYieldSummary || question.highYieldSummary || '')}
+                  {/* Comentário e ponto para lembrar; sem nenhum dos dois, o quadro não aparece. */}
+                  {(comentario || paraLembrar) && (
+                    <div className="p-3.5 rounded-2xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200/70 dark:border-rose-900/50 space-y-2 text-xs">
+                      <div className="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-300">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                        <span>Comentário da questão</span>
                       </div>
-                    )}
-                  </div>
+                      {comentario && (
+                        <p className="text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                          {parseInline(comentario)}
+                        </p>
+                      )}
+                      {paraLembrar && (
+                        <div className="p-2.5 rounded-xl bg-white/80 dark:bg-[#0B1220]/80 border border-rose-200/50 dark:border-rose-900/40 text-[11px] text-slate-800 dark:text-slate-200">
+                          <strong className="text-teal-700 dark:text-teal-400">Para lembrar: </strong>
+                          {parseInline(paraLembrar)}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {linkedSection && (
                     <aside
                       data-testid={`trecho-do-erro-${question.id}`}
@@ -850,7 +633,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
         </div>
       )}
 
-      {/* Modal de Exportação do Dossiê de Reta Final */}
+      {/* Modal para baixar os erros */}
       <ExportCadernoModal
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}

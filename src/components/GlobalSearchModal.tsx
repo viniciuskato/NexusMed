@@ -12,6 +12,7 @@ import { parseInline } from './common/SafeMarkdown';
 import { HighlightedText } from './common/HighlightedText';
 import { searchMaterials, type MaterialSearchResult } from '../repositories/MaterialSearchRepository';
 import { MATERIAIS_NA_TELA } from '../config/materiaisNaTela';
+import { casaComABusca, termosDaBusca } from '../utils/buscaDeTexto';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -104,15 +105,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
 
   // ── Questões: filtro local, como antes ────────────────────────────────────
   const results = useMemo(() => {
-    if (!query.trim() || query.length < 2) return { questions: [] };
-    const q = query.toLowerCase().trim();
+    const termos = termosDaBusca(query);
+    if (termos.length === 0 || query.length < 2) return { questions: [] };
 
-    const matchedQuestions = questions.filter(
-      (ques) =>
-        ques.clinicalVignette.toLowerCase().includes(q) ||
-        ques.questionStem.toLowerCase().includes(q) ||
-        ques.generalCommentary.toLowerCase().includes(q) ||
-        ques.tags.some((t) => t.toLowerCase().includes(q))
+    const matchedQuestions = questions.filter((ques) =>
+      casaComABusca([ques.clinicalVignette, ques.questionStem, ques.generalCommentary, ...ques.tags], termos)
     );
 
     return {

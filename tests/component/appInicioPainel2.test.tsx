@@ -29,7 +29,7 @@ vi.mock('../../src/contexts/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => ({
     user: authState.user,
-    profile: { role: authState.role, status: 'active' },
+    profile: { uid: authState.user?.id, role: authState.role, status: 'active' },
     loading: false,
     loginError: null,
     isConfigured: true,

@@ -23,6 +23,7 @@ import { useServerLoad } from '../../hooks/useServerLoad';
 import { ConnectionNotice } from '../common/ConnectionNotice';
 import { respostasDasQuestoes, TEXTO_SEM_QUESTOES_DE_RESIDENCIA } from '../../utils/questoesDeResidencia';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
+import { casaComABusca, termosDaBusca } from '../../utils/buscaDeTexto';
 
 interface QuestionsViewProps {
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
@@ -53,8 +54,15 @@ interface QuestionsViewProps {
    * Como o recorte por material, vem da navegação e é o filtro mais forte.
    */
   scopeQuestionIds?: string[];
-  /** Sai do recorte por material (43-B) ou do "Testar o que li" (43-C). */
+  /** Sai do recorte por material (43-B) ou por ids. */
   onClearScope?: () => void;
+  /**
+   * O recorte por ids é uma questão que a pessoa abriu (busca global, "Refazer" do caderno). O número
+   * muda a cada abertura, para abrir a mesma questão de novo zerar filtros e busca outra vez.
+   */
+  aberturaDeQuestao?: number;
+  /** Muda a cada ida a Questões pelo menu: com a tela já aberta, o "Erros" volta a todas. */
+  idasPeloMenu?: number;
   focusQuestionId?: string;
   /**
    * Status inicial dos pills de filtro (ex.: 'incorrect' ao chegar vindo de
@@ -66,6 +74,12 @@ interface QuestionsViewProps {
   returnToCompendiumContext?: LastReadingSession | null;
   onReturnToCompendium?: () => void;
 }
+
+type FiltroDeStatus = 'all' | 'unanswered' | 'correct' | 'incorrect' | 'bookmarked';
+
+// O "só erradas" vale enquanto a pessoa está na tela: nunca fica guardado no aparelho, e o que já estiver
+// guardado é lido como "todas". Os outros status são lembrados.
+const statusQueSeLembra = (status: FiltroDeStatus): FiltroDeStatus => (status === 'incorrect' ? 'all' : status);
 
 export const QuestionsView: React.FC<QuestionsViewProps> = ({
   questions,
@@ -80,6 +94,8 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   filterCompendiumId,
   scopeQuestionIds,
   onClearScope,
+  aberturaDeQuestao,
+  idasPeloMenu,
   focusQuestionId,
   initialStatusFilter,
   returnToCompendiumContext,
@@ -93,9 +109,10 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
   const [selectedTheme, setSelectedTheme] = usePersistedState<string>('questions_theme', filterThemeId || 'all');
   const [selectedDifficulty, setSelectedDifficulty] = usePersistedState<string>('questions_difficulty', 'all');
   const [selectedInstitution, setSelectedInstitution] = usePersistedState<string>('questions_institution', 'all');
-  const [selectedStatus, setSelectedStatus] = usePersistedState<'all' | 'unanswered' | 'correct' | 'incorrect' | 'bookmarked'>(
+  const [selectedStatus, setSelectedStatus] = usePersistedState<FiltroDeStatus>(
     'questions_status',
-    initialStatusFilter || 'all'
+    initialStatusFilter || 'all',
+    statusQueSeLembra
   );
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -111,11 +128,17 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialStatusFilter]);
 
+  useEffect(() => {
+    if (selectedStatus === 'incorrect') setSelectedStatus('all');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idasPeloMenu]);
+
   // Chegar com recorte por material (pack ou "Resolver questões" do leitor)
   // zera os filtros lembrados de outra visita: somados ao recorte, eles
   // esvaziavam a lista sem motivo visível (43-B).
   const materialScope = filterCompendiumId && filterCompendiumId !== SCOPE_UNLINKED ? filterCompendiumId : undefined;
-  // O recorte do "Testar o que li" (43-C) também: a chave muda a cada escolha.
+  // O recorte por ids ("Testar o que li", questão aberta) também: a chave muda a cada escolha, e a
+  // abertura, a cada vez que a mesma questão é aberta de novo.
   const questionScopeKey = scopeQuestionIds?.join('|');
   useEffect(() => {
     if (!materialScope && questionScopeKey === undefined) return;
@@ -130,7 +153,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       setSearchQuery('');
     } else if (!initialStatusFilter) setSelectedStatus('all');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [materialScope, questionScopeKey]);
+  }, [materialScope, questionScopeKey, aberturaDeQuestao]);
 
   const [answers, setAnswers] = useState<Record<string, QuestionAnswerRecord>>({});
   const [bookmarks, setBookmarks] = useState<{
@@ -165,6 +188,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
 
   // If focusQuestionId exists, locate it
   const filteredQuestions = useMemo(() => {
+    const termos = termosDaBusca(searchQuery);
     const questionScope = scopeQuestionIds ? new Set(scopeQuestionIds) : null;
     return questions.filter((q) => {
       if (questionScope && !questionScope.has(q.id)) return false;
@@ -197,16 +221,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
       if (selectedStatus === 'bookmarked' && !bookmarks.questions.includes(q.id)) return false;
 
       // Search query
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesStem = q.questionStem.toLowerCase().includes(query);
-        const matchesVignette = q.clinicalVignette.toLowerCase().includes(query);
-        const matchesInstitution = q.institution.toLowerCase().includes(query);
-        const matchesTags = q.tags.some((t) => t.toLowerCase().includes(query));
-        return matchesStem || matchesVignette || matchesInstitution || matchesTags;
-      }
-
-      return true;
+      return termos.length === 0 || casaComABusca([q.questionStem, q.clinicalVignette, q.institution, ...q.tags], termos);
     });
   }, [
     questions,
@@ -272,17 +287,23 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
         </div>
       )}
 
-      {/* ── Recorte "Testar o que li" (43-C) ─────────────────────── */}
+      {/* ── Recorte por ids: questão aberta ou "Testar o que li" (43-C) ── */}
       {scopeQuestionIds && (
         <div
           id="questions-testar-scope"
           className="p-3 sm:px-4 sm:py-2.5 rounded-2xl bg-slate-900/5 dark:bg-teal-950/40 border border-slate-300 dark:border-teal-800/50 elev-xs flex items-center justify-between gap-3"
         >
           <p className="text-xs text-slate-700 dark:text-slate-200 min-w-0">
-            {/* D-18 (QUEST-1): sem materiais na tela, o recorte só vem de "Abrir as questões publicadas" de um envio. */}
-            <span className="font-bold">{MATERIAIS_NA_TELA ? 'Testar o que li:' : 'Questões do envio:'}</span>{' '}
-            {filteredQuestions.length === 1 ? '1 questão' : `${filteredQuestions.length} questões`}
-            {MATERIAIS_NA_TELA ? ' dos materiais lidos hoje.' : '.'}
+            {aberturaDeQuestao !== undefined ? (
+              <span className="font-bold">Você abriu esta questão.</span>
+            ) : (
+              <>
+                {/* D-18 (QUEST-1): sem materiais na tela, este recorte só vem de "Abrir as questões publicadas" de um envio. */}
+                <span className="font-bold">{MATERIAIS_NA_TELA ? 'Testar o que li:' : 'Questões do envio:'}</span>{' '}
+                {filteredQuestions.length === 1 ? '1 questão' : `${filteredQuestions.length} questões`}
+                {MATERIAIS_NA_TELA ? ' dos materiais lidos hoje.' : '.'}
+              </>
+            )}
           </p>
           {onClearScope && (
             <button
