@@ -165,4 +165,48 @@ describe('Nova Questão', () => {
     await waitFor(() => expect(servidor.chamadas).toHaveLength(1));
     expect(servidor.chamadas[0].params.p_high_yield_summary).toBe('Frase curta.');
   });
+
+  it('"Fechar Formulário" desiste da questão como "Cancelar": a próxima não regrava a anterior', async () => {
+    abrirFormulario();
+    servidor.falhar('import_question_draft', SEM_REDE);
+    salvarRascunho();
+    await screen.findByText(/Não deu para salvar/);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar Formulário' }));
+    fireEvent.click(screen.getByRole('button', { name: /Nova Questão/ }));
+    expect(screen.queryByText(/Não deu para salvar/)).toBeNull();
+    salvarRascunho();
+    await screen.findByText(SUCESSO);
+    const ids = servidor.de('import_question_draft').map((p) => p.p_id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
+  it('"Publicar" da lista recusado pelo banco: o motivo sai em português, sem nome de coluna', async () => {
+    servidor.reiniciar([
+      {
+        id: 'pronta',
+        disciplineId: 'd1',
+        themeId: 't1',
+        compendiumRefId: '',
+        cycle: 'internato_residencia',
+        difficulty: 'medio',
+        institution: 'ENARE',
+        year: 2024,
+        clinicalVignette: '',
+        questionStem: 'Rascunho pronto',
+        options: [
+          { letter: 'A', text: 'Um', isCorrect: true, explanation: 'Porque sim.' },
+          { letter: 'B', text: 'Dois', isCorrect: false, explanation: 'Porque não.' },
+        ],
+        generalCommentary: 'Comentário.',
+        highYieldSummary: 'Resumo.',
+        tags: [],
+        publicationStatus: 'draft',
+      },
+    ]);
+    servidor.falhar('publish_question', { code: 'P0001', message: 'high_yield_summary não pode estar vazio' });
+    render(<Area />);
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar' }));
+    expect(await screen.findByText('Não publicada: o "Para lembrar" não pode ficar vazio')).toBeTruthy();
+  });
 });

@@ -134,7 +134,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     if (marcouSaidaRef.current) {
       // Remontagem do próprio React (StrictMode): ninguém saiu.
       marcouSaidaRef.current = false;
-      window.history.replaceState({ completarQuestao: entradaDoHistorico()?.completarQuestao }, '');
+      window.history.replaceState({ ...entradaDoHistorico(), saiuPeloMenu: undefined }, '');
     } else {
       pularSeSaiu();
     }
@@ -838,7 +838,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       }
       onRefreshData();
     } catch (err) {
-      showToast(`Não publicada: ${getErrorMessage(err)}`);
+      showToast(`Não publicada: ${motivoDaRecusa(err)}`);
     }
   };
 
@@ -1951,7 +1951,15 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               </button>
 
               <button
-                onClick={() => setIsCreatingQuestion(!isCreatingQuestion)}
+                onClick={() => {
+                  // Fechar é desistir desta questão, como "Cancelar": a próxima ganha outro id.
+                  if (isCreatingQuestion) {
+                    novaQuestaoIdRef.current = null;
+                    setErroDaNova(null);
+                    setShowQuestionPreview(false);
+                  }
+                  setIsCreatingQuestion(!isCreatingQuestion);
+                }}
                 className="min-h-11 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold text-xs rounded-lg elev-xs transition-colors flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
