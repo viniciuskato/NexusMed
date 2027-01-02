@@ -702,6 +702,8 @@ describe('AnswersRepository.recordAnswer', () => {
 
     failing = false;
     queue.onActiveUserChanged(UID); // novo login
+    // HIGIA-14: a falha de rede também espera (o override é de 1 ms).
+    await new Promise((resolve) => setTimeout(resolve, 5));
     await queue.flush(UID);
     unsubscribe();
     expect(outcomes).toEqual([expect.objectContaining({ status: 'confirmed' })]);

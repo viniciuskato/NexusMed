@@ -116,8 +116,18 @@ function currentMaxRetryableAttempts(): number {
   return testMaxAttemptsOverride ?? MAX_RETRYABLE_ATTEMPTS_DEFAULT;
 }
 
+/** Passada de envio em curso de um usuário (ver `flush`). */
+interface Passada {
+  readonly force: boolean;
+  /** Algum handler já foi chamado nesta passada: o envio "saiu". */
+  saiu: boolean;
+  /** Chegou um sinal de reconexão que esta passada não atende: vem uma forçada depois. */
+  forcarDeNovo: boolean;
+  fim: Promise<void>;
+}
+
 const handlers = new Map<string, Handler>();
-const flushPromises = new Map<string, Promise<void>>();
+const passadas = new Map<string, Passada>();
 const listeners = new Map<string, Set<() => void>>();
 const knownUserIds = new Set<string>();
 const enqueueVersions = new Map<string, number>();
@@ -270,6 +280,10 @@ export function classifySyncError(err: unknown): SyncErrorKind {
   const msg = String(fields.message || err);
   const code = fields.code || fields.status;
 
+  // "Could not query the database for the schema cache. Retrying.": o servidor
+  // está reiniciando. Pelo código e antes das expressões, porque o texto casa
+  // com `schema cache` e a operação seria recusada de vez (HIGIA-14).
+  if (code === 'PGRST002') return 'unknown';
   // Conflito de mesclagem esgotado (Prompt 07-E3, bloqueio 3): o cliente
   // tentou fundir edições concorrentes até o limite explícito de tentativas
   // (ver `note_upsert` em syncHandlers.ts) e o servidor continuou rejeitando
@@ -320,6 +334,16 @@ function isRetryable(kind: SyncErrorKind): boolean {
   return kind === 'network' || kind === 'unknown' || kind === 'crypto_unavailable';
 }
 
+/**
+ * Quando a fila reenvia sozinha depois da falha de número `attempts`: a espera
+ * dobra até o teto (`MAX_BACKOFF_MS`) e nunca deixa de existir — também da
+ * última tentativa agendada em diante (HIGIA-14).
+ */
+function proximoReenvio(attempts: number): string {
+  const espera = Math.min(currentBaseBackoffMs() * 2 ** (attempts - 1), MAX_BACKOFF_MS);
+  return new Date(Date.now() + espera).toISOString();
+}
+
 export function needsLogin(op: SyncOp): boolean {
   return op.state === 'failed' && op.lastError?.kind === 'auth';
 }
@@ -331,7 +355,8 @@ export function needsSupport(op: SyncOp): boolean {
 /**
  * A operação falhou e a fila não a reenvia mais sozinha: só o reenvio manual a
  * tira daqui. `failed` por si só não quer dizer isso: depois da última
- * tentativa agendada, a falha retentável volta a cada flush, e a de sessão, no
+ * tentativa agendada, a falha retentável continua sendo reenviada, com a espera
+ * no teto ou na hora por um sinal forte (ver `flush`), e a de sessão volta no
  * próximo login. Quem espera o resultado trata estas como pendentes (HIGIA-4).
  */
 export function failedForGood(op: SyncOp): boolean {
@@ -535,9 +560,9 @@ async function getActiveSupabaseUserId(): Promise<string | null> {
  * de novo) sempre observem a mesma entrada no Map.
  */
 // `force`: ignora `nextRetryAt` (o agendamento de backoff) para operações
-// retentáveis pendentes. Usado só por sinais fortes e explícitos de que a
-// causa provável do erro mudou — o evento `online` real e a aba voltando a
-// ficar visível (`visibilitychange`) — nunca pelo heartbeat periódico (esse
+// retentáveis. Usado só por sinais fortes e explícitos de que a causa provável
+// do erro mudou — o evento `online` real, a aba voltando a ficar visível
+// (`visibilitychange`) e o "Tentar agora" — nunca pelo heartbeat periódico (esse
 // continua respeitando o backoff normalmente, para não virar um retry
 // agressivo a cada 60s). Sem isso, uma operação que falhou uma vez por
 // `network` pouco antes de a rede cair de vez ficava presa até 15s+ (base do
@@ -545,28 +570,38 @@ async function getActiveSupabaseUserId(): Promise<string | null> {
 // do Prompt 07-E2 (teste de navegador: nota editada offline, reload, rede
 // restaurada — a operação não convergia dentro do tempo razoável de espera
 // de um evento `online` real).
+//
+// Sinal forte com uma passada em curso não se perde nem se multiplica
+// (HIGIA-14): ao terminar a passada, vem exatamente uma forçada a mais, salvo
+// se a passada em curso já é forçada e ainda não chamou nenhum handler — essa já
+// atende o sinal (o mesmo `online` chega por dois ouvintes).
 export function flush(userId: string, force = false): Promise<void> {
   if (!userId) return Promise.resolve();
-  const existing = flushPromises.get(userId);
-  if (existing) return existing;
+  const emCurso = passadas.get(userId);
+  if (emCurso) {
+    if (force && (!emCurso.force || emCurso.saiu)) emCurso.forcarDeNovo = true;
+    return emCurso.fim;
+  }
   const enqueueVersionAtStart = enqueueVersions.get(userId) ?? 0;
-  const p = runFlush(userId, force).finally(() => {
-    flushPromises.delete(userId);
+  const passada: Passada = { force, saiu: false, forcarDeNovo: false, fim: Promise.resolve() };
+  passada.fim = runFlush(userId, passada).finally(() => {
+    passadas.delete(userId);
+    // A forçada leva também o que foi enfileirado no meio, então vence.
+    if (passada.forcarDeNovo) return flush(userId, true);
     // Uma operação pode nascer em um listener acionado pelo `saveQueue` que
     // conclui a operação anterior (ex.: tentativa confirmada gera o flashcard
     // do erro). Nesse instante o flush antigo ainda está registrado e o
     // `enqueue()` recebe a Promise já em encerramento, cuja lista inicial não
     // contém a nova operação. Uma passagem subsequente garante envio imediato
-    // sem depender de heartbeat, reload ou outro evento `online`.
-    if ((enqueueVersions.get(userId) ?? 0) > enqueueVersionAtStart) {
-      return flush(userId, force);
-    }
+    // sem depender de heartbeat, reload ou outro evento `online`. Ela não é
+    // forçada: o que acabou de falhar cumpre a espera.
+    if ((enqueueVersions.get(userId) ?? 0) > enqueueVersionAtStart) return flush(userId);
   });
-  flushPromises.set(userId, p);
-  return p;
+  passadas.set(userId, passada);
+  return passada.fim;
 }
 
-async function runFlush(userId: string, force = false): Promise<void> {
+async function runFlush(userId: string, passada: Passada): Promise<void> {
   // Isolamento entre usuários (bloqueio 2): a fila de `userId` só pode ser
   // enviada enquanto ele for também o usuário autenticado no Supabase AGORA.
   // Isso é reavaliado a cada operação da fila (não só uma vez no início),
@@ -631,7 +666,7 @@ async function runFlush(userId: string, force = false): Promise<void> {
       }
       continue;
     }
-    if (!force && op.nextRetryAt && new Date(op.nextRetryAt).getTime() > now) {
+    if (!passada.force && op.nextRetryAt && new Date(op.nextRetryAt).getTime() > now) {
       hold(op);
       continue;
     }
@@ -652,12 +687,11 @@ async function runFlush(userId: string, force = false): Promise<void> {
       } catch {
         const attempts = op.attempts + 1;
         const retryable = attempts < currentMaxRetryableAttempts();
-        const backoff = Math.min(currentBaseBackoffMs() * 2 ** (attempts - 1), MAX_BACKOFF_MS);
         ops[i] = {
           ...op,
           state: retryable ? 'pending' : 'failed',
           attempts,
-          nextRetryAt: retryable ? new Date(Date.now() + backoff).toISOString() : undefined,
+          nextRetryAt: proximoReenvio(attempts),
           lastError: { kind: 'crypto_unavailable', message: CRYPTO_UNAVAILABLE_MESSAGE },
           updatedAt: new Date().toISOString(),
         };
@@ -726,6 +760,7 @@ async function runFlush(userId: string, force = false): Promise<void> {
           return latest;
         },
       };
+      passada.saiu = true;
       const result = await handler(op.payload, clientOpId, ctx);
       ops = loadQueue(userId);
       const idx = ops.findIndex((o) => o.id === op.id);
@@ -739,12 +774,12 @@ async function runFlush(userId: string, force = false): Promise<void> {
       if (idx >= 0) {
         const attempts = ops[idx].attempts + 1;
         const retryable = isRetryable(kind) && attempts < currentMaxRetryableAttempts();
-        const backoff = Math.min(currentBaseBackoffMs() * 2 ** (attempts - 1), MAX_BACKOFF_MS);
         ops[idx] = {
           ...ops[idx],
           state: retryable ? 'pending' : 'failed',
           attempts,
-          nextRetryAt: retryable ? new Date(Date.now() + backoff).toISOString() : undefined,
+          // `failed` retentável continua com espera; sessão e recusa não têm.
+          nextRetryAt: isRetryable(kind) ? proximoReenvio(attempts) : undefined,
           lastError: { kind, message: String((err as { message?: unknown } | null | undefined)?.message || err) },
           updatedAt: new Date().toISOString(),
         };

@@ -152,6 +152,24 @@ function mergeConflictingNoteText(localText: string, serverText: string): string
   );
 }
 
+/**
+ * Sem sessão o banco responde `42501` a tudo, e a busca da alternativa não diz
+ * nada sobre a questão: nenhum dos dois é recusa da resposta (HIGIA-14).
+ * Confere a sessão e lança o erro da conferência, ou falha de sessão (401,
+ * `auth`) se ela simplesmente não existe mais.
+ */
+async function exigirSessao(): Promise<void> {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  if (!data.session) throw Object.assign(new Error('sessão ausente'), { code: 401 });
+}
+
+/** Erro de uma consulta da resposta: `42501` só é recusa com a sessão presente. */
+async function lancarErroDaResposta(error: { code?: string }): Promise<never> {
+  if (error.code === '42501') await exigirSessao();
+  throw error;
+}
+
 let registered = false;
 
 export function registerSyncHandlers(): void {
@@ -164,12 +182,16 @@ export function registerSyncHandlers(): void {
       .select('id')
       .eq('question_id', payload.questionId)
       .eq('letter', payload.selectedOption)
-      .single();
-    if (optErr) throw optErr;
+      .maybeSingle();
+    if (optErr) await lancarErroDaResposta(optErr);
+    // Sem linha (questão retirada do ar, letra que não existe mais), quem decide
+    // é o servidor: com a alternativa nula, a RPC devolve a correção da
+    // tentativa já gravada com este `client_op_id` ou recusa a resposta.
+    if (!option) await exigirSessao();
 
     const { data, error } = await supabase.rpc('submit_question_attempt', {
       p_question_id: payload.questionId,
-      p_selected_option_id: option.id,
+      p_selected_option_id: option?.id ?? null,
       p_time_spent_seconds: payload.timeSpentSeconds,
       p_error_reason: payload.errorReason ?? null,
       p_user_notes: payload.userNotes ?? null,
@@ -177,7 +199,7 @@ export function registerSyncHandlers(): void {
       p_answer_strategy: payload.answerStrategy ?? null,
       p_client_op_id: clientOpId,
     });
-    if (error) throw error;
+    if (error) await lancarErroDaResposta(error);
     // Só agora existe uma correção autoritativa. O cache local e o caderno de
     // erros nunca recebem o antigo `false` provisório enquanto a rede está
     // lenta/offline. Replays são seguros: answers sobrescreve por questionId
