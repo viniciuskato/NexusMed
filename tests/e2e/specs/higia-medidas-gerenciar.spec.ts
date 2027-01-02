@@ -162,8 +162,15 @@ async function percorrer(page: Page, testInfo: TestInfo, marca: string, letraDob
     await telaAssentada(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     const arquivo = testInfo.outputPath(`${marca}-${tela.replace(/[^a-z0-9]+/gi, '-')}.png`);
-    if (raiz === JANELA) await page.locator(raiz).screenshot({ path: arquivo });
-    else await page.screenshot({ path: arquivo, fullPage: true });
+    if (raiz === JANELA) {
+      // A janela rola por dentro: a tela estica só para a foto sair inteira.
+      const tamanho = page.viewportSize()!;
+      const caixa = (await page.locator(raiz).boundingBox())!;
+      await page.setViewportSize({ width: tamanho.width, height: Math.max(tamanho.height, Math.ceil(caixa.height) + 100) });
+      await page.screenshot({ path: arquivo });
+      await page.setViewportSize(tamanho);
+      await telaAssentada(page);
+    } else await page.screenshot({ path: arquivo, fullPage: true });
     const medida = await medirTela(page, raiz);
     medida.textosCortados = medida.textosCortados.filter((t) => !t.startsWith(`p "${PUBLICADA}`));
     expect.soft(medida, tela).toEqual(TELA_SEM_ACUSACOES);
@@ -194,6 +201,9 @@ async function percorrer(page: Page, testInfo: TestInfo, marca: string, letraDob
     const quebrando = await page.addStyleTag({ content: ABAS_QUEBRANDO });
     await conferir(`aba ${nome}`, TELA);
     await quebrando.evaluate((el) => (el as Element).remove());
+    // A foto da tela como ela é: a linha de abas numa só, com a aberta à vista.
+    await aba.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    await page.screenshot({ path: testInfo.outputPath(`${marca}-linha-${nome.replace(/[^a-z0-9]+/gi, '-')}.png`) });
   }
 
   // Envios: a confirmação de publicar.
