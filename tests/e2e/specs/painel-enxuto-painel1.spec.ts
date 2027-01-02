@@ -165,8 +165,9 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
       `insert into public.reading_progress (user_id, material_id, read_section_ids, percent, updated_at) ` +
         `select '${student.id}', '${materialId}', array[(select id from public.material_sections where material_id = '${materialId}' order by sort_order limit 1)], 50, now();`
     );
-    // 1 certa, 1 errada e 1 errada que foi refeita e acertada (4 tentativas no total). Pela última resposta de cada
-    // questão: 3 respondidas, 2 certas (67%), 1 erro. Pelo histórico inteiro, a semana tem 4 tentativas, 2 certas (50%).
+    // 1 certa, 1 errada e 1 errada que foi refeita e acertada (4 tentativas no total). Pela primeira resposta de cada
+    // questão (HIGIA-9): 3 respondidas, 1 certa (33%). Erro para revisar: 1 (pela última resposta). Pelo histórico
+    // inteiro, a semana tem 4 tentativas, 2 certas (50%).
     await responder(student, [
       { questionId: certa.questionId, alternativaId: certa.certaId },
       { questionId: refeita.questionId, alternativaId: refeita.erradaId },
@@ -185,12 +186,12 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
     await expect(page.locator('[data-material-leitura]')).toHaveCount(0);
     await expect(page.getByText(titulo)).toHaveCount(0);
 
-    // Questões de residência: 3 respondidas, 67%, na banca E2E e na disciplina do seed.
-    await expect(page.locator('#painel-acerto-geral')).toHaveText('67%');
+    // Questões de residência: 3 respondidas, 33%, na banca E2E e na disciplina do seed.
+    await expect(page.locator('#painel-acerto-geral')).toHaveText('33%');
     await expect(page.locator('#painel-respondidas')).toHaveText('3 respondidas');
     await expect(page.locator('#painel-acertos-disciplina').getByRole('listitem')).toHaveCount(1);
     await expect(page.locator('#painel-acertos-disciplina')).toContainText(disciplina);
-    await expect(page.locator('#painel-acertos-disciplina')).toContainText('67%');
+    await expect(page.locator('#painel-acertos-disciplina')).toContainText('33%');
     await expect(page.locator('#painel-acertos-banca').getByRole('listitem')).toHaveCount(1);
     await expect(page.locator('#painel-acertos-banca')).toContainText('E2E');
     await expect(page.locator('#painel-acertos-banca')).toContainText('3 respondidas');

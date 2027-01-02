@@ -305,21 +305,22 @@ describe('Início — 3. Questões de residência', () => {
   it('acerto geral, por disciplina, por banca e evolução, com os números certos', async () => {
     renderInicio();
     await esperarCarga();
-    // 4 certas (r1, r3, r5, r7) em 7 respondidas = 57%; a resposta a questão de fora não conta.
-    expect(document.getElementById('painel-acerto-geral')?.textContent).toBe('57%');
+    // HIGIA-9: conta a primeira resposta de cada questão (a de r1 foi a errada de 15/09). 3 certas (r3, r5, r7)
+    // em 7 respondidas = 43%; a resposta a questão de fora não conta.
+    expect(document.getElementById('painel-acerto-geral')?.textContent).toBe('43%');
     expect(document.getElementById('painel-respondidas')?.textContent).toBe('7 respondidas');
 
-    // Disciplina: Pediatria 2 de 4 = 50% (vem primeiro, é a menor), Clínica Médica 2 de 3 = 67%.
+    // Disciplina: Clínica Médica 1 de 3 = 33% (vem primeiro, é a menor), Pediatria 2 de 4 = 50%.
     const porDisciplina = Array.from(document.querySelectorAll('[data-acerto-disciplina]')).map((li) => li.textContent);
-    expect(porDisciplina).toEqual(['Pediatria50%4 respondidas', 'Clínica Médica67%3 respondidas']);
+    expect(porDisciplina).toEqual(['Clínica Médica33%3 respondidas', 'Pediatria50%4 respondidas']);
 
-    // Banca: USP 3 de 4 = 75% (4 respondidas), ENARE 1 de 3 = 33% (3 respondidas).
+    // Banca: USP 3 de 4 = 75% (4 respondidas), ENARE 0 de 3 = 0% (3 respondidas).
     const porBanca = Array.from(document.querySelectorAll('[data-acerto-banca]')).map((li) => li.textContent);
-    expect(porBanca).toEqual(['USP4 respondidas75%', 'ENARE3 respondidas33%']);
+    expect(porBanca).toEqual(['USP4 respondidas75%', 'ENARE3 respondidas0%']);
 
     // Evolução, por TODAS as tentativas: 14/09 = r5 certa + r1 errada (antes de acertar r1 em 06/10) = 1 de 2 = 50%,
     // 21/09 vazia, 28/09 = 2 de 3 = 67%, 05/10 = r1 certa, r2 e r6 erradas = 1 de 3 = 33% (a tentativa de questão
-    // de fora não conta). O acerto geral, acima, segue pela última resposta de cada questão.
+    // de fora não conta). O acerto geral, acima, segue pela primeira resposta de cada questão.
     const semanas = Array.from(document.querySelectorAll('#painel-evolucao [data-semana]'));
     expect(semanas).toHaveLength(8);
     expect(semanas.map((li) => li.getAttribute('aria-label'))).toEqual([
@@ -354,6 +355,7 @@ describe('Início — 3. Questões de residência', () => {
 
   it('com questões mas nenhuma resposta: diz "Nenhuma questão respondida ainda" e leva às questões', async () => {
     getAnswers.mockResolvedValue({ estudo1: respostas.estudo1 });
+    getAttempts.mockResolvedValue([tentativa('estudo1', false, 10, 9)]);
     const { onSelectView } = renderInicio();
     expect(await screen.findByText('Nenhuma questão respondida ainda')).toBeTruthy();
     fireEvent.click(within(bloco('questoes')).getByRole('button', { name: 'Responder questões' }));
