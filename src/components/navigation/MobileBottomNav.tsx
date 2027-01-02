@@ -51,7 +51,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       id: 'questions',
       label: 'Questões',
       icon: HelpCircle,
-      isActive: ['questions', 'simulados', 'simulado-session'].includes(activeView),
+      isActive: ['questions', 'simulados', 'simulado-session', 'refazer-questao'].includes(activeView),
     },
     ...(isAdmin
       ? [

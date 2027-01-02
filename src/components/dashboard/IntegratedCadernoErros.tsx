@@ -34,9 +34,10 @@ import { LoadStatus, loadStatusOf } from '../../services/connectivity';
 import { useAutoRetry } from '../../hooks/useAutoRetry';
 import { errosDasQuestoes, respostasDasQuestoes } from '../../utils/questoesDeResidencia';
 import { useScrollMemory } from '../../hooks/useScrollMemory';
-import { contagemDosErros } from '../../utils/errosDoCaderno';
+import { anotacoesPorQuestao, contagemDosErros } from '../../utils/errosDoCaderno';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { casaComABusca, termosDaBusca } from '../../utils/buscaDeTexto';
+import { useRespostasNaFila } from '../revisao/useRespostasNaFila';
 
 interface IntegratedCadernoErrosProps {
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
@@ -45,7 +46,10 @@ interface IntegratedCadernoErrosProps {
   themes: Theme[];
   compendiums: Compendium[];
   onOpenCompendium: (compendiumId?: string, sectionId?: string, originQuestionId?: string) => void;
+  /** Abre a questão às cegas, na tela própria (HIGIA-11a). */
   onOpenQuestion: (questionId: string) => void;
+  /** De quem é a fila de envio deste aparelho; sem ela, nenhuma resposta conta como à espera. */
+  userId?: string | null;
   onStartErrorSimulado: () => void;
   onUpdate: () => void;
   onSwitchToOverview?: () => void;
@@ -58,6 +62,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   compendiums,
   onOpenCompendium,
   onOpenQuestion,
+  userId = null,
   onStartErrorSimulado,
   onUpdate,
   onSwitchToOverview,
@@ -90,6 +95,12 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     };
   });
 
+  // A correção chegou: a questão pode ter deixado de ser erro, aqui e no resto do app.
+  const respostasNaFila = useRespostasNaFila(userId, () => {
+    void reload();
+    onUpdate();
+  });
+
   // Status da última busca de gabaritos. Só vale enquanto ainda falta o
   // gabarito de alguma questão errada: se a questão deixou de ser erro (ou saiu
   // da lista), não sobra nada a buscar e o aviso não pode ficar preso (45-G,
@@ -119,6 +130,8 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     }
     return map;
   }, [errorLogs]);
+
+  const anotacoes = useMemo(() => anotacoesPorQuestao(errorLogs), [errorLogs]);
 
   // Carregar gabaritos para questões erradas
   useEffect(() => {
@@ -186,12 +199,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   const metrics = useMemo(() => {
     // A conta de total/dominadas/pendentes é a mesma do Início ("Erros para revisar"): uma só função.
     const { total, dominados: resolved, pendentes: pending } = contagemDosErros(answers, questions, errorLogs);
-    let notesCount = 0;
-
-    for (const m of allMistakes) {
-      const log = errorLogsByQuestion[m.question.id];
-      if (log?.userNotes && log.userNotes.trim().length > 0) notesCount++;
-    }
+    const notesCount = allMistakes.filter((m) => anotacoes[m.question.id]).length;
 
     return {
       total,
@@ -200,7 +208,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
       notesCount,
       resolutionRate: total > 0 ? Math.round((resolved / total) * 100) : 0,
     };
-  }, [allMistakes, errorLogsByQuestion, answers, questions, errorLogs]);
+  }, [allMistakes, anotacoes, answers, questions, errorLogs]);
 
   const applyErrorLogUpdate = (updated: ErrorLogItem) => {
     setTodosOsErros((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
@@ -219,9 +227,15 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   const handleSaveNote = async (questionId: string) => {
     const log = errorLogsByQuestion[questionId];
     if (!log) return;
-    const updated: ErrorLogItem = { ...log, userNotes: noteDraft.trim() };
-    await errorNotebookRepository.updateErrorLog(updated);
-    applyErrorLogUpdate(updated);
+    const userNotes = noteDraft.trim();
+    // Apagar vai da entrada mais velha para a mais nova: se uma gravação falhar no meio, a anotação à vista
+    // continua sendo a mesma, e não uma antiga.
+    const aGravar = userNotes ? [log] : [...(anotacoes[questionId]?.entradas ?? [])].reverse();
+    for (const entrada of aGravar) {
+      const updated: ErrorLogItem = { ...entrada, userNotes };
+      await errorNotebookRepository.updateErrorLog(updated);
+      applyErrorLogUpdate(updated);
+    }
     setEditingNoteId(null);
     setNoteDraft('');
     onUpdate();
@@ -414,8 +428,9 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
             const compId = MATERIAIS_NA_TELA ? comp?.id || question.compendiumRefId : undefined;
             const log = errorLogsByQuestion[question.id];
             const isResolved = log ? log.resolved : false;
-            const userNote = log?.userNotes || '';
+            const userNote = anotacoes[question.id]?.texto ?? '';
             const isEditingThis = editingNoteId === question.id;
+            const aguardaCorrecao = respostasNaFila.includes(question.id);
             const review = reviews[question.id];
             const comentario = review?.generalCommentary || question.generalCommentary;
             const paraLembrar = review?.highYieldSummary || question.highYieldSummary;
@@ -601,7 +616,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
 
                   </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                  <div className="flex flex-wrap items-center justify-end gap-2 self-end sm:self-auto">
                     {/* Ação 2: Marcar como Dominada ou Reabrir */}
                     <button
                       type="button"
@@ -616,15 +631,25 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                       <span>{isResolved ? 'Reabrir Erro' : 'Marcar como Dominada'}</span>
                     </button>
 
-                    {/* Ação 3: Refazer Questão */}
+                    {/* Ação 3: Refazer sem gabarito */}
                     <button
                       type="button"
                       onClick={() => onOpenQuestion(question.id)}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      disabled={aguardaCorrecao}
+                      aria-describedby={aguardaCorrecao ? `aguarda-correcao-${question.id}` : undefined}
+                      className="min-h-11 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 shadow-xs"
                     >
-                      <span>Refazer Questão</span>
+                      <span>Refazer sem gabarito</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
+                    {aguardaCorrecao && (
+                      <p
+                        id={`aguarda-correcao-${question.id}`}
+                        className="w-full text-right text-xs text-slate-600 dark:text-slate-300"
+                      >
+                        Resposta guardada. Aguardando a correção.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -639,6 +664,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
         onClose={() => setIsExportModalOpen(false)}
         mistakes={allMistakes}
         errorLogs={errorLogsByQuestion}
+        anotacoes={anotacoes}
         disciplines={disciplines}
       />
     </div>
