@@ -8,6 +8,11 @@ import { useEffect, useRef } from 'react';
 // sentido restaurar posição de rolagem depois de um F5 dias depois.
 const scrollMemory = new Map<string, number>();
 
+/** A próxima montagem desta tela começa do topo (ex.: abrir uma questão pela busca). */
+export function esquecerRolagem(key: string): void {
+  scrollMemory.delete(key);
+}
+
 // Scroll é sempre do window/document neste app (ver CompendiumReader.tsx,
 // que já usa window.scrollTo/window.scrollY para a barra de progresso),
 // nunca de containers internos com overflow — por isso um único listener em
