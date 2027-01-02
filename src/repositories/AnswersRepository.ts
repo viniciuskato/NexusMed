@@ -2,7 +2,7 @@ import { QuestionAnswerRecord, QuestionAttemptSummary, QuestionReviewResult, Que
 import { StorageService, getStorageUser } from '../services/storage';
 import { SupabaseAnswersRepository } from './SupabaseAnswersRepository';
 import { mapQuestionReviewPayload } from './questionReviewMapper';
-import { enqueueAndTryTracked, getOps, subscribe } from '../services/syncQueue';
+import { enqueueAndTryTracked, failedForGood, getOps, subscribe } from '../services/syncQueue';
 import type { SyncErrorKind } from '../services/syncQueue';
 import { QuestionAttemptOpPayload } from '../services/syncHandlers';
 
@@ -107,7 +107,9 @@ class ResilientAnswersRepository implements AnswersRepository {
           review: mapQuestionReviewPayload(result as Parameters<typeof mapQuestionReviewPayload>[0]),
         };
       }
-      if (op.state === 'failed') {
+      // Falha que a fila ainda reenvia (rede, sessão expirada) é pendente: soltar
+      // a questão aqui deixaria a pessoa gravar uma segunda tentativa.
+      if (failedForGood(op)) {
         return {
           status: 'failed',
           clientOpId: op.id,
@@ -140,7 +142,7 @@ class ResilientAnswersRepository implements AnswersRepository {
         } else {
           listener({ status: 'failed', errorKind: 'unknown' });
         }
-      } else if (op?.state === 'failed') {
+      } else if (op && failedForGood(op)) {
         delivered = true;
         listener({ status: 'failed', errorKind: op.lastError?.kind ?? 'unknown' });
       }

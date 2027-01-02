@@ -678,6 +678,36 @@ describe('AnswersRepository.recordAnswer', () => {
     expect(queue.getOps(UID)[0]).toMatchObject({ state: 'failed', lastError: { kind: 'validation' } });
   });
 
+  it.each([
+    ['rede na última tentativa', 'network', () => networkError()],
+    ['sessão expirada', 'auth', () => Object.assign(new Error('JWT expired'), { code: 'PGRST301' })],
+  ])('HIGIA-4 (#159) — %s: a fila ainda reenvia, então devolve pendente e a correção chega pela mesma operação', async (_name, kind, makeError) => {
+    const { queue } = await setup({ configured: true });
+    queue.__setTestBackoffOverride(1, 1); // a 1ª falha de rede já é a última tentativa agendada
+    let failing = true;
+    queue.registerHandler('question_attempt', async () => {
+      if (failing) throw makeError();
+      return { is_correct: true, correct_option_id: 'B', options: [] };
+    });
+    const { answersRepository } = await import('../../src/repositories/AnswersRepository');
+
+    const submission = await answersRepository.recordAnswer(makeAnswer());
+    expect(queue.getOps(UID)[0]).toMatchObject({ state: 'failed', lastError: { kind } });
+    expect(submission.status).toBe('pending');
+
+    const outcomes: unknown[] = [];
+    const unsubscribe = answersRepository.subscribeToCorrection(submission.clientOpId!, (outcome) => outcomes.push(outcome));
+    await queue.flush(UID);
+    expect(outcomes).toEqual([]);
+
+    failing = false;
+    queue.onActiveUserChanged(UID); // novo login
+    await queue.flush(UID);
+    unsubscribe();
+    expect(outcomes).toEqual([expect.objectContaining({ status: 'confirmed' })]);
+    expect(queue.getOps(UID)).toHaveLength(1);
+  });
+
   it('sem Supabase configurado: só grava local e devolve o resultado local', async () => {
     const { StorageService, queue } = await setup({ configured: false });
     const { answersRepository } = await import('../../src/repositories/AnswersRepository');
