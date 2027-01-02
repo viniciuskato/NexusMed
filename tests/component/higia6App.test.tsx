@@ -240,11 +240,12 @@ describe('HIGIA-6 — abrir uma questão mostra só ela (regressão)', () => {
 
     await irAoCaderno();
     scrollTo.mockClear();
-    clicar(screen.getByRole('button', { name: 'Refazer Questão' }));
-    await screen.findByRole('heading', { name: 'Banco de Questões Médicas' });
+    // HIGIA-11a: do caderno, a questão abre na tela de refazer, não na lista de Questões.
+    clicar(screen.getByRole('button', { name: 'Refazer sem gabarito' }));
+    await screen.findByRole('heading', { name: 'Refazer questão' });
     await quadros();
     expect(cartoes()).toEqual([BETA]);
-    expect(faixaDeAberta()).toBeTruthy();
+    expect(faixaDeAberta()).toBeNull();
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
 
     // Idem pela busca, a partir do Início.

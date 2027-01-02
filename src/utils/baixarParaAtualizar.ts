@@ -16,7 +16,7 @@ export const MARCA_MATERIAL_ATUAL = '=== MATERIAL ATUAL ===';
 /** O primeiro bloco do arquivo, com o título do material e a versão do padrão de hoje. */
 export function textoDeAberturaParaAtualizar(titulo: string, versaoDoPadrao: number): string {
   return [
-    `Atualizar o material "${titulo}" para o padrão NexusMed de conteúdos, versão ${versaoDoPadrao}.`,
+    `Atualizar o material "${titulo}" para o padrão Hígia de conteúdos, versão ${versaoDoPadrao}.`,
     '',
     `Reescreva o material que está no fim deste arquivo seguindo o prompt e o padrão abaixo. Mantenha o mesmo assunto e o mesmo lugar na árvore, escreva em português do Brasil e entregue um único arquivo .md completo, com a linha "**Versão do padrão:** ${versaoDoPadrao}".`,
   ].join('\n');

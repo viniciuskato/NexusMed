@@ -79,7 +79,7 @@ describe('44-H1 — os arquivos e o recorte', () => {
 
   it('o padrão tem as cinco seções e nenhum texto de quem opera a plataforma', () => {
     for (const secao of [
-      '# Padrão NexusMed de questões — para quem escreve',
+      '# Padrão Hígia de questões — para quem escreve',
       '## 1. Dois tipos de questão',
       '### 1.1 Banca real',
       '### 1.2 Autoral',
@@ -96,14 +96,14 @@ describe('44-H1 — os arquivos e o recorte', () => {
 
   it('extrairPadraoDeQuestoes falha alto se o arquivo perder o título ou o formato', () => {
     expect(() => extrairPadraoDeQuestoes('# Outro título\n\n## 4. Formato do arquivo\n## 5. Checklist antes de entregar')).toThrow();
-    expect(() => extrairPadraoDeQuestoes('# Padrão NexusMed de questões — para quem escreve\n\nsem formato')).toThrow();
+    expect(() => extrairPadraoDeQuestoes('# Padrão Hígia de questões — para quem escreve\n\nsem formato')).toThrow();
     expect(() =>
-      extrairPadraoDeQuestoes('# Padrão NexusMed de questões — para quem escreve\n\n## 4. Formato do arquivo\n\nsem checklist'),
+      extrairPadraoDeQuestoes('# Padrão Hígia de questões — para quem escreve\n\n## 4. Formato do arquivo\n\nsem checklist'),
     ).toThrow();
   });
 
   it('tolera fim de linha do Windows', () => {
-    const bruto = '# Padrão NexusMed de questões — para quem escreve\r\n\r\n## 4. Formato do arquivo\r\n\r\n## 5. Checklist antes de entregar\r\n';
+    const bruto = '# Padrão Hígia de questões — para quem escreve\r\n\r\n## 4. Formato do arquivo\r\n\r\n## 5. Checklist antes de entregar\r\n';
     expect(extrairPadraoDeQuestoes(bruto)).not.toContain('\r');
   });
 });
@@ -136,6 +136,32 @@ describe('44-H1 — texto copiado = prompt + padrão de questões', () => {
       const linhasPadrao = PADRAO_DE_QUESTOES.split('\n').length;
       expect(linhas.indexOf(MARCA_FIM_PADRAO_QUESTOES) - linhas.indexOf(MARCA_INICIO_PADRAO_QUESTOES)).toBe(linhasPadrao + 3);
     }
+  });
+
+  it('HIGIA-10c: as linhas-marca dizem HÍGIA no prompt e no texto copiado, e a antiga sumiu', () => {
+    const inicio = '=== PADRÃO HÍGIA DE QUESTÕES — INÍCIO ===';
+    const fim = '=== PADRÃO HÍGIA DE QUESTÕES — FIM ===';
+    for (const [prompt, copiado] of [
+      [PROMPT_CRIAR_QUESTOES, TEXTO_COPIAR_CRIAR_QUESTOES],
+      [PROMPT_REVISAR_QUESTOES, TEXTO_COPIAR_REVISAR_QUESTOES],
+    ]) {
+      expect(prompt).toContain(inicio);
+      expect(prompt).toContain(fim);
+      expect(copiado.split('\n')).toContain(inicio);
+      expect(copiado.split('\n')).toContain(fim);
+      expect(copiado).not.toContain('PADRÃO NEXUSMED');
+    }
+  });
+
+  it('HIGIA-10c: o padrão de questões começa pelo título com o nome novo', () => {
+    expect(PADRAO_DE_QUESTOES.split('\n')[0]).toBe('# Padrão Hígia de questões — para quem escreve');
+  });
+
+  it('HIGIA-10c: o padrão diz que a marca autoral é fixa, para a IA não trocá-la pelo nome novo', () => {
+    const item =
+      '- No campo **Instituição / Banca**, escreva exatamente: `NexusMed (questão autoral)`. É uma marca fixa, com o nome antigo do site: não troque por "Hígia".';
+    expect(PADRAO_DE_QUESTOES.split('\n')).toContain(item);
+    expect(TEXTO_COPIAR_CRIAR_QUESTOES.split('\n')).toContain(item);
   });
 
   it('as marcas de questões não são as de conteúdos (as duas produções não se confundem)', () => {
@@ -248,7 +274,7 @@ describe('44-H1 — conteúdo mínimo do padrão (regras do dono do produto)', (
       'só com fonte primária pública identificável',
       '**Nunca invente**',
       '**Ligação com o material**',
-      'o título exato de cada material do NexusMed',
+      'o título exato de cada material da Hígia',
       'escreva depois do título o sinal `>` e o título exato da seção',
       'nunca invente uma seção',
       'Seção que não existe no material, ou que se repete nele, faz o lote ser recusado',

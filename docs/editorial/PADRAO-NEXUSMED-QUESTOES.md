@@ -1,4 +1,4 @@
-# Como produzir uma questão comentada no NexusMed — do zero até publicada
+# Como produzir uma questão comentada na Hígia — do zero até publicada
 
 Este guia é o irmão de
 [`PADRAO-NEXUSMED-CONTEUDOS.md`](./PADRAO-NEXUSMED-CONTEUDOS.md), agora
@@ -293,7 +293,7 @@ sessão de estudo), "Importar questões" é o caminho certo.
 
 Para uma prova de residência que você tem como texto (copiado do PDF da
 prova), o mesmo botão **"Importar questões"** tem a opção **"Colar
-texto"**: você cola a prova inteira, o NexusMed separa questão por
+texto"**: você cola a prova inteira, a Hígia separa questão por
 questão (enunciado, alternativas e gabarito) e mostra a prévia de
 sempre antes de gravar qualquer coisa. Só texto: PDF e imagem não são
 lidos. Cada questão nasce **rascunho**, como em todo import.
@@ -304,7 +304,7 @@ texto e ver a prévia" fica desligado e a tela escreve o motivo. A banca
 não pode começar com "NexusMed": questão autoral não é questão de
 residência e não aparece nas telas de estudo.
 
-O que o NexusMed reconhece, sempre **no começo da linha**:
+O que a Hígia reconhece, sempre **no começo da linha**:
 
 - **Início de questão:** `1.`, `1)`, `01 -`, `Questão 1` ou `QUESTÃO 01`.
   Tudo entre esse início e a primeira alternativa é o enunciado: as
@@ -401,11 +401,11 @@ questão nova quando a questão anterior já tem 2 alternativas e o número
 é o seguinte (ou, se a numeração não segue, quando logo abaixo vem a
 alternativa A). Por isso `1. Fumo` e `2. Álcool` dentro do enunciado, ou
 `2 - 3 tomadas` no meio de uma alternativa, ficam no texto da questão.
-Quando mesmo assim o texto engana o NexusMed, o resultado é sempre uma
+Quando mesmo assim o texto engana a Hígia, o resultado é sempre uma
 questão bloqueada com o motivo na linha, nunca um gabarito gravado em
 silêncio: confira a prévia e corrija o texto.
 
-**A conferência.** Depois de separar as questões, o NexusMed confere o
+**A conferência.** Depois de separar as questões, a Hígia confere o
 resultado de cada uma, sem tentar adivinhar de novo. A questão fica
 bloqueada com **"Leitura duvidosa — confira o texto:"** e o motivo
 quando:
@@ -533,7 +533,7 @@ antes de cadastrar. Resumo prático:
   restrição.
 - **Disponibilidade pública na internet (qconcursos, sites de banca
   etc.) não é licença nem prova de titularidade.** Não rotule uma
-  questão transcrita de prova como "autoral NexusMed" — preencha
+  questão transcrita de prova como "NexusMed (questão autoral)" — preencha
   **Instituição / Banca** e **Ano** com a fonte real, honestamente.
   Isso é o que já existe hoje no formulário (Passo 1) — só não deixe
   em branco nem invente "autoral" para simplificar.

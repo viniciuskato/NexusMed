@@ -14,6 +14,7 @@ import { estadoEmPalavras, mensagemDeErroDoEnvio } from '../../src/utils/envioDe
 import { parseQuestionsMarkdownText } from '../../src/utils/questionsImport';
 import type { Discipline, Theme } from '../../src/types';
 import { questaoParaEnvio as questao } from '../e2e/fixtures/questoesParaEnvio';
+import * as validacaoGerada from '../../supabase/functions/revisar-envios/gerado/validacao.js';
 
 // 44-H1 — as regras que a tela "Enviar questões" aplica ao vivo. O importador é o
 // do botão "Importar questões" do Admin; aqui se prova o que o envio acrescenta
@@ -313,6 +314,16 @@ describe('P10 — a checagem do envio confere a seção contra o material public
 
   it('seção com título repetido no material: pendência de ambiguidade', () => {
     expect(pend('Espirometria: como interpretar > Repetida').join(' ')).toContain('mais de uma seção');
+  });
+
+  it('HIGIA-10c: o recado da seção repetida diz "a Hígia", na tela e na cópia que o servidor usa', () => {
+    const frase =
+      'O material “Espirometria: como interpretar” tem mais de uma seção chamada “Repetida”: a Hígia não sabe qual é. Tire o “>” e a seção para ligar ao material inteiro.';
+    const materiais = 'Espirometria: como interpretar > Repetida';
+    expect(pend(materiais)).toEqual([frase]);
+    const gerado = validacaoGerada as unknown as { avaliarLote: typeof avaliarLote; lerLoteDeQuestoes: typeof lerLoteDeQuestoes };
+    const doServidor = gerado.avaliarLote(gerado.lerLoteDeQuestoes(questao(1, { materiais }), DISCIPLINAS, TEMAS), PUBLICADOS_COM_SECOES, []);
+    expect(doServidor.pendencias.map((p) => p.mensagem)).toEqual([frase]);
   });
 
   it('material sem seção pedida continua valendo; material sem a lista de seções não confere a seção', () => {
