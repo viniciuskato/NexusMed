@@ -46,8 +46,13 @@ const questaoLigada = (status: 'draft' | 'published') =>
   ({
     id: 'q-ligada', disciplineId: 'farmaco', themeId: 'atb', compendiumRefId: 'mat-a', compendiumSectionId: 'sec-a',
     materialLinks: [{ materialId: 'mat-a', sectionId: 'sec-a' }], cycle: 'internato_residencia', difficulty: 'medio',
-    institution: 'ENARE', year: 2024, clinicalVignette: '', questionStem: 'Enunciado da questão ligada', options: [],
-    generalCommentary: '', highYieldSummary: '', tags: [], publicationStatus: status,
+    institution: 'ENARE', year: 2024, clinicalVignette: '', questionStem: 'Enunciado da questão ligada',
+    // HIGIA-12b: "Publicar" só aparece na questão completa.
+    options: [
+      { letter: 'A', text: 'Certa', isCorrect: true, explanation: 'Por quê.' },
+      { letter: 'B', text: 'Errada', isCorrect: false, explanation: 'Por quê.' },
+    ],
+    generalCommentary: 'Comentário.', highYieldSummary: 'Resumo.', tags: [], publicationStatus: status,
   }) as unknown as Question;
 
 beforeEach(() => {

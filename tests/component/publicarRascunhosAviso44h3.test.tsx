@@ -37,8 +37,13 @@ const material = {
 } as unknown as Compendium;
 const questao = {
   id: 'q-a', disciplineId: 'farmaco', themeId: 'atb', compendiumRefId: '', cycle: 'internato_residencia', difficulty: 'medio',
-  institution: 'ENARE', year: 2024, clinicalVignette: '', questionStem: 'Enunciado de rascunho', options: [],
-  generalCommentary: '', highYieldSummary: '', tags: [], publicationStatus: 'draft',
+  institution: 'ENARE', year: 2024, clinicalVignette: '', questionStem: 'Enunciado de rascunho',
+  // HIGIA-12b: "Publicar rascunhos" só conta a questão completa.
+  options: [
+    { letter: 'A', text: 'Certa', isCorrect: true, explanation: 'Por quê.' },
+    { letter: 'B', text: 'Errada', isCorrect: false, explanation: 'Por quê.' },
+  ],
+  generalCommentary: 'Comentário.', highYieldSummary: 'Resumo.', tags: [], publicationStatus: 'draft',
 } as unknown as Question;
 
 beforeEach(() => {
@@ -92,7 +97,7 @@ describe('P6 — "Publicar rascunhos" não promete mais a trava do revisor', () 
     fireEvent.click(botao);
     expect(confirmar).toHaveBeenCalledTimes(1);
     const texto = String(confirmar.mock.calls[0][0]);
-    expect(texto).toContain('Tentar publicar as 1 questões em rascunho?');
+    expect(texto).toContain('Publicar 1 questão completa? Ela fica visível para os estudantes na hora.');
     expect(texto).not.toContain('revisor de IA');
     expect(texto).not.toContain('Enviar material');
   });
