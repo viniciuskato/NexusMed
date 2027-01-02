@@ -6,7 +6,7 @@ function respostasNaFila(userId: string | null): string[] {
   if (!userId) return [];
   return getOps(userId)
     .filter((op) => op.category === 'question_attempt' && op.state !== 'synced' && !failedForGood(op))
-    .map((op) => (op.payload as { questionId: string }).questionId);
+    .map((op) => (op.payload as { questionId?: string } | null)?.questionId ?? '');
 }
 
 /**

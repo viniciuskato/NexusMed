@@ -10,12 +10,14 @@ import {
 import { Question, QuestionAnswerRecord, ErrorLogItem, Discipline } from '../../types';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { parseInline } from '../common/SafeMarkdown';
+import type { AnotacaoDaQuestao } from '../../utils/errosDoCaderno';
 
 interface ExportCadernoModalProps {
   isOpen: boolean;
   onClose: () => void;
   mistakes: Array<{ question: Question; answer: QuestionAnswerRecord }>;
   errorLogs: Record<string, ErrorLogItem>;
+  anotacoes: Record<string, AnotacaoDaQuestao>;
   disciplines: Discipline[];
 }
 
@@ -24,6 +26,7 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
   onClose,
   mistakes,
   errorLogs,
+  anotacoes,
   disciplines,
 }) => {
   const [filterOnlyNotes, setFilterOnlyNotes] = useState(false);
@@ -39,7 +42,7 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
   const filtered = mistakes.filter(({ question }) => {
     const log = errorLogs[question.id];
     if (filterOnlyPending && log?.resolved) return false;
-    if (filterOnlyNotes && (!log?.userNotes || log.userNotes.trim().length === 0)) return false;
+    if (filterOnlyNotes && !anotacoes[question.id]) return false;
     return true;
   });
 
@@ -49,13 +52,13 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
     md += `Total de questões selecionadas: ${filtered.length}\n\n---\n\n`;
 
     filtered.forEach(({ question }, index) => {
-      const log = errorLogs[question.id];
+      const anotacao = anotacoes[question.id];
       const disc = disciplineMap.get(question.disciplineId) || 'Medicina';
       md += `### ${index + 1}. [${question.institution} ${question.year}] ${disc}\n\n`;
       md += `> **Enunciado / Caso:** ${question.clinicalVignette || question.questionStem}\n\n`;
 
-      if (log?.userNotes) {
-        md += `- **Minha anotação:** ${log.userNotes}\n`;
+      if (anotacao) {
+        md += `- **Minha anotação:** ${anotacao.texto}\n`;
       }
       if (question.highYieldSummary) {
         md += `- **Para lembrar:** ${question.highYieldSummary}\n`;
@@ -159,7 +162,7 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
             </div>
           ) : (
             filtered.map(({ question }, idx) => {
-              const log = errorLogs[question.id];
+              const anotacao = anotacoes[question.id];
               const disc = disciplineMap.get(question.disciplineId) || 'Medicina';
 
               return (
@@ -175,10 +178,10 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
                     {parseInline(question.clinicalVignette || question.questionStem)}
                   </p>
 
-                  {log?.userNotes && (
+                  {anotacao && (
                     <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-900 dark:text-amber-200">
                       <strong className="block text-[10px] uppercase tracking-wider mb-0.5">Minha anotação:</strong>
-                      {log.userNotes}
+                      {anotacao.texto}
                     </div>
                   )}
 

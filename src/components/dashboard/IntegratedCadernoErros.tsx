@@ -34,7 +34,7 @@ import { LoadStatus, loadStatusOf } from '../../services/connectivity';
 import { useAutoRetry } from '../../hooks/useAutoRetry';
 import { errosDasQuestoes, respostasDasQuestoes } from '../../utils/questoesDeResidencia';
 import { useScrollMemory } from '../../hooks/useScrollMemory';
-import { contagemDosErros } from '../../utils/errosDoCaderno';
+import { anotacoesPorQuestao, contagemDosErros } from '../../utils/errosDoCaderno';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { casaComABusca, termosDaBusca } from '../../utils/buscaDeTexto';
 import { useRespostasNaFila } from '../revisao/useRespostasNaFila';
@@ -131,6 +131,8 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     return map;
   }, [errorLogs]);
 
+  const anotacoes = useMemo(() => anotacoesPorQuestao(errorLogs), [errorLogs]);
+
   // Carregar gabaritos para questões erradas
   useEffect(() => {
     const mistakeIds = Object.keys(answers).filter((qid) => !answers[qid].isCorrect && !reviews[qid]);
@@ -197,12 +199,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   const metrics = useMemo(() => {
     // A conta de total/dominadas/pendentes é a mesma do Início ("Erros para revisar"): uma só função.
     const { total, dominados: resolved, pendentes: pending } = contagemDosErros(answers, questions, errorLogs);
-    let notesCount = 0;
-
-    for (const m of allMistakes) {
-      const log = errorLogsByQuestion[m.question.id];
-      if (log?.userNotes && log.userNotes.trim().length > 0) notesCount++;
-    }
+    const notesCount = allMistakes.filter((m) => anotacoes[m.question.id]).length;
 
     return {
       total,
@@ -211,7 +208,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
       notesCount,
       resolutionRate: total > 0 ? Math.round((resolved / total) * 100) : 0,
     };
-  }, [allMistakes, errorLogsByQuestion, answers, questions, errorLogs]);
+  }, [allMistakes, anotacoes, answers, questions, errorLogs]);
 
   const applyErrorLogUpdate = (updated: ErrorLogItem) => {
     setTodosOsErros((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
@@ -230,9 +227,15 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   const handleSaveNote = async (questionId: string) => {
     const log = errorLogsByQuestion[questionId];
     if (!log) return;
-    const updated: ErrorLogItem = { ...log, userNotes: noteDraft.trim() };
-    await errorNotebookRepository.updateErrorLog(updated);
-    applyErrorLogUpdate(updated);
+    const userNotes = noteDraft.trim();
+    // Apagar vai da entrada mais velha para a mais nova: se uma gravação falhar no meio, a anotação à vista
+    // continua sendo a mesma, e não uma antiga.
+    const aGravar = userNotes ? [log] : [...(anotacoes[questionId]?.entradas ?? [])].reverse();
+    for (const entrada of aGravar) {
+      const updated: ErrorLogItem = { ...entrada, userNotes };
+      await errorNotebookRepository.updateErrorLog(updated);
+      applyErrorLogUpdate(updated);
+    }
     setEditingNoteId(null);
     setNoteDraft('');
     onUpdate();
@@ -425,7 +428,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
             const compId = MATERIAIS_NA_TELA ? comp?.id || question.compendiumRefId : undefined;
             const log = errorLogsByQuestion[question.id];
             const isResolved = log ? log.resolved : false;
-            const userNote = log?.userNotes || '';
+            const userNote = anotacoes[question.id]?.texto ?? '';
             const isEditingThis = editingNoteId === question.id;
             const aguardaCorrecao = respostasNaFila.includes(question.id);
             const review = reviews[question.id];
@@ -661,6 +664,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
         onClose={() => setIsExportModalOpen(false)}
         mistakes={allMistakes}
         errorLogs={errorLogsByQuestion}
+        anotacoes={anotacoes}
         disciplines={disciplines}
       />
     </div>

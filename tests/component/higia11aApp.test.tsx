@@ -631,6 +631,13 @@ describe('HIGIA-11a — resposta ainda por corrigir', () => {
     expect(screen.queryByText(FRASE)).toBeNull();
   });
 
+  it('7e. uma entrada estragada na fila, sem conteúdo, não derruba o caderno', async () => {
+    h.ops = [{ ...naFila('q-c', 'pending'), payload: null }, naFila('q-e', 'pending')];
+    await abrirCaderno();
+    expect(botaoRefazer('Enunciado cetose').disabled).toBe(false);
+    expect(botaoRefazer('Enunciado edema').disabled).toBe(true);
+  });
+
   it('7d. a correção que chega com a tela aberta mostra o resultado e só então lê a reação', async () => {
     await refazerSemRede();
     await correcaoChega({ status: 'confirmed', review: review(true) });
