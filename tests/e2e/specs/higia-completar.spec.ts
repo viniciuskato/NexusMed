@@ -163,6 +163,9 @@ for (const viewport of [
           page.getByRole('textbox', { name: 'Comentário da questão' }),
           page.getByRole('textbox', { name: 'Para lembrar' }),
         ];
+        // A borda do campo vazio tem outra cor (âmbar), não só o tracejado.
+        const borda = (campo: Locator) => campo.evaluate((el) => getComputedStyle(el).borderTopColor);
+        const bordaVazia = await borda(campos[1]);
         await campos[0].fill('Luva não substitui a higiene das mãos.');
 
         // Voltar do navegador sai para a lista; reabrir e recarregar trazem o texto de volta.
@@ -182,6 +185,7 @@ for (const viewport of [
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await aDescoberto(salvar, 'Salvar');
         await alto(salvar, 'Salvar');
+        expect(await borda(campos[1]), 'borda do campo preenchido igual à do vazio').not.toBe(bordaVazia);
         await expect(page.getByText('Nada falta. Salve para poder publicar.')).toHaveCount(1);
         await foto(page, testInfo, '3-preenchida');
 

@@ -15,6 +15,7 @@ vi.mock('../../src/lib/supabaseClient', async () => ({
 
 import { SEM_REDE, servidor } from './servidorFalso12b';
 import { AdminCMSView } from '../../src/components/admin/AdminCMSView';
+import { CompletarQuestao } from '../../src/components/admin/CompletarQuestao';
 import { StorageService } from '../../src/services/storage';
 
 const COMENTARIO_PADRAO = 'Comentário cadastrado via Painel Administrativo.';
@@ -189,7 +190,9 @@ describe('lista', () => {
     expect(await screen.findByText('Não publicadas: 1')).toBeTruthy();
     const falhas = screen.getByText('Não publicadas: 1').parentElement!;
     expect(falhas.textContent).toContain('Rascunho completo');
-    expect(falhas.textContent).toContain('general_commentary não pode estar vazio');
+    // O banco cita a coluna; a tela diz o mesmo nas palavras de quem usa.
+    expect(falhas.textContent).toContain('o comentário não pode ficar vazio');
+    expect(falhas.textContent).not.toContain('general_commentary');
     expect(servidor.de('publish_question')).toEqual([{ p_question_id: 'um' }]);
   });
 
@@ -608,5 +611,161 @@ describe('tela de completar', () => {
     expect(screen.queryByRole('combobox', { name: 'Tema' })).toBeNull();
     digitar(explicacao('B'), 'b1');
     expect(salvar().disabled).toBe(true);
+  });
+});
+
+/** A tela de completar sozinha, como em outra aba do mesmo navegador: o mesmo aparelho e o mesmo servidor. */
+const abrirAba = async () => {
+  const aba = render(
+    <CompletarQuestao
+      questionId="q"
+      disciplines={disciplinas}
+      themes={temas}
+      onVoltar={vi.fn()}
+      onPublicada={vi.fn()}
+      onAlterada={vi.fn()}
+    />,
+    { container: document.body.appendChild(document.createElement('div')) }
+  );
+  const na = within(aba.container);
+  const caixa = (letra: string) => na.getByRole('textbox', { name: `Explicação da alternativa ${letra}` }) as HTMLTextAreaElement;
+  await na.findByRole('textbox', { name: 'Explicação da alternativa B' });
+  return {
+    na,
+    caixa,
+    fechar: aba.unmount,
+    salvar: () => na.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement,
+    salvarEEsperar: async () => {
+      fireEvent.click(na.getByRole('button', { name: 'Salvar' }));
+      await na.findByText('Salvo.');
+    },
+  };
+};
+const explicacaoNoServidor = (letra: string) => servidor.questao('q')?.options.find((o) => o.letter === letra)?.explanation;
+
+describe('duas abas', () => {
+  it.each([
+    ['a segunda escreve antes da primeira', false],
+    ['a primeira escreve antes da segunda', true],
+  ])('B1: %s — salvar na primeira não apaga o texto da outra nem o deixa gravar por cima', async (_nome, primeiraAntes) => {
+    servidor.reiniciar([q()]);
+    const um = await abrirAba();
+    const dois = await abrirAba();
+    if (primeiraAntes) digitar(um.caixa('B'), 'da aba 1');
+    digitar(dois.caixa('C'), 'da aba 2');
+    dois.fechar();
+    if (!primeiraAntes) digitar(um.caixa('B'), 'da aba 1');
+    await um.salvarEEsperar();
+    um.fechar();
+
+    const de_novo = await abrirAba();
+    expect(de_novo.caixa('C').value).toBe('da aba 2');
+    expect(de_novo.na.getByText(MUDOU)).toBeTruthy();
+    expect(de_novo.salvar().disabled).toBe(true);
+    fireEvent.click(de_novo.salvar());
+    expect(servidor.de('update_question_draft')).toHaveLength(1);
+    expect(explicacaoNoServidor('B')).toBe('da aba 1');
+  });
+
+  it('B1: as duas escrevem e nenhuma salva — os dois textos ficam, um de cada vez', async () => {
+    servidor.reiniciar([q()]);
+    const um = await abrirAba();
+    const dois = await abrirAba();
+    digitar(um.caixa('B'), 'da aba 1');
+    digitar(dois.caixa('C'), 'da aba 2');
+    // O que está aberto na tela não some por causa da outra.
+    expect(um.caixa('B').value).toBe('da aba 1');
+    expect(um.caixa('C').value).toBe('');
+    um.fechar();
+    dois.fechar();
+
+    const terceira = await abrirAba();
+    expect(terceira.caixa('C').value).toBe('da aba 2');
+    expect(terceira.caixa('B').value).toBe('');
+    fireEvent.click(terceira.na.getByRole('button', { name: 'Descartar' }));
+    terceira.fechar();
+    const quarta = await abrirAba();
+    expect(quarta.caixa('B').value).toBe('da aba 1');
+    expect(quarta.na.getByText(RECUPERADO)).toBeTruthy();
+  });
+
+  it('B2: publicar não apaga o texto diferente que outra aba deixou', async () => {
+    servidor.reiniciar([completa()]);
+    const um = await abrirAba();
+    const dois = await abrirAba();
+    digitar(dois.caixa('C'), 'ainda não salvo');
+    dois.fechar();
+    fireEvent.click(um.na.getByRole('button', { name: 'Publicar' }));
+    await waitFor(() => expect(servidor.questao('q')?.publicationStatus).toBe('published'));
+    expect(JSON.stringify(guardado())).toContain('ainda não salvo');
+  });
+});
+
+describe('durante a publicação (B2)', () => {
+  it('os campos ficam só para leitura, sem perder o foco nem o texto; recusada, voltam a ser editáveis', async () => {
+    abrirArea(completa());
+    await completar('Editar');
+    servidor.falhar('publish_question', { code: 'P0001', message: 'general_commentary não pode estar vazio' });
+    const soltar = servidor.segurar('publish_question');
+    explicacao('B').focus();
+    clicar('Publicar');
+    await waitFor(() => expect(servidor.de('publish_question')).toHaveLength(1));
+    const campos = screen.getAllByRole('textbox') as HTMLTextAreaElement[];
+    expect(campos.map((c) => [c.readOnly, c.disabled])).toEqual(campos.map(() => [true, false]));
+    expect(salvar().disabled).toBe(true);
+    expect(botao('Publicar').disabled).toBe(true);
+    digitar(explicacao('B'), 'digitado no meio');
+    expect(explicacao('B').value).toBe('Explicação B pronta.');
+    expect(document.activeElement).toBe(explicacao('B'));
+
+    await act(async () => soltar());
+    // A recusa do banco cita a coluna: na tela, em português de quem usa.
+    expect(await screen.findByText('Não publicada: o comentário não pode ficar vazio')).toBeTruthy();
+    expect(explicacao('B').readOnly).toBe(false);
+    digitar(explicacao('B'), 'agora vale');
+    expect(explicacao('B').value).toBe('agora vale');
+    expect(salvar().disabled).toBe(false);
+  });
+});
+
+describe('o que fica no aparelho (D3)', () => {
+  const tudoNoAparelho = () => Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i)!)!).join('\n');
+
+  it('só o digitado e a impressão da versão: nem a questão nem o gabarito', async () => {
+    abrirArea(q());
+    await completar();
+    digitar(explicacao('B'), 'só isto é meu');
+    const dado = tudoNoAparelho();
+    expect(dado).toContain('só isto é meu');
+    for (const daQuestao of ['Enunciado de exemplo', 'Caso fictício', 'Texto da ', 'isCorrect', 'Explicação A pronta', 'ENARE', COMENTARIO_PADRAO]) {
+      expect(dado).not.toContain(daQuestao);
+    }
+  });
+
+  it.each([
+    ['as etiquetas', { tags: ['Outra'] }],
+    ['a alternativa certa', { options: q().options.map((o) => ({ ...o, isCorrect: o.letter === 'C' })) }],
+    ['o status', { publicationStatus: 'published' as const }],
+  ] as [string, Partial<Question>][])('mudou só %s no servidor: reabrir avisa e não grava', async (_nome, mudanca) => {
+    servidor.reiniciar([q()]);
+    const um = await abrirAba();
+    digitar(um.caixa('B'), 'antes da mudança');
+    um.fechar();
+    servidor.alterar('q', mudanca);
+    const dois = await abrirAba();
+    expect(dois.na.getByText(MUDOU)).toBeTruthy();
+    expect(dois.caixa('B').value).toBe('antes da mudança');
+    expect(dois.salvar().disabled).toBe(true);
+    expect(servidor.de('update_question_draft')).toHaveLength(0);
+  });
+});
+
+describe('campo vazio', () => {
+  it('a borda tracejada é âmbar, sem o cinza do campo comum por cima', async () => {
+    abrirArea(q());
+    await completar();
+    expect(explicacao('B').className).toContain('border-amber-600');
+    expect(explicacao('B').className).not.toContain('border-slate-500');
+    expect(explicacao('A').className).toContain('border-slate-500');
   });
 });

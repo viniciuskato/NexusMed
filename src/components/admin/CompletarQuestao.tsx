@@ -7,16 +7,19 @@ import { isConnectionError } from '../../services/connectivity';
 import { useServerLoad } from '../../hooks/useServerLoad';
 import { getErrorMessage } from '../../utils/errorMessage';
 import {
+  Alterado,
   Digitado,
   ItemQueFalta,
   Versao,
+  alteradoDe,
   camposDe,
   faltaParaPublicar,
-  mesmaVersao,
+  impressaoDe,
   mesmosCampos,
   montarGravacao,
   problemaDaQuestao,
   rotuloDoItem,
+  sobrepor,
   temaDaDisciplina,
   textoPendente,
   versaoDe,
@@ -39,28 +42,78 @@ import {
 
 // HIGIA-12b — "Completar questão": quem publica vê o que falta num rascunho, preenche, salva e publica.
 //
-// O que foi digitado e não salvo fica neste aparelho, por conta e por questão, junto com o conteúdo do
-// servidor em que nasceu. Nada é gravado se o servidor já não tem esse conteúdo.
+// O que foi digitado e não salvo fica neste aparelho, por conta e por questão: só os campos mudados e a
+// impressão da versão do servidor em que nasceram — nem a questão nem o gabarito, porque fica no aparelho
+// depois de sair da conta. Nada é gravado se o servidor já não tem aquela versão.
+//
+// Cada tela que escreve tem o seu lugar (`autor`), para uma aba não apagar nem trocar de versão o texto da
+// outra. Uma tela só mexe no que ela escreveu e no que mostrou e ninguém mudou desde então.
 
 const CHAVE = 'completar_questoes';
 
 interface Guardado {
-  base: Versao;
-  digitado: Digitado;
+  impressao: string;
+  digitado: Alterado;
+  quando: number;
 }
+type DaQuestao = Record<string, Guardado>;
 
-const lerTodos = () => StorageService.getUIState<Record<string, Guardado>>(CHAVE, {});
-const ler = (id: string): Guardado | null => lerTodos()[id] ?? null;
-function guardar(id: string, guardado: Guardado | null): void {
+const lerTodos = () => StorageService.getUIState<Record<string, DaQuestao>>(CHAVE, {});
+const ler = (id: string): DaQuestao => lerTodos()[id] ?? {};
+function guardar(id: string, autor: string, texto: { impressao: string; digitado: Alterado } | null): void {
   const todos = lerTodos();
-  if (guardado) todos[id] = guardado;
+  const daQuestao = todos[id] ?? {};
+  // Sempre maior que o anterior, para "o mais recente" não empatar.
+  const quando = Math.max(Date.now(), ...Object.values(daQuestao).map((g) => g.quando + 1));
+  if (texto) daQuestao[autor] = { ...texto, quando };
+  else delete daQuestao[autor];
+  if (Object.keys(daQuestao).length > 0) todos[id] = daQuestao;
   else delete todos[id];
   StorageService.setUIState(CHAVE, todos);
 }
 
 /** Questões com texto por salvar neste aparelho, desta conta. */
 export const idsComTextoPorSalvar = (): Set<string> => new Set(Object.keys(lerTodos()));
-export const esquecerTextoGuardado = (id: string): void => guardar(id, null);
+export function esquecerTextoGuardado(id: string): void {
+  const todos = lerTodos();
+  delete todos[id];
+  StorageService.setUIState(CHAVE, todos);
+}
+
+/** A entrada que a tela mostrou sem ter escrito, como estava. */
+interface Lido {
+  autor: string;
+  retrato: string;
+}
+function apagarSeIgual(id: string, lido: Lido | null): void {
+  if (lido && JSON.stringify(ler(id)[lido.autor]) === lido.retrato) guardar(id, lido.autor, null);
+}
+
+// Qual texto a tela mostrava, para recarregar a página trazer o mesmo.
+const textoNoHistorico = (): string | undefined => window.history.state?.texto;
+function anotarNoHistorico(id: string, autor: string): void {
+  const estado = window.history.state;
+  if (estado?.completarQuestao === id && estado.texto !== autor) window.history.replaceState({ ...estado, texto: autor }, '');
+}
+
+/** Sem a leitura do servidor (sem rede ao abrir, questão excluída): só os campos digitados, sem a questão. */
+const soODigitado = (alterado: Alterado): Versao => ({
+  status: 'draft',
+  disciplineId: '',
+  themeId: '',
+  cycle: 'internato_residencia',
+  difficulty: 'medio',
+  institution: '',
+  year: 0,
+  clinicalVignette: '',
+  questionStem: '',
+  tags: [],
+  generalCommentary: '',
+  highYieldSummary: '',
+  options: Object.keys(alterado.explicacoes ?? {})
+    .sort()
+    .map((letter) => ({ letter: letter as Versao['options'][number]['letter'], text: '', isCorrect: false, explanation: '' })),
+});
 
 /** Por que o servidor não fez, em português e sem o ponto final. */
 export function motivoDaRecusa(err: unknown): string {
@@ -68,22 +121,32 @@ export function motivoDaRecusa(err: unknown): string {
   const code = (err as { code?: unknown } | null)?.code;
   const mensagem = getErrorMessage(err);
   // P0001: as recusas das funções do banco, já em português.
-  if (code === 'P0001' || code === 'PGRST202') return mensagem.replace(/\.$/, '');
+  // Algumas citam o nome da coluna ou da tabela: essas saem nas palavras da tela.
+  if (code === 'P0001' || code === 'PGRST202') {
+    if (mensagem.includes('general_commentary')) return 'o comentário não pode ficar vazio';
+    if (mensagem.includes('high_yield_summary')) return 'o "Para lembrar" não pode ficar vazio';
+    if (/question_(option|answer)_keys/.test(mensagem)) return 'a questão está com dados incompletos no banco';
+    if (!/[a-z]_[a-z]/.test(mensagem)) return mensagem.replace(/\.$/, '');
+  }
   if (code === '23514' && mensagem.includes('year')) return 'o ano precisa ficar entre 1980 e 2100';
   return code ? `o servidor não aceitou o pedido (código ${code})` : 'o servidor não respondeu como esperado';
 }
 
-// Envio em curso por conta e questão: quem reabre a tela antes da resposta espera por ele, em vez de ler a
-// versão velha e depois achar que a questão mudou.
+// Envio ou publicação em curso, por conta e questão: quem reabre a tela antes da resposta espera por ele, em
+// vez de ler a versão velha e depois achar que a questão mudou.
 const emCurso = new Map<string, Promise<unknown>>();
 
 interface Tela {
   /** `null`: a questão não existe mais e não há texto para mostrar. */
   base: Versao | null;
+  /** A versão do servidor em que a edição nasceu; `mudou` quando já não é a de `base`. */
+  impressao: string;
   digitado: Digitado;
   mudou: boolean;
   recuperado: boolean;
   excluida: boolean;
+  /** `base` não veio do servidor: só há o digitado. */
+  parcial: boolean;
 }
 
 const SEM_TEXTO: Digitado = { explicacoes: {}, comentario: '', resumo: '', tema: '' };
@@ -117,6 +180,11 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
   const ocupadoRef = useRef(false);
   const vivoRef = useRef(true);
   const descartarRef = useRef(false);
+  const publicandoRef = useRef(false);
+  const autorRef = useRef<string | null>(null);
+  autorRef.current ??= crypto.randomUUID();
+  const meu = autorRef.current;
+  const lidoRef = useRef<Lido | null>(null);
   const raizRef = useRef<HTMLDivElement>(null);
   const barraRef = useRef<HTMLDivElement>(null);
   const voltarRef = useRef<HTMLButtonElement>(null);
@@ -130,10 +198,48 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
     telaRef.current = nova;
     setTela(nova);
   };
-  const limpa = (base: Versao): Tela => ({ base, digitado: camposDe(base, themes), mudou: false, recuperado: false, excluida: false });
+  const limpa = (base: Versao): Tela => ({
+    base,
+    impressao: impressaoDe(base),
+    digitado: camposDe(base, themes),
+    mudou: false,
+    recuperado: false,
+    excluida: false,
+    parcial: false,
+  });
   const porSalvar = (t: Tela) => !!t.base && !mesmosCampos(t.digitado, camposDe(t.base, themes));
   const podeSalvar = (t: Tela) =>
-    !!t.base && t.base.status === 'draft' && !t.mudou && !t.excluida && t.digitado.tema !== '' && porSalvar(t);
+    !!t.base && !t.mudou && !t.excluida && porSalvar(t) && (t.parcial || (t.base.status === 'draft' && t.digitado.tema !== ''));
+
+  // O que esta tela mostra: o que ela escreveu; senão, o que já mostrava; senão, o mais recente.
+  const escolher = (): [string, Guardado] | null => {
+    const todos = ler(questionId);
+    const preferido = [meu, lidoRef.current?.autor, textoNoHistorico()].find((autor) => autor && todos[autor]);
+    if (preferido) return [preferido, todos[preferido]];
+    return Object.entries(todos).sort((a, b) => b[1].quando - a[1].quando)[0] ?? null;
+  };
+  const anotarLido = (autor: string, guardado: Guardado) => {
+    lidoRef.current = autor === meu ? null : { autor, retrato: JSON.stringify(guardado) };
+    anotarNoHistorico(questionId, autor);
+  };
+  const escrever = (impressao: string, digitado: Alterado) => {
+    guardar(questionId, meu, { impressao, digitado });
+    // O texto que a tela mostrava passa a ser o dela.
+    apagarSeIgual(questionId, lidoRef.current);
+    lidoRef.current = null;
+    anotarNoHistorico(questionId, meu);
+  };
+  /** Apaga o que está na tela; o texto de outra aba fica. */
+  const esquecer = () => {
+    guardar(questionId, meu, null);
+    apagarSeIgual(questionId, lidoRef.current);
+    lidoRef.current = null;
+  };
+  const semServidor = (guardado: Guardado, excluida: boolean): Tela => {
+    const base = soODigitado(guardado.digitado);
+    const digitado = sobrepor(camposDe(base, themes), guardado.digitado);
+    return { base, impressao: guardado.impressao, digitado, mudou: false, recuperado: false, excluida, parcial: true };
+  };
 
   useEffect(() => {
     vivoRef.current = true;
@@ -180,24 +286,37 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
   const aplicar = (atual: Awaited<ReturnType<typeof questionsRepository.getQuestion>>) => {
     const descartar = descartarRef.current;
     descartarRef.current = false;
-    if (descartar) guardar(questionId, null);
-    const guardado = ler(questionId);
-    if (!atual) {
-      mostrar({ base: null, digitado: SEM_TEXTO, ...guardado, mudou: false, recuperado: false, excluida: true });
-      return;
+    if (descartar) esquecer();
+    const versao = atual && versaoDe(atual);
+    let achado = descartar ? null : escolher();
+    // Texto que já é igual ao do servidor some, e o próximo guardado (de outra aba) é olhado no lugar dele.
+    while (versao && achado) {
+      const [autor, { impressao, digitado }] = achado;
+      const doServidor = camposDe(versao, themes);
+      if (impressao !== impressaoDe(versao) || !mesmosCampos(sobrepor(doServidor, digitado), doServidor)) break;
+      anotarLido(autor, achado[1]);
+      esquecer();
+      achado = escolher();
     }
-    const versao = versaoDe(atual);
-    if (!guardado) {
+    if (achado) anotarLido(...achado);
+    const guardado = achado?.[1];
+    if (!versao) {
+      mostrar(
+        guardado
+          ? semServidor(guardado, true)
+          : { base: null, impressao: '', digitado: SEM_TEXTO, mudou: false, recuperado: false, excluida: true, parcial: true }
+      );
+    } else if (!guardado) {
       // Aberta pelo histórico, já publicada ou sem conserto por aqui: fica na lista.
       if (!descartar && (versao.status !== 'draft' || problemaDaQuestao(versao.options))) onVoltar();
       else mostrar(limpa(versao));
-    } else if (!mesmaVersao(guardado.base, versao)) {
-      mostrar({ ...guardado, mudou: true, recuperado: false, excluida: false });
-    } else if (mesmosCampos(guardado.digitado, camposDe(versao, themes))) {
-      guardar(questionId, null);
-      mostrar(limpa(versao));
     } else {
-      mostrar({ base: versao, digitado: guardado.digitado, mudou: false, recuperado: true, excluida: false });
+      const digitado = sobrepor(camposDe(versao, themes), guardado.digitado);
+      if (guardado.impressao !== impressaoDe(versao)) {
+        mostrar({ ...limpa(versao), impressao: guardado.impressao, digitado, mudou: true });
+      } else {
+        mostrar({ ...limpa(versao), digitado, recuperado: true });
+      }
     }
   };
 
@@ -211,10 +330,11 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
         if (vivoRef.current) aplicar(atual);
       };
     } catch (err) {
-      // Sem leitura, o que ficou guardado continua à vista (salvar relê o servidor antes de gravar).
-      const guardado = ler(questionId);
-      if (guardado && !telaRef.current && vivoRef.current) {
-        mostrar({ ...guardado, mudou: false, recuperado: false, excluida: false });
+      // Sem leitura, o que ficou guardado continua à vista, só para ler.
+      const achado = escolher();
+      if (achado && !telaRef.current && vivoRef.current) {
+        anotarLido(...achado);
+        mostrar(semServidor(achado[1], false));
       }
       throw err;
     }
@@ -222,67 +342,86 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
 
   const digitar = (mudanca: Partial<Digitado>) => {
     const atual = telaRef.current;
-    if (!atual?.base) return;
+    // Publicando, os campos estão só para leitura: o que entrasse aqui não iria ao ar.
+    if (!atual?.base || atual.parcial || publicandoRef.current) return;
     descartarRef.current = false;
     setSalvo(false);
     const nova = { ...atual, digitado: { ...atual.digitado, ...mudanca } };
     // Com envio em curso o texto fica guardado mesmo igual ao de antes: depois da resposta ele é outro.
     if (!porSalvar(nova) && !ocupadoRef.current && !nova.mudou && !nova.excluida) {
-      guardar(questionId, null);
+      esquecer();
       nova.recuperado = false;
     } else {
-      guardar(questionId, { base: atual.base, digitado: nova.digitado });
+      escrever(atual.impressao, alteradoDe(nova.digitado, camposDe(atual.base, themes)));
     }
     mostrar(nova);
   };
 
   /** A versão em que a edição nasceu ainda é a do servidor? Se não, avisa na tela. */
-  const conferir = async (base: Versao): Promise<'igual' | 'mudou' | 'excluida'> => {
+  const conferir = async (impressao: string): Promise<'igual' | 'mudou' | 'excluida'> => {
     const atual = await questionsRepository.getQuestion(questionId);
     if (!atual) return 'excluida';
-    return mesmaVersao(base, versaoDe(atual)) ? 'igual' : 'mudou';
+    return impressaoDe(versaoDe(atual)) === impressao ? 'igual' : 'mudou';
   };
   const avisar = (conferencia: 'mudou' | 'excluida') =>
     mostrar({ ...telaRef.current!, mudou: conferencia === 'mudou', excluida: conferencia === 'excluida', recuperado: false });
 
+  const naFila = async <T,>(tarefa: Promise<T>): Promise<T> => {
+    const chave = chaveDoEnvio();
+    emCurso.set(chave, tarefa);
+    try {
+      return await tarefa;
+    } finally {
+      emCurso.delete(chave);
+    }
+  };
+
   const salvar = async () => {
-    const t = telaRef.current;
+    let t = telaRef.current;
     if (ocupadoRef.current || !t?.base || !podeSalvar(t)) return;
     ocupadoRef.current = true;
     setGravando('salvando');
     setErro(null);
     setSalvo(false);
-    const velha = t.base;
-    const envio = montarGravacao(questionId, velha, t.digitado);
-    const tarefa = (async () => {
-      const conferencia = await conferir(velha);
-      if (conferencia !== 'igual') return conferencia;
-      await questionsRepository.updateQuestionDraft(envio);
-      // A comparação passa a ser com o que acabou de ser gravado, inclusive para o que se digitou no meio.
-      const nova = versaoDe(envio);
-      const guardado = ler(questionId);
-      if (guardado && mesmaVersao(guardado.base, velha)) {
-        const igual = mesmosCampos(guardado.digitado, camposDe(nova, themes));
-        guardar(questionId, igual ? null : { base: nova, digitado: guardado.digitado });
-      }
-      return nova;
-    })();
-    const chave = chaveDoEnvio();
-    emCurso.set(chave, tarefa);
     try {
-      const resultado = await tarefa;
+      if (t.parcial) {
+        // A tela ainda não tem a questão: primeiro ela, e com ela o aviso, se for o caso.
+        aplicar(await questionsRepository.getQuestion(questionId));
+        t = telaRef.current;
+        if (!t?.base || t.parcial || !podeSalvar(t)) return;
+      }
+      const velha = t.base!;
+      const impressao = t.impressao;
+      const envio = montarGravacao(questionId, velha, t.digitado);
+      const lido = lidoRef.current;
+      const resultado = await naFila(
+        (async () => {
+          const conferencia = await conferir(impressao);
+          if (conferencia !== 'igual') return conferencia;
+          await questionsRepository.updateQuestionDraft(envio);
+          // A comparação passa a ser com o que acabou de ser gravado, inclusive para o que se digitou no meio.
+          const nova = versaoDe(envio);
+          const escrito = ler(questionId)[meu];
+          if (escrito?.impressao === impressao) {
+            const resta = alteradoDe(sobrepor(camposDe(velha, themes), escrito.digitado), camposDe(nova, themes));
+            guardar(questionId, meu, Object.keys(resta).length > 0 ? { impressao: impressaoDe(nova), digitado: resta } : null);
+          }
+          apagarSeIgual(questionId, lido);
+          return nova;
+        })()
+      );
       if (resultado === 'mudou' || resultado === 'excluida') {
         avisar(resultado);
       } else {
-        mostrar({ ...telaRef.current!, base: resultado, recuperado: false });
+        lidoRef.current = null;
+        mostrar({ ...telaRef.current!, base: resultado, impressao: impressaoDe(resultado), recuperado: false });
         setSalvo(true);
         onAlterada();
       }
     } catch (err) {
       setErro(`Não deu para salvar: ${motivoDaRecusa(err)}. O que você escreveu continua aqui.`);
-      if (!porSalvar(telaRef.current!)) guardar(questionId, null);
+      if (!telaRef.current!.parcial && !porSalvar(telaRef.current!)) esquecer();
     } finally {
-      emCurso.delete(chave);
       ocupadoRef.current = false;
       setGravando(null);
     }
@@ -290,25 +429,35 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
 
   const publicar = async () => {
     const t = telaRef.current;
-    if (ocupadoRef.current || !t?.base) return;
+    if (ocupadoRef.current || !t?.base || t.parcial) return;
     ocupadoRef.current = true;
+    publicandoRef.current = true;
     setGravando('publicando');
     setErro(null);
     setSalvo(false);
+    const { base, impressao } = t;
     try {
-      const conferencia = await conferir(t.base);
-      if (conferencia !== 'igual') {
-        avisar(conferencia);
-        return;
-      }
-      await questionsRepository.publishQuestion(questionId);
-      guardar(questionId, null);
-      if (vivoRef.current) onPublicada();
+      const resultado = await naFila(
+        (async () => {
+          const conferencia = await conferir(impressao);
+          if (conferencia !== 'igual') return conferencia;
+          await questionsRepository.publishQuestion(questionId);
+          // Só some o texto guardado que é igual ao que foi ao ar.
+          const publicado = camposDe(base, themes);
+          for (const [autor, g] of Object.entries(ler(questionId))) {
+            if (mesmosCampos(sobrepor(publicado, g.digitado), publicado)) guardar(questionId, autor, null);
+          }
+          return 'publicada' as const;
+        })()
+      );
+      if (resultado !== 'publicada') avisar(resultado);
+      else if (vivoRef.current) onPublicada();
       else onAlterada();
     } catch (err) {
       setErro(`Não publicada: ${motivoDaRecusa(err)}`);
     } finally {
       ocupadoRef.current = false;
+      publicandoRef.current = false;
       setGravando(null);
     }
   };
@@ -316,7 +465,7 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
   const descartarRecuperado = () => {
     const t = telaRef.current;
     if (!t?.base) return;
-    guardar(questionId, null);
+    esquecer();
     mostrar(limpa(t.base));
   };
 
@@ -328,7 +477,7 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
   };
 
   const voltar = () => {
-    if (telaRef.current?.excluida) guardar(questionId, null);
+    if (telaRef.current?.excluida) esquecerTextoGuardado(questionId);
     onVoltar();
   };
 
@@ -345,7 +494,8 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
   const base = tela?.base ?? null;
   const digitado = tela?.digitado ?? SEM_TEXTO;
   const rascunho = base?.status === 'draft';
-  const falta = base
+  const parcial = !!tela?.parcial;
+  const falta = base && !parcial
     ? faltaParaPublicar(
         {
           options: base.options.map((o) => ({ ...o, explanation: digitado.explicacoes[o.letter] ?? '' })),
@@ -359,14 +509,20 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
     : [];
   const alterado = !!tela && porSalvar(tela);
   const interrompida = !!tela && (tela.mudou || tela.excluida);
-  const podePublicar = rascunho && !interrompida && !alterado && falta.length === 0 && gravando !== 'salvando';
-  const temaErrado = !!base && rascunho && !temaDaDisciplina(base, themes);
+  const podePublicar = rascunho && !parcial && !interrompida && !alterado && falta.length === 0 && gravando !== 'salvando';
+  const temaErrado = !!base && rascunho && !parcial && !temaDaDisciplina(base, themes);
+  const soLeitura = !rascunho || parcial || gravando === 'publicando';
   const disciplina = disciplines.find((d) => d.id === base?.disciplineId)?.name ?? '';
   const temasDaDisciplina = themes.filter((t) => t.disciplineId === base?.disciplineId);
   const origem = base ? [base.institution, base.year ? `(${base.year})` : ''].filter(Boolean).join(' ') : '';
 
+  // O âmbar entra no lugar do cinza do campo comum: com as duas classes de cor, vencia o cinza.
   const caixaDeTexto = (valor: string) =>
-    `${campo} py-3 leading-relaxed ${rascunho && textoPendente(valor) ? 'border-dashed border-amber-600 dark:border-amber-500' : ''}`;
+    `${
+      rascunho && textoPendente(valor)
+        ? campo.replace('border-slate-500', 'border-dashed border-amber-600 dark:border-amber-500')
+        : campo
+    } py-3 leading-relaxed`;
   const aviso = `rounded-xl border px-3 py-2 ${leitura} ${quebra}`;
   const alerta = `${aviso} border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100`;
 
@@ -450,7 +606,7 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
           </div>
         )}
 
-        {base && rascunho && !tela?.excluida && (falta.length > 0 || !tela?.mudou) && (
+        {base && rascunho && !parcial && !tela?.excluida && (falta.length > 0 || !tela?.mudou) && (
           <section
             className={`rounded-3xl border ${recuoDoCartao} space-y-3 ${
               falta.length > 0
@@ -540,7 +696,7 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
                   aria-label={`Explicação da alternativa ${o.letter}`}
                   aria-describedby={`${id}-alternativa-${o.letter}`}
                   rows={3}
-                  readOnly={!rascunho}
+                  readOnly={soLeitura}
                   value={digitado.explicacoes[o.letter] ?? ''}
                   onChange={(e) => digitar({ explicacoes: { ...telaRef.current!.digitado.explicacoes, [o.letter]: e.target.value } })}
                   placeholder={o.isCorrect ? 'Por que está certa?' : 'Por que está errada?'}
@@ -557,7 +713,7 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
                 id={`${id}-comentario`}
                 ref={registrar('comentario')}
                 rows={4}
-                readOnly={!rascunho}
+                readOnly={soLeitura}
                 value={digitado.comentario}
                 onChange={(e) => digitar({ comentario: e.target.value })}
                 placeholder="Escreva o comentário"
@@ -572,7 +728,7 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
                 id={`${id}-resumo`}
                 ref={registrar('resumo')}
                 rows={2}
-                readOnly={!rascunho}
+                readOnly={soLeitura}
                 value={digitado.resumo}
                 onChange={(e) => digitar({ resumo: e.target.value })}
                 placeholder="Uma frase curta"

@@ -109,6 +109,24 @@ const comparavel = (v: Versao) =>
 
 export const mesmaVersao = (a: Versao, b: Versao): boolean => comparavel(a) === comparavel(b);
 
+/**
+ * Impressão digital da versão (cyrb53, sem ser de segurança): é o que fica no aparelho no lugar do conteúdo,
+ * e basta para saber se o servidor ainda tem o mesmo. Duas versões iguais para `mesmaVersao` dão a mesma.
+ */
+export function impressaoDe(v: Versao): string {
+  const texto = comparavel(v);
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
 /** O que a pessoa edita na tela. `tema` vazio = o gravado não é da disciplina e ela ainda não escolheu. */
 export interface Digitado {
   explicacoes: Record<string, string>;
@@ -139,6 +157,29 @@ export function mesmosCampos(a: Digitado, b: Digitado): boolean {
       d.tema,
     ]);
   return aparado(a) === aparado(b);
+}
+
+/** Só os campos que a pessoa mudou. É o que se guarda no aparelho. */
+export interface Alterado {
+  explicacoes?: Record<string, string>;
+  comentario?: string;
+  resumo?: string;
+  tema?: string;
+}
+
+export function alteradoDe(digitado: Digitado, de: Digitado): Alterado {
+  const mudou = (a: string, b: string | undefined) => a.trim() !== (b ?? '').trim();
+  const alterado: Alterado = {};
+  const explicacoes = Object.entries(digitado.explicacoes).filter(([letra, texto]) => mudou(texto, de.explicacoes[letra]));
+  if (explicacoes.length > 0) alterado.explicacoes = Object.fromEntries(explicacoes);
+  if (mudou(digitado.comentario, de.comentario)) alterado.comentario = digitado.comentario;
+  if (mudou(digitado.resumo, de.resumo)) alterado.resumo = digitado.resumo;
+  if (digitado.tema !== de.tema) alterado.tema = digitado.tema;
+  return alterado;
+}
+
+export function sobrepor(de: Digitado, alterado: Alterado): Digitado {
+  return { ...de, ...alterado, explicacoes: { ...de.explicacoes, ...alterado.explicacoes } };
 }
 
 /** A questão inteira que vai ao servidor (substituição total): o que a tela não edita vai como veio. */
