@@ -334,7 +334,7 @@ function mensagemDoErro(e: unknown): string {
 
 function textoDaReprovacao(motivos: string[]): string {
   return [
-    'Antes de pedir a revisão de IA, o NexusMed conferiu o arquivo e ele ainda não está no padrão. Corrija os pontos abaixo e envie de novo. Esta conferência não gastou revisão de IA.',
+    'Antes de pedir a revisão de IA, a Hígia conferiu o arquivo e ele ainda não está no padrão. Corrija os pontos abaixo e envie de novo. Esta conferência não gastou revisão de IA.',
     '',
     ...motivos.map((m) => `- ${m}`),
   ].join('\n');

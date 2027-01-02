@@ -146,8 +146,8 @@ describe('44-D — texto copiado = prompt + Parte 1', () => {
       [PROMPT_CRIAR_MATERIAL, TEXTO_COPIAR_CRIAR],
       [PROMPT_REVISAR_MATERIAL, TEXTO_COPIAR_REVISAR],
     ]) {
-      const inicio = '=== PADRÃO NEXUSMED DE CONTEÚDOS — INÍCIO ===';
-      const fim = '=== PADRÃO NEXUSMED DE CONTEÚDOS — FIM ===';
+      const inicio = '=== PADRÃO HÍGIA DE CONTEÚDOS — INÍCIO ===';
+      const fim = '=== PADRÃO HÍGIA DE CONTEÚDOS — FIM ===';
       expect(prompt).toContain(inicio);
       expect(prompt).toContain(fim);
       expect(copiado.split('\n')).toContain(inicio);
@@ -160,10 +160,16 @@ describe('44-D — texto copiado = prompt + Parte 1', () => {
     }
   });
 
+  it('HIGIA-10c: nenhum texto copiado de material traz a linha-marca antiga', () => {
+    for (const copiado of [TEXTO_COPIAR_CRIAR, TEXTO_COPIAR_REVISAR]) {
+      expect(copiado).not.toContain('PADRÃO NEXUSMED');
+    }
+  });
+
   it('montarTextoParaCopiar é só prompt + marcas + padrão', () => {
     const texto = montarTextoParaCopiar('PROMPT', 'PADRAO');
     expect(texto.startsWith('PROMPT\n')).toBe(true);
-    expect(texto.endsWith('=== PADRÃO NEXUSMED DE CONTEÚDOS — FIM ===')).toBe(true);
+    expect(texto.endsWith('=== PADRÃO HÍGIA DE CONTEÚDOS — FIM ===')).toBe(true);
     expect(texto).toContain('PADRAO');
   });
 });

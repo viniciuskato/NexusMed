@@ -164,7 +164,7 @@ describe('MAT-1 — Baixar para atualizar', () => {
     const [nome, texto, tipo] = baixar.mock.calls[0] as [string, string, string];
     expect(nome).toMatch(/^diureticos-para-atualizar-\d{4}-\d{2}-\d{2}\.txt$/);
     expect(tipo).toContain('text/plain');
-    expect(texto.startsWith(`Atualizar o material "Diuréticos" para o padrão NexusMed de conteúdos, versão ${VERSAO_ATUAL_DO_PADRAO}.`)).toBe(true);
+    expect(texto.startsWith(`Atualizar o material "Diuréticos" para o padrão Hígia de conteúdos, versão ${VERSAO_ATUAL_DO_PADRAO}.`)).toBe(true);
     const iAbertura = texto.indexOf('Reescreva o material que está no fim deste arquivo');
     const iPrompt = texto.indexOf(PROMPT_CRIAR_MATERIAL.slice(0, 60));
     const iPadrao = texto.indexOf(PARTE_1_DO_PADRAO.slice(0, 60));

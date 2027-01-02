@@ -263,6 +263,16 @@ describe('44-F — a conferência antes de gastar com a IA (custo zero)', () => 
     expect(r.achados).toMatch(/≤/);
   });
 
+  it('HIGIA-10c: o recado da reprovação diz que foi a Hígia que conferiu o arquivo', async () => {
+    const { deps, registrados } = montar({ reservas: [envio(1, materialComPendencia({ titulo: 'Material 1' }))] });
+    await executarCiclo(deps);
+
+    expect(registrados).toHaveLength(1);
+    expect(registrados[0].achados).toContain(
+      'Antes de pedir a revisão de IA, a Hígia conferiu o arquivo e ele ainda não está no padrão. Corrija os pontos abaixo e envie de novo. Esta conferência não gastou revisão de IA.\n\n- ',
+    );
+  });
+
   it('misturado a um arquivo bom: só o bom vai ao lote', async () => {
     const { deps, api, registrados } = montar({
       reservas: [envio(1, materialComPendencia({ titulo: 'Material 1' })), envio(2)],
