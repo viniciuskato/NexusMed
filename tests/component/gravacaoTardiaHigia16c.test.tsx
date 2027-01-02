@@ -39,6 +39,8 @@ const servidor = vi.hoisted(() => ({
   /** Tentativas gravadas: `client_op_id` → acertou. */
   aceitas: new Map<string, boolean>(),
   score: 0,
+  /** Acrescentado ao comentário de cada correção, para ela pesar na fila. */
+  comentario: '',
   rpcs: [] as { nome: string; args: Record<string, unknown> }[],
 }));
 
@@ -107,7 +109,7 @@ vi.mock('../../src/lib/supabaseClient', () => {
         data: {
           is_correct: acertou,
           correct_option_id: `opcao-${questao}-A`,
-          general_commentary: `Gabarito de ${questao}.`,
+          general_commentary: `Gabarito de ${questao}.${servidor.comentario}`,
           high_yield_summary: '',
           options: [],
           references: [],
@@ -208,6 +210,7 @@ beforeEach(() => {
     tentativaPresa: {},
     sessaoPresa: null,
     score: 0,
+    comentario: '',
     rpcs: [],
   });
   servidor.retiradas.clear();
@@ -265,14 +268,17 @@ function configDe(quantas: number, isExamMode: boolean): SimuladoConfig {
   };
 }
 
-async function simulado(isExamMode: boolean, quantas = 3) {
-  const aba = await abrir();
+/** Abre a sessão numa aba nova ou, com `aba`, é a sessão seguinte dela: outro simulado, outras questões. */
+async function simulado(isExamMode: boolean, quantas = 3, mesmaAba?: Aba) {
+  const aba = mesmaAba ?? (await abrir());
+  const config = configDe(quantas, isExamMode);
+  if (mesmaAba) config.id += '-seguinte';
   render(
     <>
       <aba.SyncStatusIndicator />
       <aba.SimuladoSession
-        config={configDe(quantas, isExamMode)}
-        questions={ids(quantas).map(question)}
+        config={config}
+        questions={ids(quantas, mesmaAba ? 's' : 'q').map(question)}
         disciplines={[]}
         themes={[]}
         onFinishSession={vi.fn()}
@@ -287,16 +293,18 @@ async function simulado(isExamMode: boolean, quantas = 3) {
 const tem = (texto: string | RegExp) => screen.queryByText(texto) !== null;
 const cartao = () => document.querySelector('[data-answer-origin]') as HTMLElement;
 const irPara = async (n: number) => {
-  fireEvent.click(screen.getByText(String(n), { selector: 'button' }));
+  // Pela matriz de questões: buscar por texto em 158 botões a cada questão pesa no teste.
+  const matriz = screen.getByText('Matriz de Questões').parentElement!.querySelector('.grid')!;
+  fireEvent.click(matriz.children[n - 1]);
   await passar(10);
 };
 async function tocar(nome: string) {
   fireEvent.click(screen.getByRole('button', { name: nome }));
   await passar(100);
 }
-async function responder(isExamMode: boolean, letras: string[]) {
+async function responder(isExamMode: boolean, letras: string[], primeira = 1) {
   for (const [i, letra] of letras.entries()) {
-    await irPara(i + 1);
+    await irPara(primeira + i);
     fireEvent.click(screen.getByText(`Alternativa ${letra}`).closest('[role="button"]') as HTMLElement);
     if (!isExamMode) {
       fireEvent.click(screen.getByText('Confirmar Resposta'));
@@ -770,5 +778,196 @@ describe('HIGIA-16c — o quadro acompanha a nota e as recusadas', () => {
     const depois: SimuladoTerminalOutcome[] = [];
     aba.simuladosRepository.subscribeToResult(opId, (o) => depois.push(o))();
     expect(depois).toEqual([aceite]);
+  });
+});
+
+// ── Pouco espaço no aparelho ────────────────────────────────────────────────
+
+describe('HIGIA-16c — proteger a sessão não custa a gravação de mais nada', () => {
+  const tamanho = () => Object.keys(localStorage).reduce((n, k) => n + k.length + localStorage.getItem(k)!.length, 0);
+  const chaveDaFila = () => `synapse_${servidor.uid}_sync_queue_v1`;
+  const semEspaco = () => new DOMException('sem espaço', 'QuotaExceededError');
+
+  /** O aparelho passa a aceitar no máximo `cota` caracteres, entre chaves e valores. */
+  function limitar(cota: number) {
+    const gravar = Storage.prototype.setItem;
+    const remover = Storage.prototype.removeItem;
+    const tamanhos = new Map(Object.keys(localStorage).map((k) => [k, k.length + localStorage.getItem(k)!.length]));
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, chave) {
+      remover.call(this, chave);
+      tamanhos.delete(chave);
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, chave, valor) {
+      const ocupado = [...tamanhos].reduce((n, [k, t]) => (k === chave ? n : n + t), 0);
+      if (ocupado + chave.length + valor.length > cota) throw semEspaco();
+      gravar.call(this, chave, valor);
+      tamanhos.set(chave, chave.length + valor.length);
+    });
+  }
+  const envios = () => servidor.rpcs.filter((r) => r.nome === 'submit_question_attempt').length;
+  const chaveDoRascunho = () => `synapse_${servidor.uid}_simulado_draft_${idDoSimulado()}`;
+  /** As aceitas além das 30 últimas, em caracteres. */
+  const alemDas30 = () =>
+    aceitas()
+      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+      .slice(0, -30)
+      .reduce((n, op) => n + JSON.stringify(op).length, 0);
+
+  /** Uma fila já gravada: `quantas` aceitas do simulado, em ordem de aceite. */
+  function filaDoSimulado(quantas: number, comentario: number, prefixo = 'p') {
+    const fila = ids(quantas, prefixo).map((id, i): Op => ({
+      id: `op-${id}`,
+      clientOpId: `op-${id}`,
+      userId: servidor.uid,
+      category: 'question_attempt',
+      payload: { ...avulsa(id), simuladoId: idDoSimulado() },
+      createdAt: '2027-01-01T12:00:00.000Z',
+      updatedAt: new Date(Date.UTC(2027, 0, 1, 12, 0, i)).toISOString(),
+      state: 'synced',
+      attempts: 0,
+      result: { general_commentary: 'x'.repeat(comentario) },
+    }));
+    localStorage.setItem(chaveDaFila(), JSON.stringify(fila));
+    return fila;
+  }
+
+  /** As 158 aceitas, enviadas uma vez cada, e a nota na tela. */
+  const tudoChegou = (enviadas: number) => {
+    expect(naoAceitas()).toEqual([]);
+    expect(servidor.aceitas.size).toBe(158);
+    expect(envios()).toBe(enviadas);
+    expect(daNota()?.state).toBe('synced');
+    notaNaTela('100%', 158, 158);
+  };
+
+  it(
+    '10a (regressão). Modo Estudos, 158 questões, correções de 16 mil caracteres, cota de 5.000.000: a nota chega',
+    async () => {
+      limitar(5_000_000);
+      servidor.comentario = ' ' + 'x'.repeat(16_000);
+      // As 128 primeiras já confirmadas e a página recarregada: na tela, as 158 levam mais de um minuto.
+      const fila = filaDoSimulado(128, 16_000, 'q');
+      for (const op of fila) servidor.aceitas.set(op.clientOpId!, true);
+      const confirmada = (op: Op) => ({
+        option: 'A',
+        status: 'confirmed',
+        opId: op.id,
+        clientOpId: op.clientOpId,
+        review: { isCorrect: true, correctOptionId: 'A', generalCommentary: 'x'.repeat(16_000), highYieldSummary: '', options: [], references: [] },
+      });
+      localStorage.setItem(chaveDoRascunho(), JSON.stringify(Object.fromEntries(fila.map((op) => [op.payload.questionId, confirmada(op)]))));
+      await simulado(false, 158);
+      expect(screen.getByText(/• 128 respondidas/)).toBeTruthy();
+
+      await responder(false, todasCertas(30), 129);
+      // O rascunho, que também mora no aparelho, coube inteiro.
+      expect(Object.keys(JSON.parse(localStorage.getItem(chaveDoRascunho())!))).toHaveLength(158);
+      await terminar(1_000);
+
+      tudoChegou(30);
+      expect(alemDas30()).toBeLessThanOrEqual(1_500_000);
+    },
+    3 * PRAZO
+  );
+
+  it(
+    '10b (regressão). em escala, sem chegar ao teto: 158 questões, 158 envios, e a nota chega',
+    async () => {
+      limitar(320_000);
+      servidor.comentario = ' ' + 'x'.repeat(800);
+      await simulado(false, 158);
+      await responder(false, todasCertas(158));
+      await terminar(1_000);
+
+      tudoChegou(158);
+    },
+    3 * PRAZO
+  );
+
+  it(
+    '11 (regressão). Modo Prova com pouco espaço: a nota chega, e a sessão seguinte grava as 5',
+    async () => {
+      limitar(75_000);
+      servidor.comentario = ' ' + 'x'.repeat(1_000);
+      const aba = await simulado(true, 45);
+      await responder(true, todasCertas(45));
+      await terminar(1_000);
+      notaNaTela('100%', 45, 45);
+      expect(naoAceitas()).toEqual([]);
+
+      cleanup();
+      await simulado(true, 5, aba);
+      await responder(true, todasCertas(5));
+      await terminar(1_000);
+      notaNaTela('100%', 5, 5);
+      expect(servidor.aceitas.size).toBe(50);
+      expect(envios()).toBe(50);
+      expect(naoAceitas()).toEqual([]);
+    },
+    PRAZO
+  );
+
+  it('12. com a fila no teto, a avulsa e o rascunho são gravados; saem só as aceitas mais antigas', async () => {
+    limitar(5_000_000);
+    filaDoSimulado(158, 16_000);
+    const aba = await simulado(true, 3);
+    void aba.answersRepository.recordAnswer(avulsa('avulsa'));
+    await passar(500);
+    expect(daQuestao('avulsa')?.state).toBe('synced');
+    expect(alemDas30()).toBeLessThanOrEqual(1_500_000);
+    // No teto de verdade: mais uma não caberia.
+    expect(alemDas30()).toBeGreaterThan(1_500_000 - 17_000);
+    const guardadas16c = aceitas().map((op) => op.payload.questionId);
+    expect(guardadas16c).toEqual([...ids(158, 'p'), 'avulsa'].slice(-guardadas16c.length));
+
+    await responder(true, todasCertas(3));
+    expect(JSON.parse(localStorage.getItem(chaveDoRascunho()) ?? '{}')).toEqual({ q1: 'A', q2: 'A', q3: 'A' });
+  });
+
+  it(
+    '13. 40 questões com explicações longas ficam abaixo do teto: 40 corrigidas',
+    async () => {
+      limitar(5_000_000);
+      servidor.comentario = ' ' + 'x'.repeat(6_000 + 5 * 1_500);
+      await simulado(true, 40);
+      await responder(true, todasCertas(40));
+      await terminar(1_000);
+
+      notaNaTela('100%', 40, 40);
+      expect(aceitas()).toHaveLength(41);
+      expect(await cartoes(40)).toEqual({ corrigidas: ids(40), aguardando: [], recusadas: [] });
+    },
+    PRAZO
+  );
+
+  it('R12b. sem espaço, o que outra aba acabou de gravar entra junto, e só a aceita mais antiga sai', async () => {
+    const fila = filaDoSimulado(32, 10);
+    const pendente = (id: string): Op => ({ ...fila[0], id, clientOpId: id, payload: avulsa(id), state: 'pending', result: undefined });
+    localStorage.setItem(chaveDaFila(), JSON.stringify([...fila, pendente('a'), pendente('b')]));
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    servidor.semRede = true;
+    const { sq } = await abrir();
+
+    // A primeira gravação não cabe e, no mesmo instante, outra aba conclui `a` e põe `c` na fila.
+    const gravar = Storage.prototype.setItem;
+    const daOutra = [...fila, { ...pendente('a'), state: 'synced', updatedAt: '2027-01-01T13:00:00.000Z' }, pendente('b'), pendente('c')];
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(function (this: Storage) {
+      gravar.call(this, chaveDaFila(), JSON.stringify(daOutra));
+      throw semEspaco();
+    });
+    sq.enqueue(servidor.uid, 'question_attempt', avulsa('minha'));
+
+    expect(guardadas().map((op) => op.payload.questionId)).toEqual([...ids(32, 'p').slice(1), 'a', 'b', 'c', 'minha']);
+    expect(guardadas().find((op) => op.id === 'a')).toMatchObject({ state: 'synced', updatedAt: '2027-01-01T13:00:00.000Z' });
+  });
+
+  it('R12b. sem nada a soltar, a fila guardada continua como estava', async () => {
+    filaDoSimulado(30, 10);
+    const antes = localStorage.getItem(chaveDaFila());
+    const aba = await abrir();
+    limitar(tamanho());
+    aba.sq.enqueue(servidor.uid, 'question_attempt', avulsa('minha'));
+    await passar(100);
+    expect(localStorage.getItem(chaveDaFila())).toBe(antes);
   });
 });

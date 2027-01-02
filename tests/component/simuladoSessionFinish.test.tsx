@@ -224,6 +224,7 @@ describe('45-A — "Finalizar Prova" grava uma vez só', () => {
       clientOpId: 'simulation-failed',
       errorKind: 'validation',
     });
+    subscribeToResultMock.mockReturnValue(vi.fn());
     renderSession(config({ timeLimitMinutes: 30 }));
     fireEvent.keyDown(window, { key: 'A' });
 
