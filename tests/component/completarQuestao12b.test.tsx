@@ -493,6 +493,25 @@ describe('tela de completar', () => {
     await waitFor(() => expect(window.history.state).toBeNull());
   });
 
+  it('saiu pela barra do app: um "voltar" chega à lista, sem entrada sobrando, e o texto fica guardado', async () => {
+    const primeira = abrirArea(q());
+    await completar();
+    digitar(explicacao('B'), 'fica comigo');
+    // Como o App faz ao trocar de tela pelo menu: a área sai e só depois vem a entrada da outra tela.
+    primeira.unmount();
+    window.history.pushState(null, '', '#/dashboard');
+    const voltou = new Promise((ok) => window.addEventListener('popstate', ok, { once: true }));
+    act(() => window.history.back());
+    await act(async () => void (await voltou));
+    render(<Area />);
+
+    expect(await screen.findByText(LINHA_DE_Q)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Completar questão' })).toBeNull();
+    await waitFor(() => expect(window.history.state).toBeNull());
+    await completar();
+    expect(explicacao('B').value).toBe('fica comigo');
+  });
+
   it('ACEITE 17: dois toques em "Salvar" mandam um envio; sem rede, o aviso e o texto intacto', async () => {
     abrirArea(q());
     await completar();

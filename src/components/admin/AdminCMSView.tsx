@@ -80,7 +80,11 @@ interface AdminProfileRow {
 }
 
 // HIGIA-12b: a tela de completar não tem endereço; a entrada do histórico guarda qual questão está aberta.
-const completandoNoHistorico = (): string | null => window.history.state?.completarQuestao ?? null;
+// `saiuPeloMenu`: a pessoa saiu da área com ela aberta; a entrada ficou para trás e é pulada na volta.
+const entradaDoHistorico = () =>
+  window.history.state as { completarQuestao?: string; saiuPeloMenu?: boolean } | null;
+const completandoNoHistorico = (): string | null =>
+  entradaDoHistorico()?.saiuPeloMenu ? null : (entradaDoHistorico()?.completarQuestao ?? null);
 
 // A mesma leitura do selo do card: sem status (dado local) é rascunho.
 const ehRascunho = (q: Question) => (q.publicationStatus ?? 'draft') === 'draft';
@@ -118,10 +122,31 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const activeTab = !MATERIAIS_NA_TELA && abaSemFlashcards === 'compendiums' ? 'questions' : abaSemFlashcards;
   // HIGIA-12b: a questão aberta em "Completar questão". O voltar do navegador fecha (e o avançar reabre).
   const [completandoId, setCompletandoId] = useState<string | null>(completandoNoHistorico);
+  const marcouSaidaRef = useRef(false);
   useEffect(() => {
-    const onPopState = () => setCompletandoId(completandoNoHistorico());
+    const pularSeSaiu = () => {
+      if (entradaDoHistorico()?.saiuPeloMenu) window.history.back();
+    };
+    const onPopState = () => {
+      setCompletandoId(completandoNoHistorico());
+      pularSeSaiu();
+    };
+    if (marcouSaidaRef.current) {
+      // Remontagem do próprio React (StrictMode): ninguém saiu.
+      marcouSaidaRef.current = false;
+      window.history.replaceState({ completarQuestao: entradaDoHistorico()?.completarQuestao }, '');
+    } else {
+      pularSeSaiu();
+    }
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      // Desmontada ainda sobre a entrada da tela: foi o menu (o voltar troca a entrada antes).
+      const entrada = entradaDoHistorico();
+      if (!entrada?.completarQuestao) return;
+      window.history.replaceState({ ...entrada, saiuPeloMenu: true }, '');
+      marcouSaidaRef.current = true;
+    };
   }, []);
   // Chave própria com a tela aberta: a rolagem dela não pode virar a da lista.
   useScrollMemory(completandoId ? `admin:completar:${completandoId}` : `admin:${activeTab}`);
@@ -1909,7 +1934,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <button
                 onClick={handlePublishAllDraftQuestions}
                 disabled={bulkPublishing || prontasParaPublicar().length === 0}
-                className="px-3.5 py-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                className="min-h-11 px-3.5 py-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
                 title="Publica as questões completas; o parecer do revisor de IA aconselha, não trava"
               >
                 <ShieldCheck className="w-4 h-4" />
@@ -1918,7 +1943,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
               <button
                 onClick={() => setIsImportQuestionsOpen(true)}
-                className="px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 hover:dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-11 px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 hover:dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Cria rascunhos a partir de um lote de questões em arquivo (.md)"
               >
                 <FileUp className="w-4 h-4" />
@@ -1927,7 +1952,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
               <button
                 onClick={() => setIsCreatingQuestion(!isCreatingQuestion)}
-                className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold text-xs rounded-lg elev-xs transition-colors flex items-center gap-1.5"
+                className="min-h-11 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold text-xs rounded-lg elev-xs transition-colors flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isCreatingQuestion ? 'Fechar Formulário' : 'Nova Questão'}</span>
@@ -2289,14 +2314,14 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     setIsCreatingQuestion(false);
                     setShowQuestionPreview(false);
                   }}
-                  className="px-4 py-2 rounded-lg text-stone-600 dark:text-slate-400 hover:bg-stone-100 dark:hover:bg-[#1A2845] font-semibold"
+                  className="min-h-11 px-4 py-2 rounded-lg text-stone-600 dark:text-slate-400 hover:bg-stone-100 dark:hover:bg-[#1A2845] font-semibold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoNova}
-                  className="px-6 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold elev-xs flex items-center gap-1.5 disabled:opacity-60"
+                  className="min-h-11 px-6 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold elev-xs flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
                   <span>Salvar rascunho</span>
