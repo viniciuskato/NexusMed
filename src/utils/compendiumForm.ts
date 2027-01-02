@@ -72,7 +72,7 @@ export function newCompendiumFormState(defaults: { disciplineId: string; themeId
     disciplineId: defaults.disciplineId,
     themeId: defaults.themeId,
     mode: 'mecanismos',
-    author: 'Equipe Editorial NexusMed',
+    author: 'Equipe Editorial Hígia',
     moduleNumber: '',
     estimatedTime: 15,
     tagsStr: '',

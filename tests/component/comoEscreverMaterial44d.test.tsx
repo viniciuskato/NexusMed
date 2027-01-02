@@ -108,7 +108,7 @@ describe('44-D — página "Como escrever um material"', () => {
     expect(fluxo).toMatch(/opcional/i);
     expect(fluxo).toMatch(/depois envie pelo site/i);
     expect(fluxo).not.toMatch(/em breve/i);
-    expect(fluxo).toMatch(/revisor de IA do próprio NexusMed confere/i);
+    expect(fluxo).toMatch(/revisor de IA da própria Hígia confere/i);
     expect(fluxo).toContain('“APTO PARA ENVIAR”');
     expect(fluxo).toMatch(/dá o parecer/);
     expect(fluxo).toMatch(/quem decide e publica é o dono do site/i);

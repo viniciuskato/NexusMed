@@ -137,7 +137,7 @@ export const LoginView: React.FC = () => {
             <Logo className="w-12 h-12 rounded-xl elev-md shadow-teal-700/20" />
             <div>
               <span className="text-2xl font-bold font-serif-reading tracking-tight text-slate-900 dark:text-white">
-                NexusMed
+                Hígia
               </span>
               <span className="block text-xs uppercase font-semibold tracking-wider text-teal-700 dark:text-teal-400">
                 Área Médica & Fisiopatologia

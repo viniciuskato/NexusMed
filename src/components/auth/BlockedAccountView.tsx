@@ -29,7 +29,7 @@ export const BlockedAccountView: React.FC = () => {
             <span>Acesso bloqueado</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Este perfil não tem acesso ao NexusMed no momento.
+            Este perfil não tem acesso à Hígia no momento.
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
             Seu acesso foi bloqueado pela moderação. Se você acredita que isso é um engano, entre em contato com o autor do projeto.

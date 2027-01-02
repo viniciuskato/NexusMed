@@ -92,8 +92,10 @@ documento antigo citar um caminho que não existe mais):
 
 ## O que é o projeto
 
-O caderno de estudos médicos do dono (NexusMed/SynapseMed — o nome de marca
-é "NexusMed", o repositório e o projeto continuam se chamando SynapseMed)
+O caderno de estudos médicos do dono (Hígia — o nome de marca desde a
+HIGIA-10a; antes, NexusMed. O repositório continua NexusMed, e o projeto do
+banco, synapsemed. Chaves do aparelho e a marca "NexusMed (questão autoral)"
+não mudam de nome)
 para residência médica, com amigos aprovados lendo e estudando (D-13,
 03/10/2026; **não é produto comercial** — regra que existia só por isso,
 como a proibição de imagens, deixou de valer). Material (compêndios),

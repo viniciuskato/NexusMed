@@ -128,7 +128,7 @@ describe('CORTE-1 — "Baixar meus cartões para o Anki" no menu da conta', () =
 
     await waitFor(() => expect(baixar).toHaveBeenCalledTimes(1));
     const [nome, texto, tipo] = baixar.mock.calls[0] as [string, string, string];
-    expect(nome).toMatch(/^cartoes-nexusmed-\d{4}-\d{2}-\d{2}\.txt$/);
+    expect(nome).toMatch(/^cartoes-higia-\d{4}-\d{2}-\d{2}\.txt$/);
     expect(tipo).toContain('text/plain');
     expect(texto).toBe('#separator:tab\n#html:false\n"Frente um"\t"Verso um"\n"Frente dois"\t"Verso dois"\n');
     await waitFor(() => expect(avisoDaConta().textContent).toMatch(/2 cartões no arquivo/));

@@ -46,7 +46,7 @@ export class AppErrorBoundary extends React.Component<Props, State> {
           Não foi possível abrir esta tela
         </h2>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          Pode ter saído uma versão nova do NexusMed ou a conexão caiu. Recarregar a página costuma resolver.
+          Pode ter saído uma versão nova da Hígia ou a conexão caiu. Recarregar a página costuma resolver.
         </p>
         <button
           id="btn-app-load-error-reload"

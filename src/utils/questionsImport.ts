@@ -548,7 +548,7 @@ export function resolverLigacoesDoArquivo(
       continue;
     }
     if (candidatos.length > 1) {
-      erros.push(`O título "${ligacao.title}" pertence a mais de um material: o NexusMed não sabe qual é.`);
+      erros.push(`O título "${ligacao.title}" pertence a mais de um material: a Hígia não sabe qual é.`);
       continue;
     }
     const material = candidatos[0];

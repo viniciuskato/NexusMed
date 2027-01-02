@@ -218,7 +218,7 @@ export const ComoEscreverMaterialView: React.FC<ComoEscreverMaterialViewProps> =
           </h1>
         </div>
         <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-          Quer produzir um material para o NexusMed, com ou sem ajuda de uma IA? Esta página mostra como ele
+          Quer produzir um material para a Hígia, com ou sem ajuda de uma IA? Esta página mostra como ele
           deve ser, quais Disciplinas e Temas existem e traz dois textos prontos para copiar.
         </p>
         <p
@@ -241,7 +241,7 @@ export const ComoEscreverMaterialView: React.FC<ComoEscreverMaterialViewProps> =
               {')'}
             </>
           )}
-          . O revisor de IA do próprio NexusMed confere o material e dá o parecer (“APTO PARA ENVIAR” ou os
+          . O revisor de IA da própria Hígia confere o material e dá o parecer (“APTO PARA ENVIAR” ou os
           achados); quem decide e publica é o dono do site.
         </p>
       </header>
@@ -280,7 +280,7 @@ export const ComoEscreverMaterialView: React.FC<ComoEscreverMaterialViewProps> =
           id="como-escrever-aviso-fontes"
           className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900"
         >
-          No NexusMed só valem fontes disponíveis on-line: livro-texto não é aceito, mesmo que o padrão abaixo o
+          Na Hígia só valem fontes disponíveis on-line: livro-texto não é aceito, mesmo que o padrão abaixo o
           cite. Capítulo de livro vale se estiver aberto na internet, com identificador fixo (NBK, DOI ou PMCID) e
           link.
         </p>

@@ -314,7 +314,7 @@ describe('PAINEL-2 — "Hoje" e "Meu desempenho" não existem mais', () => {
 
     fireEvent.click(document.getElementById('dock-nav-questions') as HTMLElement);
     await screen.findByTestId('tela-questoes');
-    fireEvent.click(screen.getByText('NexusMed'));
+    fireEvent.click(screen.getByText('Hígia'));
     expect(await inicio()).toBeTruthy();
   });
 
