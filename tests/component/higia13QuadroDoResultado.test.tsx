@@ -160,6 +160,18 @@ async function reabrir(marcada: string, g: Gabarito = {}, pergunta = questao(g.n
   return view;
 }
 
+/** Como no navegador: o clique leva o foco junto, e a tecla vai para quem está com ele. */
+const clicarComFoco = (no: HTMLElement) => {
+  act(() => no.focus());
+  fireEvent.click(no);
+};
+async function teclar(key: string) {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+  await assentar();
+}
+const enviadas = () => h.recordAnswer.mock.calls.map(([registro]) => registro.selectedOption);
+const marcada = () => LETRAS.slice(0, 4).filter((l) => alternativa(l).getAttribute('aria-pressed') === 'true');
+
 const vezes = (texto: string) => document.body.textContent!.split(texto).length - 1;
 const tem = (texto: string) => screen.queryByText(texto, { exact: true }) !== null;
 const quadro = (titulo: string) => screen.getByText(titulo, { exact: true }).closest('[data-quadro]') as HTMLElement;
@@ -644,6 +656,79 @@ describe('HIGIA-13 — 17. Enter fora da sessão de estudos', () => {
   });
 });
 
+describe('HIGIA-13 — a tecla confirma o que foi marcado por último (R11, rodada 2)', () => {
+  async function abrirCartao(comCursor = true) {
+    h.recordAnswer.mockResolvedValue({ status: 'confirmed', clientOpId: 'op', review: gabarito('C') });
+    render(<QuestionCard question={questao()} onOpenCompendium={() => {}} />);
+    await assentar();
+    if (comCursor) fireEvent.mouseEnter(document.querySelector('[data-answer-origin]')!);
+  }
+
+  it('18. regressão HIGIA-13: clique em B, tecla C, Enter envia C, e só uma vez', async () => {
+    await abrirCartao();
+    clicarComFoco(alternativa('B'));
+    await teclar('c');
+    await teclar('Enter');
+    expect(enviadas()).toEqual(['C']);
+    await teclar('Enter');
+    expect(enviadas()).toEqual(['C']);
+  });
+
+  it('19. clique em B, tecla C, tecla B, Enter envia B', async () => {
+    await abrirCartao();
+    clicarComFoco(alternativa('B'));
+    await teclar('c');
+    await teclar('b');
+    await teclar('Enter');
+    expect(enviadas()).toEqual(['B']);
+  });
+
+  it('19. B riscada pelo botão, que fica com o foco: tecla C, Enter envia C', async () => {
+    await abrirCartao();
+    clicarComFoco(screen.getAllByTitle('Riscar alternativa')[1]);
+    await teclar('c');
+    await teclar('Enter');
+    expect(enviadas()).toEqual(['C']);
+  });
+
+  it('19. com C marcada, Enter na D (alcançada pelo Tab) marca a D sem enviar', async () => {
+    await abrirCartao();
+    await teclar('c');
+    act(() => alternativa('D').focus());
+    await teclar('Enter');
+    expect(marcada()).toEqual(['D']);
+    expect(enviadas()).toEqual([]);
+  });
+
+  it('19. letra com o foco numa janela marca como antes e não tira o foco de lá', async () => {
+    h.recordAnswer.mockResolvedValue({ status: 'confirmed', clientOpId: 'op', review: gabarito('C') });
+    render(
+      <>
+        <div role="dialog">
+          <span tabIndex={-1}>Texto da janela</span>
+        </div>
+        <QuestionCard question={questao()} onOpenCompendium={() => {}} />
+      </>
+    );
+    await assentar();
+    fireEvent.mouseEnter(document.querySelector('[data-answer-origin]')!);
+    const janela = screen.getByText('Texto da janela');
+    act(() => janela.focus());
+    await teclar('c');
+    expect(marcada()).toEqual(['C']);
+    expect(document.activeElement).toBe(janela);
+    await teclar('Enter');
+    expect(enviadas()).toEqual([]);
+  });
+
+  it('20. foco na alternativa marcada, sem o cursor sobre o cartão: Enter envia a marcada', async () => {
+    await abrirCartao(false);
+    clicarComFoco(alternativa('B'));
+    await teclar('Enter');
+    expect(enviadas()).toEqual(['B']);
+  });
+});
+
 describe('HIGIA-13 — no simulado', () => {
   const config = (isExamMode: boolean): SimuladoConfig => ({
     id: 'sim-13',
@@ -732,5 +817,24 @@ describe('HIGIA-13 — no simulado', () => {
     await irPara(2);
     semNadaDoQuadro();
     expect(screen.queryByText(/^(Sua resposta|Certa|Sua resposta, certa)$/)).toBeNull();
+  });
+
+  it('21. Modo Estudos: clique em B, tecla C, Enter envia C, e só uma vez', async () => {
+    await abrir(false);
+    clicarComFoco(alternativa('B'));
+    await teclar('c');
+    await teclar('Enter');
+    await teclar('Enter');
+    expect(enviadas()).toEqual(['C']);
+  });
+
+  it('21. Modo Prova em andamento: clique em B, tecla C, Enter não devolve a marca para B', async () => {
+    await abrir(true);
+    fireEvent.mouseEnter(document.querySelector('[data-answer-origin]')!);
+    clicarComFoco(alternativa('B'));
+    await teclar('c');
+    await teclar('Enter');
+    expect(marcada()).toEqual(['C']);
+    expect(enviadas()).toEqual([]);
   });
 });

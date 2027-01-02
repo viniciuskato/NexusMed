@@ -581,17 +581,20 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const target = e.target instanceof HTMLElement ? e.target : null;
+      // O foco que um clique deixou num botão ou noutra alternativa ficaria com o Enter que vem a seguir, que é
+      // para confirmar a letra marcada agora. O foco de um campo ou de uma janela não é tirado.
+      const marcarPelaTecla = (letter: string) => {
+        e.preventDefault();
+        if (!emCampoOuJanela(target) && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        handleSelectOption(letter);
+      };
       if (inStudySession) {
         if (emCampoOuJanela(target)) return;
         const option = /^[1-9]$/.test(e.key)
           ? question.options[Number(e.key) - 1]
           : question.options.find((o) => o.letter === e.key.toUpperCase());
         if (option) {
-          e.preventDefault();
-          // O foco que um clique deixou num botão ou noutra alternativa ficaria
-          // com o Enter que vem a seguir, que é para confirmar esta.
-          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-          handleSelectOption(option.letter);
+          marcarPelaTecla(option.letter);
         } else if (e.key === 'Enter' && !e.repeat && !emBotaoOuLink(target)) {
           e.preventDefault();
           void handleConfirmAnswer();
@@ -605,8 +608,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       // atalho — cobre questões com mais de 5 alternativas sem precisar
       // hardcodear o alfabeto aqui.
       if (/^[A-Z]$/.test(key) && question.options.some((o) => o.letter === key)) {
-        e.preventDefault();
-        handleSelectOption(key);
+        marcarPelaTecla(key);
       } else if (e.key === 'Enter' && selectedOption && !isSubmitted && !isExamMode) {
         // HIGIA-13: tecla presa não confirma, e o Enter de um botão ou janela de fora segue para eles.
         if (e.repeat || emCampoOuJanela(target) || emBotaoOuLink(target)) return;
