@@ -4,15 +4,17 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Um PR aberto por vez no repositório (D-17): limite 1 e proposta mensal.
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 1
     commit-message:
       prefix: deps
     # Majors do toolchain (lint, tipos, teste e build) exigem migração
     # coordenada e são tratados em uma branch planejada. PRs isolados quebram
     # os peer dependencies antes mesmo dos testes (ex.: ESLint + @eslint/js +
-    # plugins; TypeScript + typescript-eslint; Vitest + @vitejs/plugin-react).
+    # plugins; TypeScript + typescript-eslint; Vitest + Vite +
+    # @vitejs/plugin-react). @types/node acompanha a versão de Node do projeto.
     ignore:
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
@@ -28,6 +30,11 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # jsdom anda com o Node do projeto; o SDK, com a função revisar-envios.
+      - dependency-name: jsdom
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@anthropic-ai/sdk"
+        update-types: ["version-update:semver-major"]
     groups:
       # minor/patch agrupados por tipo; majors não ignoradas ficam fora dos
       # grupos e chegam em PRs individuais.
@@ -42,6 +49,6 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 1
     commit-message:
       prefix: ci
