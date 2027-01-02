@@ -251,6 +251,48 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 320, height: 640 }
   }
 }
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`HIGIA-10b — 375×812, ${colorScheme}`, () => {
+    test.use({ viewport: { width: 375, height: 812 }, colorScheme });
+
+    test('primeira vez no Início, e o menu da conta', async ({ page }, testInfo) => {
+      const { user } = await preparar();
+      await entrar(page, user, '/');
+      const fala = page.locator('[data-fala-da-higia]');
+      await expect(fala).toHaveText('Oi, sou a Hígia. Responda uma questão e eu acompanho.', { timeout: 20_000 });
+      await falaInteira(page, fala);
+      expect(await sobraParaOLado(page)).toBeLessThanOrEqual(0);
+      await foto(page, testInfo, 'início da primeira vez', true);
+
+      await page.locator('#btn-user-profile-menu').click();
+      const interruptor = page.getByRole('menuitemcheckbox', { name: 'Mostrar a Hígia' });
+      await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+      await expect(interruptor).toBeInViewport({ ratio: 1 });
+      expect(await sobraParaOLado(page)).toBeLessThanOrEqual(0);
+      await foto(page, testInfo, 'menu da conta');
+    });
+
+    test('acertar na revisão a questão que errava', async ({ page }, testInfo) => {
+      const { user, questoes } = await preparar();
+      await errarOntem(user, questoes.slice(0, 1));
+      await entrar(page, user, '/');
+      await expect(page.locator('#painel-erros-total')).toHaveText('1 erro para revisar hoje', { timeout: 20_000 });
+      await page.getByRole('button', { name: 'Abrir caderno de erros' }).click();
+      await page.getByRole('button', { name: 'Começar revisão' }).click();
+
+      const cartao = page.locator('[id^="question-"]').first();
+      await cartao.getByText('Alternativa certa', { exact: true }).click();
+      await cartao.getByRole('button', { name: 'Confirmar Resposta' }).click();
+      const fala = cartao.locator('[data-quadro="certa"] [data-fala-da-higia]');
+      await expect(fala).toHaveText('Essa você errava. Hoje, não.', { timeout: 15_000 });
+      await falaInteira(page, fala);
+      expect(await sobraParaOLado(page)).toBeLessThanOrEqual(0);
+      await paginaParada(page);
+      await foto(page, testInfo, 'acerto com fala');
+    });
+  });
+}
+
 const LARGAS = [
   { width: 768, height: 1024, letra: 16 },
   { width: 1280, height: 800, letra: 16 },

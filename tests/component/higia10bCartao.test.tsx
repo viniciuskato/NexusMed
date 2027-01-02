@@ -25,6 +25,7 @@ const h = vi.hoisted(() => ({
   respostas: {} as Record<string, unknown>,
   questoes: [] as unknown[],
   ouvintes: new Map<string, (c: unknown) => void>(),
+  notas: new Map<string, (c: unknown) => void>(),
 }));
 
 vi.mock('../../src/repositories/AnswersRepository', () => ({
@@ -62,7 +63,10 @@ vi.mock('../../src/repositories/QuestionSealRepository', () => ({ questionSealsR
 vi.mock('../../src/repositories/SimuladosRepository', () => ({
   simuladosRepository: {
     saveSimuladoSession: () => h.salvar(),
-    subscribeToResult: () => () => undefined,
+    subscribeToResult: (id: string, ouvinte: (c: unknown) => void) => {
+      h.notas.set(id, ouvinte);
+      return () => h.notas.delete(id);
+    },
   },
 }));
 vi.mock('../../src/components/feedback/ContextualFeedbackPopover', () => ({
@@ -225,6 +229,7 @@ beforeEach(() => {
   h.respostas = {};
   h.questoes = [questao()];
   h.ouvintes.clear();
+  h.notas.clear();
   h.confete.mockReset();
   h.recordAnswer.mockReset();
   h.salvar
@@ -702,5 +707,176 @@ describe('HIGIA-10b — o fim do simulado', () => {
     await finalizar();
 
     expect(falas()).toEqual([]);
+  });
+});
+
+// A página só desce pela correção do envio que a pessoa acabou de fazer naquele cartão, quando ela volta
+// direto (correção da revisão). Qualquer outro caminho até a correção deixa a página onde está.
+describe('HIGIA-10b — a rolagem é só do envio feito agora', () => {
+  const recusa = { status: 'failed', clientOpId: 'op-r', errorKind: 'validation' };
+  const chegou = async (id: string, marcada = 'A') => {
+    await act(async () => h.ouvintes.get(id)!({ status: 'confirmed', review: gabarito(marcada) }));
+    await assentar();
+  };
+  const enviarNoSimulado = async () => {
+    fireEvent.click(alternativa('A'));
+    fireEvent.click(confirmar());
+    await assentar();
+  };
+
+  it('10. Revisão de hoje e Refazer (cartão às cegas), na hora: um pedido', async () => {
+    correcao({});
+    await abrirCartao(questao(), { blind: true, hydrated: undefined });
+    await marcar('A');
+
+    expect(quadro('errada')).toBeTruthy();
+    expect(rolagens()).toHaveLength(1);
+  });
+
+  it('10. cartão avulso: recusada, Confirmar de novo e correção na hora: um pedido', async () => {
+    correcao({});
+    h.recordAnswer.mockResolvedValueOnce(recusa);
+    await abrirCartao();
+    await marcar('A');
+    expect(rolagens()).toEqual([]);
+
+    fireEvent.click(confirmar());
+    await assentar();
+
+    expect(quadro('errada')).toBeTruthy();
+    expect(rolagens()).toHaveLength(1);
+  });
+
+  it('10. Modo Estudos: recusada, Confirmar de novo e correção na hora: um pedido', async () => {
+    await abrirSimulado(false, ['car', 'ped']);
+    h.recordAnswer.mockResolvedValueOnce(recusa);
+    await enviarNoSimulado();
+    expect(rolagens()).toEqual([]);
+
+    fireEvent.click(confirmar());
+    await assentar();
+
+    expect(quadro('errada')).toBeTruthy();
+    expect(rolagens()).toHaveLength(1);
+  });
+
+  it('10. Modo Estudos: pendente que vira corrigida não move a página', async () => {
+    await abrirSimulado(false, ['car', 'ped']);
+    h.recordAnswer.mockResolvedValueOnce({ status: 'pending', clientOpId: 'op-p' });
+    await enviarNoSimulado();
+    await chegou('op-p');
+
+    expect(falas()).toEqual([COMENTA]);
+    expect(rolagens()).toEqual([]);
+  });
+
+  it('10. Modo Estudos: voltar à questão ainda em envio não move a página quando a correção chega', async () => {
+    let soltar: () => void = () => {};
+    await abrirSimulado(false, ['car', 'ped']);
+    h.recordAnswer.mockImplementation(
+      () =>
+        new Promise((r) => {
+          soltar = () =>
+            r({ status: 'confirmed', clientOpId: 'local-q1', serverClientOpId: 'op-q1', review: gabarito('A') });
+        })
+    );
+    await enviarNoSimulado();
+    await irPara(2);
+    await irPara(1);
+    await act(async () => soltar());
+    await assentar();
+
+    expect(quadro('errada')).toBeTruthy();
+    expect(rolagens()).toEqual([]);
+  });
+
+  it.each([
+    ['Prova', true],
+    ['Estudos', false],
+  ])('10. Modo %s terminado: a correção que chega depois não move a página', async (_nome, isExamMode) => {
+    await abrirSimulado(isExamMode, ['car']);
+    h.recordAnswer.mockResolvedValue({ status: 'pending', clientOpId: 'op-p' });
+    h.salvar.mockResolvedValue({ status: 'pending', clientOpId: 'sim-p' });
+    fireEvent.click(alternativa('A'));
+    if (!isExamMode) fireEvent.click(confirmar());
+    await assentar();
+    await finalizar();
+    await chegou('op-p');
+
+    expect(quadro('errada')).toBeTruthy();
+    expect(rolagens()).toEqual([]);
+  });
+
+  it('10. sessão em andamento: recusada que o reenvio entrega depois não move a página; o envio direto move', async () => {
+    const onConfirm = vi.fn();
+    const cartaoDaSessao = (status: 'open' | 'sending' | 'pending' | 'failed' | 'confirmed') => (
+      <QuestionCard
+        question={questao()}
+        discipline={CARDIO}
+        onOpenCompendium={() => {}}
+        studySession={{
+          selectedOption: 'A',
+          status,
+          review: status === 'confirmed' ? gabarito('A') : null,
+          isClosed: status === 'failed',
+          announces: true,
+          isFinishing: false,
+          onSelect: () => {},
+          onConfirm,
+        }}
+      />
+    );
+    const view = render(cartaoDaSessao('open'));
+    await assentar();
+    fireEvent.click(confirmar());
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    for (const status of ['sending', 'pending', 'failed', 'confirmed'] as const) {
+      view.rerender(cartaoDaSessao(status));
+      await assentar();
+    }
+    expect(quadro('errada')).toBeTruthy();
+    expect(rolagens()).toEqual([]);
+    cleanup();
+
+    const outra = render(cartaoDaSessao('open'));
+    await assentar();
+    fireEvent.click(confirmar());
+    for (const status of ['sending', 'confirmed'] as const) {
+      outra.rerender(cartaoDaSessao(status));
+      await assentar();
+    }
+    expect(rolagens()).toHaveLength(1);
+  });
+
+  it.each([
+    ['Prova', true],
+    ['Estudos', false],
+  ])('11. Modo %s: com falha na correção da nota, o resultado sai sem Hígia', async (_nome, isExamMode) => {
+    await abrirSimulado(isExamMode, ['car']);
+    await percorrer(['A'], isExamMode);
+    h.salvar.mockResolvedValue({ status: 'failed', clientOpId: 'sim-f' });
+    await finalizar();
+
+    expect(screen.getByText('Falha na correção')).toBeTruthy();
+    expect(falas()).toEqual([]);
+  });
+
+  it.each([
+    ['Prova', true],
+    ['Estudos', false],
+  ])('11. Modo %s: pendente não tem Hígia e, quando vira nota, tem', async (_nome, isExamMode) => {
+    await abrirSimulado(isExamMode, ['car']);
+    await percorrer(['A'], isExamMode);
+    h.salvar.mockResolvedValue({ status: 'pending', clientOpId: 'sim-p' });
+    await finalizar();
+    expect(screen.getByText('Correção pendente')).toBeTruthy();
+    expect(falas()).toEqual([]);
+
+    await act(async () =>
+      h.notas.get('sim-p')!({ status: 'confirmed', result: { score: 0, correctCount: 0, totalCount: 1 } })
+    );
+    await assentar();
+
+    expect(falas()).toEqual([FEITO('Cardiologia')]);
   });
 });

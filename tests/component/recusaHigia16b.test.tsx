@@ -965,3 +965,37 @@ describe('HIGIA-16b — o que não contou, na nota', () => {
     await umaNaoContou();
   });
 });
+
+// HIGIA-10b (correção da revisão): a página só desce pela correção do envio feito agora. Aqui a recusada é
+// aceita no reenvio, com a sessão terminada e a questão aberta, e nada pode se mexer.
+describe('HIGIA-10b — a recusada aceita no reenvio não move a página', () => {
+  const pedidos = () => vi.mocked(window.scrollTo).mock.calls.filter((c) => (c as unknown[]).length === 1).length;
+
+  it.each([
+    ['Prova', true],
+    ['Estudos', false],
+  ])('Modo %s terminado: "Tentar novamente" aceito com a questão recusada aberta', async (_nome, isExamMode) => {
+    servidor.erroRpc = { q1: isExamMode ? NEGADO : REDE };
+    await simulado(isExamMode);
+    await responder(isExamMode, ['A', 'A', 'A'], isExamMode ? 500 : 25_000);
+    await terminar(50_000);
+    if (!isExamMode) {
+      servidor.erroRpc = { q1: NEGADO };
+      window.dispatchEvent(new Event('online'));
+      await passar(500);
+    }
+    expect(tem('Falha na correção')).toBe(true);
+    await irPara(1);
+    expect(tem(NA_QUESTAO)).toBe(true);
+    const antes = pedidos();
+
+    servidor.erroRpc = {};
+    await tocar(COM_FALHA);
+    await tocar('Tentar novamente');
+    window.dispatchEvent(new Event('online')); // a sessão estava na espera do reenvio
+    await passar(500);
+
+    expect(cartao().textContent).toContain('Gabarito de q1');
+    expect(pedidos()).toBe(antes);
+  });
+});

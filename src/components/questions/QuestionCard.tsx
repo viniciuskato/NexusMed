@@ -205,13 +205,17 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const [mostrarHigia] = useMostrarHigia();
   const [acerto, setAcerto] = useState<{ questionId: string; fala: Fala } | null>(null);
   const anuncioRef = useRef<HTMLDivElement>(null);
+  // O envio que a pessoa acabou de fazer neste cartão, na sessão: só a correção dele, vinda direto, move a página.
+  // Qualquer outro estado depois do envio (pendente, recusada) e a troca de questão o desfazem.
+  const [envio, setEnvio] = useState<string | null>(null);
   // Durante o desenho, para a Hígia entrar junto com o quadro e a questão nova nunca herdar nada da anterior.
   const [visto, setVisto] = useState({ questionId: question.id, status: studyStatus });
   if (visto.questionId !== question.id || visto.status !== studyStatus) {
     setVisto({ questionId: question.id, status: studyStatus });
+    if (visto.questionId !== question.id || studyStatus !== 'sending') setEnvio(null);
     if (visto.questionId !== question.id) setAgora(null);
     else if (visto.status && studyStatus === 'confirmed' && announces) {
-      setAgora({ questionId: question.id, rolar: visto.status !== 'pending' });
+      setAgora({ questionId: question.id, rolar: envio === question.id && !isClosed });
     }
   }
   useEffect(() => {
@@ -535,6 +539,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   const handleConfirmAnswer = useCallback(async () => {
     if (onStudyConfirm) {
+      if (studyStatus === 'open' || studyStatus === 'refused') setEnvio(question.id);
       onStudyConfirm(question.id);
       return;
     }
@@ -588,7 +593,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       setIsAnswerSubmitting(false);
       showToast(SEND_FAILED_MESSAGE);
     }
-  }, [onStudyConfirm, selectedOption, isSubmitted, isCorrectionPending, question, errorReason, isGuess, onAnswerSubmitted, applyConfirmedReview, applyCorrectionFailure, showToast]);
+  }, [onStudyConfirm, studyStatus, selectedOption, isSubmitted, isCorrectionPending, question, errorReason, isGuess, onAnswerSubmitted, applyConfirmedReview, applyCorrectionFailure, showToast]);
 
   // Deps reais e completas: isSubmitted/isExamMode/onSelectOptionInExam são
   // exatamente os valores lidos pelo corpo da função.
