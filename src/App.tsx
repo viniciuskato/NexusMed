@@ -6,6 +6,7 @@ import {
   SimuladoConfig,
   ThemeMode,
   MigrationSummary,
+  Question,
   QuestionAnswerRecord,
   LastReadingSession,
 } from './types';
@@ -98,6 +99,7 @@ const CompendiumView = lazyWithReload(() => import('./components/compendium/Comp
 const CompendiumReader = lazyWithReload(() => import('./components/compendium/CompendiumReader').then((m) => ({ default: m.CompendiumReader })));
 const QuestionsView = lazyWithReload(() => import('./components/questions/QuestionsView').then((m) => ({ default: m.QuestionsView })));
 const SimuladoSession = lazyWithReload(() => import('./components/questions/SimuladoSession').then((m) => ({ default: m.SimuladoSession })));
+const RefazerQuestao = lazyWithReload(() => import('./components/revisao/RefazerQuestao').then((m) => ({ default: m.RefazerQuestao })));
 const SimuladosView = lazyWithReload(() => import('./components/simulados/SimuladosView').then((m) => ({ default: m.SimuladosView })));
 const AdminCMSView = lazyWithReload(() => import('./components/admin/AdminCMSView').then((m) => ({ default: m.AdminCMSView })));
 // 44-D: "Como escrever um material" traz o padrão e os prompts como texto do
@@ -120,6 +122,8 @@ const ComoEscreverMaterialView = lazyWithReload(() => import('./components/mater
 // Início, ver a restauração de navegação abaixo. 'today' ("Hoje") e 'desempenho'
 // ("Meu desempenho") deixaram de ser telas: link ou estado salvo delas vira o Início.
 const VIEW_INICIAL = 'dashboard';
+// HIGIA-11a: refazer uma questão do caderno às cegas. Efêmera, como o simulado: recarregar abre o Início.
+const VIEW_REFAZER = 'refazer-questao';
 // D-18 (QUEST-1): sem materiais na tela, a Biblioteca, a leitura e "Como escrever um material" também viram o Início.
 const VIEWS_DE_MATERIAL: readonly string[] = ['compendiums', 'compendium-reader', 'como-escrever-material'];
 const VIEWS_QUE_VIRARAM_O_INICIO: readonly string[] = [
@@ -171,6 +175,9 @@ function AuthenticatedApp() {
   const [aberturaDeQuestao, setAberturaDeQuestao] = useState<number | undefined>(undefined);
   const aberturasRef = useRef(0);
   const [idasAQuestoesPeloMenu, setIdasAQuestoesPeloMenu] = useState(0);
+  // HIGIA-11a: as questões que a tela de refazer abriu, guardadas como estavam no toque (sair do ar no meio
+  // não fecha a tela), e o número da abertura, que a faz começar do zero.
+  const [refazer, setRefazer] = useState<{ abertura: number; questoes: Question[] } | null>(null);
   const [isTestarOpen, setIsTestarOpen] = useState(false);
 
   // Deep-link / Context State
@@ -303,6 +310,7 @@ function AuthenticatedApp() {
     // Recorte por ids (43-C e questão aberta): escolhido por esta conta.
     setScopeQuestionIdsForQuestions(undefined);
     setAberturaDeQuestao(undefined);
+    setRefazer(null);
     // "Continuar lendo" e o aviso de dados antigos são desta conta
     // especificamente — sem isto, a conta B via o card de retomada de
     // leitura e/ou o modal de migração da conta A (achado do revisor e meu,
@@ -414,6 +422,8 @@ function AuthenticatedApp() {
   // Ao sair de uma sessão efêmera (simulado, revisão, leitor), a entrada dela
   // é substituída — "voltar" nunca reabre uma sessão cujo estado já acabou.
   const previousViewRef = useRef<string | null>(null);
+  // A tela de refazer está logo depois do caderno no histórico: sair por ela é voltar.
+  const refazerSobreOCadernoRef = useRef(false);
   useEffect(() => {
     if (!navStateRestored) return;
     const target = `#/${activeView}`;
@@ -421,6 +431,7 @@ function AuthenticatedApp() {
     previousViewRef.current = activeView;
     if (window.location.hash === target) return;
     const leavingEphemeral = previous !== null && !(PERSISTED_VIEWS as readonly string[]).includes(previous);
+    refazerSobreOCadernoRef.current = activeView === VIEW_REFAZER && previous === 'errors';
     if (previous === null || leavingEphemeral) {
       window.history.replaceState(null, '', target);
     } else {
@@ -458,13 +469,20 @@ function AuthenticatedApp() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // HIGIA-7: toda saída do simulado recarrega os dados, para o caderno e o Início mostrarem os erros novos.
-  // A troca de conta não: a carga da conta nova é do useAppData.
+  // HIGIA-7: toda saída do simulado recarrega os dados, para o caderno e o Início mostrarem os erros novos; a da
+  // tela de refazer (HIGIA-11a), só se algo foi confirmado. A troca de conta não: a carga da nova é do useAppData.
+  const confirmouNoRefazerRef = useRef(false);
   const telaAnteriorRef = useRef({ view: activeView, userId: user?.id });
   useEffect(() => {
     const anterior = telaAnteriorRef.current;
     telaAnteriorRef.current = { view: activeView, userId: user?.id };
-    if (anterior.view !== 'simulado-session' || activeView === 'simulado-session' || anterior.userId !== user?.id) return;
+    if (anterior.view === activeView || anterior.userId !== user?.id) return;
+    if (anterior.view === VIEW_REFAZER) {
+      setRefazer(null);
+      if (confirmouNoRefazerRef.current) void refreshData();
+      return;
+    }
+    if (anterior.view !== 'simulado-session') return;
     void refreshData();
     // O material aberto pelo cartão volta ao mesmo simulado ("Retornar ao Simulado").
     if (!VIEWS_DE_MATERIAL.includes(activeView)) setActiveSimuladoSelection(null);
@@ -702,6 +720,28 @@ function AuthenticatedApp() {
     setActiveView('questions');
   };
 
+  // HIGIA-11a: do caderno, a questão abre às cegas numa tela própria.
+  const handleRefazerQuestao = (questionId: string) => {
+    const questoes = questions.filter((q) => q.id === questionId);
+    if (questoes.length === 0) return;
+    confirmouNoRefazerRef.current = false;
+    refazerSobreOCadernoRef.current = false;
+    aberturasRef.current += 1;
+    setRefazer({ abertura: aberturasRef.current, questoes });
+    setActiveView(VIEW_REFAZER);
+  };
+
+  // Voltar no histórico, em vez de trocar de tela, não deixa o caderno repetido nele. O segundo toque, dado
+  // antes de o navegador voltar, não pode passar do caderno.
+  const handleVoltarAoCaderno = () => {
+    if (!refazerSobreOCadernoRef.current) {
+      setActiveView('errors');
+      return;
+    }
+    refazerSobreOCadernoRef.current = false;
+    window.history.back();
+  };
+
   const handleTrainMistakesUntimed = () => {
     clearQuestionsScope();
     setFilterThemeForQuestions(undefined);
@@ -750,7 +790,7 @@ function AuthenticatedApp() {
       <Header
         onOpenSearch={() => setIsSearchOpen(true)}
         errorLogCount={errorCount}
-        activeView={activeView}
+        activeView={activeView === VIEW_REFAZER ? 'questions' : activeView}
         onSelectView={handleSelectView}
         theme={theme}
         onToggleTheme={handleToggleTheme}
@@ -919,6 +959,21 @@ function AuthenticatedApp() {
             />
           )}
 
+          {activeView === VIEW_REFAZER && refazer && (
+            <RefazerQuestao
+              key={refazer.abertura}
+              questoes={refazer.questoes}
+              disciplines={disciplines}
+              themes={themes}
+              compendiums={compendiums}
+              onOpenCompendium={handleOpenCompendium}
+              onConfirmada={() => {
+                confirmouNoRefazerRef.current = true;
+              }}
+              onVoltar={handleVoltarAoCaderno}
+            />
+          )}
+
           {/* PAINEL-2: o caderno de erros é tela própria, aberta pelo Início. */}
           {activeView === 'errors' && (
             <IntegratedCadernoErros
@@ -927,7 +982,8 @@ function AuthenticatedApp() {
               themes={themes}
               compendiums={compendiums}
               onOpenCompendium={handleOpenCompendium}
-              onOpenQuestion={handleOpenQuestion}
+              onOpenQuestion={handleRefazerQuestao}
+              userId={user.id}
               onStartErrorSimulado={handleTrainMistakesUntimed}
               onUpdate={refreshData}
               onSwitchToOverview={() => setActiveView(VIEW_INICIAL)}

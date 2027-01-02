@@ -72,6 +72,13 @@ interface QuestionCardProps {
     onConfirm: (questionId: string) => void;
   };
   /**
+   * Às cegas (HIGIA-11a), no cartão avulso: antes da correção, nada da resposta anterior é pedido nem mostrado
+   * (resposta, gabarito, reação). A reação é lida depois dela.
+   */
+  blind?: boolean;
+  /** A pessoa confirmou uma resposta neste cartão; o envio começou. */
+  onAnswerSubmitted?: () => void;
+  /**
    * Resposta/favorito/reação já resolvidos em lote pelo componente pai (ex.:
    * <QuestionsView>, que busca os três de uma vez para TODOS os cartões
    * visíveis). Quando presente, evita que este cartão dispare sua própria
@@ -101,6 +108,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   selectedOptionInExam,
   onSelectOptionInExam,
   studySession,
+  blind = false,
+  onAnswerSubmitted,
   hydrated,
 }) => {
   const inStudySession = studySession !== undefined;
@@ -155,6 +164,10 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // testes automatizados conseguirem afirmar qual dos dois aconteceu.
   const [ownAnswerOrigin, setAnswerOrigin] = useState<'hydrated' | 'session' | null>(null);
   const answerOrigin = studySession ? (isSubmitted ? 'session' : null) : ownAnswerOrigin;
+  // "Foi no chute" (HIGIA-11a): em toda questão que aceita resposta fora do simulado. Depois da correção
+  // continua à vista, travada, só na resposta dada agora.
+  const [isGuess, setIsGuess] = useState(false);
+  const offersGuess = !isExamMode && !inStudySession && (!isSubmitted || answerOrigin === 'session');
 
   // Material da biblioteca associado
   const matchedCompendium = compendiums?.find((c) => c.id === question.compendiumRefId);
@@ -191,6 +204,10 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // fica desativado, nunca grava por cima de um estado que a tela não sabe.
   const [reactionKnown, setReactionKnown] = useState(true);
   const [hydrateAttempt, setHydrateAttempt] = useState(0);
+  // Às cegas, a reação espera a correção, e o favorito já lido não é pedido de
+  // novo (a releitura poderia desfazer na tela um toque que ainda está subindo).
+  const reactionAllowed = !blind || ownIsSubmitted;
+  const bookmarkLoadedRef = useRef(false);
   useAutoRetry(hydrateStatus, () => setHydrateAttempt((n) => n + 1));
 
   // Troca de questão: zera o estado de envio E o que a tela mostra da
@@ -207,7 +224,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     // prop nunca vem preenchida, então o efeito é o mesmo: zera.
     setSelectedOption(selectedOptionInExam || null);
     setIsSubmitted(false);
+    setIsGuess(false);
     setAnswerOrigin(null);
+    bookmarkLoadedRef.current = false;
     setMyReaction(null);
     setReactionKnown(false);
     setReviewResult(null);
@@ -284,10 +303,12 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
     (async () => {
       const [answersResult, bookmarksResult, reactionResult] = await Promise.allSettled([
-        // Na sessão de estudos a resposta do histórico não interessa: nem busca.
-        inStudySession ? Promise.resolve<Record<string, QuestionAnswerRecord>>({}) : answersRepository.getAnswers(),
-        bookmarksRepository.getBookmarks(),
-        questionReactionsRepository.getMyReaction(question.id),
+        // Na sessão de estudos e às cegas a resposta do histórico não interessa: nem busca.
+        inStudySession || blind
+          ? Promise.resolve<Record<string, QuestionAnswerRecord>>({})
+          : answersRepository.getAnswers(),
+        blind && bookmarkLoadedRef.current ? Promise.resolve(null) : bookmarksRepository.getBookmarks(),
+        reactionAllowed ? questionReactionsRepository.getMyReaction(question.id) : Promise.resolve(null),
       ]);
       if (cancelled) return;
 
@@ -297,13 +318,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       // fazia o aviso piscar e zerava a espera do useAutoRetry a cada
       // tentativa (#93-R1). Resposta desta sessão: não há gabarito a buscar.
       if (failure) setHydrateStatus(loadStatusOf((failure as PromiseRejectedResult).reason));
-      else if (sessionAnswerRef.current || inStudySession) setHydrateStatus('ok');
+      else if (sessionAnswerRef.current || inStudySession || blind) setHydrateStatus('ok');
       setBookmarkKnown(bookmarksResult.status === 'fulfilled');
-      setReactionKnown(reactionResult.status === 'fulfilled');
+      setReactionKnown(reactionAllowed && reactionResult.status === 'fulfilled');
 
-      if (bookmarksResult.status === 'fulfilled') setIsBookmarked(bookmarksResult.value.questions.includes(question.id));
+      if (bookmarksResult.status === 'fulfilled' && bookmarksResult.value) {
+        setIsBookmarked(bookmarksResult.value.questions.includes(question.id));
+        bookmarkLoadedRef.current = true;
+      }
       if (reactionResult.status === 'fulfilled') setMyReaction(reactionResult.value);
-      if (inStudySession) return;
+      if (inStudySession || blind) return;
       if (answersResult.status === 'fulfilled') await applyAnswer(answersResult.value[question.id] ?? null, !failure);
     })();
 
@@ -311,7 +335,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question.id, hydratedKey, hydrateAttempt, inStudySession]);
+  }, [question.id, hydratedKey, hydrateAttempt, inStudySession, reactionAllowed]);
 
   useEffect(
     () => () => {
@@ -442,7 +466,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       timestamp: new Date().toISOString(),
       timeSpentSeconds: 45,
       errorReason,
+      ...(isGuess ? { answerStrategy: 'guess' as const } : {}),
     };
+    onAnswerSubmitted?.();
 
     try {
       const submission = await answersRepository.recordAnswer(record);
@@ -473,7 +499,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       setIsAnswerSubmitting(false);
       showToast(SEND_FAILED_MESSAGE);
     }
-  }, [onStudyConfirm, selectedOption, isSubmitted, isCorrectionPending, question, errorReason, applyConfirmedReview, applyCorrectionFailure, showToast]);
+  }, [onStudyConfirm, selectedOption, isSubmitted, isCorrectionPending, question, errorReason, isGuess, onAnswerSubmitted, applyConfirmedReview, applyCorrectionFailure, showToast]);
 
   // Deps reais e completas: isSubmitted/isExamMode/onSelectOptionInExam são
   // exatamente os valores lidos pelo corpo da função.
@@ -489,6 +515,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     },
     [isClosed, isSubmitted, isAnswerSubmitting, isCorrectionPending, isExamMode, onSelectOptionInExam, onStudySelect, question.id]
   );
+
+  // Com o foco em "Foi no chute", a letra marca a alternativa. O espaço é da caixa, e Enter não faz nada: o
+  // atalho abaixo ignora o que vem de um campo.
+  const handleGuessKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const option = question.options.find((o) => o.letter === e.key.toUpperCase());
+    if (!option) return;
+    e.preventDefault();
+    handleSelectOption(option.letter);
+  };
 
   // Atalhos de teclado quando o cursor estiver sobre o card; na sessão de
   // estudos, sempre: o cartão é o único da tela.
@@ -604,7 +640,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       data-answer-origin={answerOrigin ?? 'unanswered'}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`bg-white dark:bg-[#0E1726] rounded-3xl border transition-all p-6 sm:p-8 elev-xs relative ${
+      className={`bg-white dark:bg-[#0E1726] rounded-3xl border transition-all p-[min(1.5rem,7.5vw)] sm:p-8 break-words elev-xs relative ${
         isSubmitted
           ? isCorrect
             ? 'border-emerald-400 dark:border-emerald-600 ring-2 ring-emerald-400/20 dark:ring-emerald-950/40'
@@ -616,7 +652,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
       {/* Toast */}
       {toastMessage && (
-        <div className="absolute top-4 right-4 z-20 bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 rounded-xl text-xs font-semibold elev-lg flex items-center gap-1.5 animate-in fade-in">
+        <div className="absolute top-4 right-4 z-20 max-w-full bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 rounded-xl text-xs font-semibold elev-lg flex items-center gap-1.5 animate-in fade-in">
           <Sparkles className="w-3.5 h-3.5 text-teal-400" />
           <span>{toastMessage}</span>
         </div>
@@ -664,7 +700,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             ))}
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* 44-H2: questão revisada por IA leva o "Reportar erro" que vai para a Área Editorial (com limite
               diário); a antiga segue com o feedback de sempre. */}
           {selo ? (
@@ -704,8 +740,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         </p>
       </div>
 
-      {/* Options List */}
-      <div className="space-y-3 mb-6">
+      {/* Options List. Com a letra muito grande (coluna abaixo de 10rem), cada alternativa empilha. */}
+      <div className="@container space-y-3 mb-6">
         {question.options.map((opt) => {
           const isSelected = selectedOption === opt.letter;
           const isEliminated = eliminatedOptions.includes(opt.letter);
@@ -745,18 +781,18 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
               aria-disabled={isClosed || undefined}
               onClick={() => handleSelectOption(opt.letter)}
               onKeyDown={(e) => handleOptionKeyDown(e, opt.letter)}
-              className={`rounded-2xl border p-3.5 sm:p-4 transition-all relative flex flex-col gap-2 ${
+              className={`rounded-2xl border p-3.5 sm:p-4 @max-[10rem]:p-2 transition-all relative flex flex-col gap-2 ${
                 isClosed ? 'cursor-default' : 'cursor-pointer'
               } ${optBg} ${isEliminated ? 'opacity-40 line-through' : ''}`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3 flex-1">
+              <div className="flex items-start justify-between gap-3 @max-[10rem]:flex-col @max-[10rem]:items-stretch">
+                <div className="flex items-start gap-3 flex-1 min-w-0 @max-[10rem]:flex-col">
                   <span
                     className={`w-7 h-7 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 transition-colors ${letterBg}`}
                   >
                     {opt.letter}
                   </span>
-                  <span className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed pt-0.5">
+                  <span className="min-w-0 max-w-full text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed pt-0.5">
                     {parseInline(opt.text)}
                   </span>
                 </div>
@@ -802,6 +838,24 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             </div>
           );
         })}
+
+        {offersGuess && (
+          <label
+            className={`min-h-11 px-3.5 sm:px-4 py-2 flex items-center gap-3 rounded-2xl border border-slate-300/80 dark:border-[#283C5A] text-sm font-semibold text-slate-800 dark:text-slate-200 ${
+              isSubmitted || isAnswerSubmitting || isCorrectionPending ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={isGuess}
+              disabled={isSubmitted || isAnswerSubmitting || isCorrectionPending}
+              onChange={(e) => setIsGuess(e.target.checked)}
+              onKeyDown={handleGuessKeyDown}
+              className="w-5 h-5 shrink-0 accent-teal-700 dark:accent-teal-500"
+            />
+            <span>Foi no chute</span>
+          </label>
+        )}
       </div>
 
       {closedText && (
@@ -810,25 +864,27 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
       {/* Action / Submit Area (Study Mode) */}
       {!isExamMode && !isSubmitted && !isClosed && (
-        <div className="flex items-center justify-between pt-2">
-          <p className="text-xs text-slate-400 dark:text-slate-500">
-            {isCorrectionPending
-              ? PENDING_TEXT
-              : selectedOption
-              ? `Alternativa (${selectedOption}) selecionada.`
-              : 'Selecione uma alternativa para responder.'}
-          </p>
-          <button
-            onClick={handleConfirmAnswer}
-            disabled={!selectedOption || isAnswerSubmitting || isCorrectionPending || studySession?.isFinishing}
-            className={`px-6 py-2.5 rounded-xl text-xs font-bold transition-all elev-xs ${
-              selectedOption && !isAnswerSubmitting && !isCorrectionPending
-                ? 'bg-teal-700 hover:bg-teal-800 active:bg-teal-900 dark:bg-teal-600 dark:hover:bg-teal-500 text-white cursor-pointer shadow-sm active:scale-[0.99]'
-                : 'bg-slate-200/90 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700/60 cursor-not-allowed'
-            }`}
-          >
-            {isCorrectionPending ? 'Correção pendente' : isAnswerSubmitting ? 'Corrigindo…' : 'Confirmar Resposta'}
-          </button>
+        <div className="@container pt-2">
+          <div className="flex items-center justify-between @max-[10rem]:flex-col @max-[10rem]:items-stretch @max-[10rem]:gap-3">
+            <p className="text-xs text-slate-400 dark:text-slate-500">
+              {isCorrectionPending
+                ? PENDING_TEXT
+                : selectedOption
+                ? `Alternativa (${selectedOption}) selecionada.`
+                : 'Selecione uma alternativa para responder.'}
+            </p>
+            <button
+              onClick={handleConfirmAnswer}
+              disabled={!selectedOption || isAnswerSubmitting || isCorrectionPending || studySession?.isFinishing}
+              className={`px-6 @max-[10rem]:px-3 py-2.5 rounded-xl text-xs font-bold transition-all elev-xs ${
+                selectedOption && !isAnswerSubmitting && !isCorrectionPending
+                  ? 'bg-teal-700 hover:bg-teal-800 active:bg-teal-900 dark:bg-teal-600 dark:hover:bg-teal-500 text-white cursor-pointer shadow-sm active:scale-[0.99]'
+                  : 'bg-slate-200/90 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700/60 cursor-not-allowed'
+              }`}
+            >
+              {isCorrectionPending ? 'Correção pendente' : isAnswerSubmitting ? 'Corrigindo…' : 'Confirmar Resposta'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -1014,7 +1070,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           {isIncorrect && (
             <div className="p-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/60 text-xs text-rose-900 dark:text-rose-200 flex items-center gap-2.5">
               <Tag className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-              <span>
+              <span className="min-w-0">
                 Esta questão foi catalogada automaticamente no seu <strong>Caderno de Erros</strong>.
               </span>
             </div>

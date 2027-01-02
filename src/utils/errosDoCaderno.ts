@@ -14,6 +14,28 @@ export interface ContagemDosErros {
   pendentes: number;
 }
 
+/** A anotação de uma questão no caderno: o texto que vale e as entradas que têm algum. */
+export interface AnotacaoDaQuestao {
+  /** A não vazia mais recente. */
+  texto: string;
+  /** Da mais nova para a mais velha. Apagar a anotação é esvaziar todas: a que sobrasse voltaria à tela. */
+  entradas: ErrorLogItem[];
+}
+
+/**
+ * As anotações por questão (HIGIA-11a). Cada erro novo cria uma entrada sem anotação, então a mais recente não
+ * basta. Só espaços conta como vazio; questão sem anotação não aparece. A lista vem da mais nova para a mais velha.
+ */
+export function anotacoesPorQuestao(errorLogs: ErrorLogItem[]): Record<string, AnotacaoDaQuestao> {
+  const porQuestao: Record<string, AnotacaoDaQuestao> = {};
+  for (const log of errorLogs) {
+    if (!log.userNotes?.trim()) continue;
+    const anotacao = (porQuestao[log.questionId] ??= { texto: log.userNotes, entradas: [] });
+    anotacao.entradas.push(log);
+  }
+  return porQuestao;
+}
+
 export function contagemDosErros(
   answers: Record<string, QuestionAnswerRecord>,
   questions: Pick<Question, 'id'>[],
