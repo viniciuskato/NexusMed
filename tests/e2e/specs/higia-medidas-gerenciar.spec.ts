@@ -276,6 +276,7 @@ async function percorrer(page: Page, testInfo: TestInfo, marca: string, letraDob
 for (const [largura, altura] of [
   [320, 640],
   [375, 812],
+  [768, 1024],
   [1280, 800],
 ] as const) {
   for (const tema of ['light', 'dark'] as const) {
