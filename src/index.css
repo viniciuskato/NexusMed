@@ -382,7 +382,8 @@ html {
   --higia-borda: #0d9488;
   position: relative;
   min-width: 0;
-  padding: 0.5rem 0.75rem;
+  /* Em balão estreito (letra grande), a margem de dentro encolhe e a palavra ganha lugar. */
+  padding: 0.5rem min(0.75rem, 5cqw);
   border: 2px solid var(--higia-borda);
   border-radius: 1rem;
   background: var(--higia-fundo);
@@ -394,6 +395,8 @@ html {
   text-align: center;
   text-wrap: balance;
   overflow-wrap: anywhere;
+  /* Palavra que não cabe se divide com hífen onde o navegador sabe dividir. */
+  hyphens: auto;
 }
 .dark .higia-balao {
   --higia-fundo: #0d2d35;

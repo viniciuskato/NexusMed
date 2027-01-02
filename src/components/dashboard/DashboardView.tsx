@@ -169,7 +169,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             className={errosPrimeiro ? primaryButtonClass : secondaryButtonClass}
           >
             <span>Abrir caderno de erros</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
           </button>
         </>
       )}
