@@ -8,6 +8,7 @@ import {
   MigrationSummary,
   Question,
   QuestionAnswerRecord,
+  QuestionAttemptSummary,
   LastReadingSession,
 } from './types';
 import { StorageService } from './services/storage';
@@ -100,6 +101,7 @@ const CompendiumReader = lazyWithReload(() => import('./components/compendium/Co
 const QuestionsView = lazyWithReload(() => import('./components/questions/QuestionsView').then((m) => ({ default: m.QuestionsView })));
 const SimuladoSession = lazyWithReload(() => import('./components/questions/SimuladoSession').then((m) => ({ default: m.SimuladoSession })));
 const RefazerQuestao = lazyWithReload(() => import('./components/revisao/RefazerQuestao').then((m) => ({ default: m.RefazerQuestao })));
+const RevisaoDoDia = lazyWithReload(() => import('./components/revisao/RevisaoDoDia').then((m) => ({ default: m.RevisaoDoDia })));
 const SimuladosView = lazyWithReload(() => import('./components/simulados/SimuladosView').then((m) => ({ default: m.SimuladosView })));
 const AdminCMSView = lazyWithReload(() => import('./components/admin/AdminCMSView').then((m) => ({ default: m.AdminCMSView })));
 // 44-D: "Como escrever um material" traz o padrão e os prompts como texto do
@@ -122,7 +124,8 @@ const ComoEscreverMaterialView = lazyWithReload(() => import('./components/mater
 // Início, ver a restauração de navegação abaixo. 'today' ("Hoje") e 'desempenho'
 // ("Meu desempenho") deixaram de ser telas: link ou estado salvo delas vira o Início.
 const VIEW_INICIAL = 'dashboard';
-// HIGIA-11a: refazer uma questão do caderno às cegas. Efêmera, como o simulado: recarregar abre o Início.
+// Refazer às cegas uma questão do caderno (HIGIA-11a) ou as de hoje (HIGIA-11b). Efêmera, como o simulado:
+// recarregar abre o Início.
 const VIEW_REFAZER = 'refazer-questao';
 // D-18 (QUEST-1): sem materiais na tela, a Biblioteca, a leitura e "Como escrever um material" também viram o Início.
 const VIEWS_DE_MATERIAL: readonly string[] = ['compendiums', 'compendium-reader', 'como-escrever-material'];
@@ -176,8 +179,13 @@ function AuthenticatedApp() {
   const aberturasRef = useRef(0);
   const [idasAQuestoesPeloMenu, setIdasAQuestoesPeloMenu] = useState(0);
   // HIGIA-11a: as questões que a tela de refazer abriu, guardadas como estavam no toque (sair do ar no meio
-  // não fecha a tela), e o número da abertura, que a faz começar do zero.
-  const [refazer, setRefazer] = useState<{ abertura: number; questoes: Question[] } | null>(null);
+  // não fecha a tela), e o número da abertura, que a faz começar do zero. Com `tentativas`, as que o caderno leu
+  // ao montar a lista, é a revisão do dia (HIGIA-11b).
+  const [refazer, setRefazer] = useState<{
+    abertura: number;
+    questoes: Question[];
+    tentativas?: QuestionAttemptSummary[];
+  } | null>(null);
   const [isTestarOpen, setIsTestarOpen] = useState(false);
 
   // Deep-link / Context State
@@ -470,7 +478,8 @@ function AuthenticatedApp() {
   }, []);
 
   // HIGIA-7: toda saída do simulado recarrega os dados, para o caderno e o Início mostrarem os erros novos; a da
-  // tela de refazer (HIGIA-11a), só se algo foi confirmado. A troca de conta não: a carga da nova é do useAppData.
+  // tela de refazer (HIGIA-11a), só se algo foi confirmado e ainda não se releu. A troca de conta
+  // não: a carga da nova é do useAppData.
   const confirmouNoRefazerRef = useRef(false);
   const telaAnteriorRef = useRef({ view: activeView, userId: user?.id });
   useEffect(() => {
@@ -721,13 +730,13 @@ function AuthenticatedApp() {
   };
 
   // HIGIA-11a: do caderno, a questão abre às cegas numa tela própria.
-  const handleRefazerQuestao = (questionId: string) => {
-    const questoes = questions.filter((q) => q.id === questionId);
+  const handleRefazer = (questionIds: string[], tentativas?: QuestionAttemptSummary[]) => {
+    const questoes = questionIds.flatMap((id) => questions.find((q) => q.id === id) ?? []);
     if (questoes.length === 0) return;
     confirmouNoRefazerRef.current = false;
     refazerSobreOCadernoRef.current = false;
     aberturasRef.current += 1;
-    setRefazer({ abertura: aberturasRef.current, questoes });
+    setRefazer({ abertura: aberturasRef.current, questoes, tentativas });
     setActiveView(VIEW_REFAZER);
   };
 
@@ -822,6 +831,7 @@ function AuthenticatedApp() {
           >
           {activeView === 'dashboard' && (
             <DashboardView
+              userId={user.id}
               disciplines={disciplines}
               questions={questions}
               dadosProntos={dataReady}
@@ -959,10 +969,33 @@ function AuthenticatedApp() {
             />
           )}
 
-          {activeView === VIEW_REFAZER && refazer && (
-            <RefazerQuestao
+          {activeView === VIEW_REFAZER && refazer?.tentativas && (
+            <RevisaoDoDia
               key={refazer.abertura}
               questoes={refazer.questoes}
+              tentativasDoComeco={refazer.tentativas}
+              questoesNoAr={questions}
+              userId={user.id}
+              disciplines={disciplines}
+              themes={themes}
+              compendiums={compendiums}
+              onOpenCompendium={handleOpenCompendium}
+              onConfirmada={() => {
+                confirmouNoRefazerRef.current = true;
+              }}
+              onFim={() => {
+                // Relidos aqui, não precisam ser relidos de novo ao sair.
+                confirmouNoRefazerRef.current = false;
+                void refreshData();
+              }}
+              onVoltar={handleVoltarAoCaderno}
+            />
+          )}
+
+          {activeView === VIEW_REFAZER && refazer && !refazer.tentativas && (
+            <RefazerQuestao
+              key={refazer.abertura}
+              questao={refazer.questoes[0]}
               disciplines={disciplines}
               themes={themes}
               compendiums={compendiums}
@@ -978,11 +1011,14 @@ function AuthenticatedApp() {
           {activeView === 'errors' && (
             <IntegratedCadernoErros
               questions={questions}
+              dadosProntos={dataReady}
               disciplines={disciplines}
               themes={themes}
               compendiums={compendiums}
               onOpenCompendium={handleOpenCompendium}
-              onOpenQuestion={handleRefazerQuestao}
+              onOpenQuestion={(questionId) => handleRefazer([questionId])}
+              onComecarRevisao={handleRefazer}
+              onFazerQuestoes={() => handleSelectView('questions')}
               userId={user.id}
               onStartErrorSimulado={handleTrainMistakesUntimed}
               onUpdate={refreshData}

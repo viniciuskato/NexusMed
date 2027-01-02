@@ -21,7 +21,10 @@ const wrong = (id: string): QuestionAnswerRecord => ({
 
 vi.mock('../../src/services/storage', () => ({ getStorageUser: () => null }));
 vi.mock('../../src/repositories/AnswersRepository', () => ({
-  answersRepository: { getAnswers: vi.fn(async () => ({ 'q-sec': wrong('q-sec'), 'q-mat': wrong('q-mat') })) },
+  answersRepository: {
+    getAnswers: vi.fn(async () => ({ 'q-sec': wrong('q-sec'), 'q-mat': wrong('q-mat') })),
+    getAttempts: async () => [wrong('q-sec'), wrong('q-mat')],
+  },
 }));
 vi.mock('../../src/repositories/ErrorNotebookRepository', () => ({
   errorNotebookRepository: { getErrorLogs: vi.fn(async () => []), updateErrorLog: vi.fn() },
@@ -78,6 +81,12 @@ function renderCaderno() {
   );
 }
 
+/** HIGIA-11b: a linha do erro vem fechada; tocar nela abre o detalhe. */
+const abrirErro = async (enunciado: string) => {
+  const todos = within(await screen.findByRole('region', { name: /^Todos os erros/ }));
+  fireEvent.click(todos.getByText(enunciado).closest('button') as HTMLElement);
+};
+
 beforeEach(() => {
   Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
 });
@@ -89,6 +98,7 @@ afterEach(() => {
 describe('IntegratedCadernoErros — trecho da seção ao lado do erro (P10)', () => {
   it('a questão ligada à seção mostra o trecho (título e texto da seção) no próprio cartão do erro', async () => {
     renderCaderno();
+    await abrirErro('Enunciado q-sec');
     const trecho = await screen.findByTestId('trecho-do-erro-q-sec');
     expect(within(trecho).getByText(/Trecho do material: Padrão obstrutivo/)).toBeTruthy();
     expect(within(trecho).getByText('reduzida').tagName).toBe('STRONG'); // passa pelo SafeMarkdown, não é texto cru
@@ -100,6 +110,7 @@ describe('IntegratedCadernoErros — trecho da seção ao lado do erro (P10)', (
 
   it('"Abrir no material" abre o material NAQUELA seção, com a questão de origem', async () => {
     renderCaderno();
+    await abrirErro('Enunciado q-sec');
     const trecho = await screen.findByTestId('trecho-do-erro-q-sec');
     fireEvent.click(within(trecho).getByRole('button', { name: /Abrir no material/ }));
     expect(onOpenCompendium).toHaveBeenCalledWith('mat-1', 'sec-obs', 'q-sec');
@@ -107,14 +118,17 @@ describe('IntegratedCadernoErros — trecho da seção ao lado do erro (P10)', (
 
   it('a questão sem seção (só o material) não mostra trecho', async () => {
     renderCaderno();
-    await screen.findByText('Enunciado q-mat');
-    expect(screen.queryByTestId('trecho-do-erro-q-mat')).toBeNull();
+    await abrirErro('Enunciado q-mat');
+    expect(screen.getByRole('button', { name: 'Refazer sem gabarito' })).toBeTruthy();
+    expect(screen.queryAllByTestId(/^trecho-do-erro-/)).toHaveLength(0);
+    // HIGIA-11b: um erro aberto por vez.
+    await abrirErro('Enunciado q-sec');
     expect(screen.getAllByTestId(/^trecho-do-erro-/)).toHaveLength(1);
   });
 
   it('CORTE-1: o erro não oferece criar flashcard nem fala de repetição espaçada', async () => {
     renderCaderno();
-    await screen.findByText('Enunciado q-mat');
+    await abrirErro('Enunciado q-mat');
     expect(screen.queryByRole('button', { name: /flashcard|cartão/i })).toBeNull();
     expect(document.body.textContent).not.toMatch(/flashcard|SRS|repetição espaçada/i);
     // As outras ações do erro seguem ali.

@@ -6,7 +6,6 @@ import type {
   ErrorLogItem,
   LastReadingSession,
   Question,
-  QuestionAnswerRecord,
   QuestionAttemptSummary,
 } from '../../types';
 import { answersRepository } from '../../repositories/AnswersRepository';
@@ -16,8 +15,10 @@ import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { useServerLoad } from '../../hooks/useServerLoad';
 import { ConnectionNotice } from '../common/ConnectionNotice';
 import { retomadaDeLeitura } from '../../services/hoje';
-import { errosDasQuestoes, respostasDasQuestoes, tentativasDasQuestoes } from '../../utils/questoesDeResidencia';
-import { contagemDosErros } from '../../utils/errosDoCaderno';
+import { tentativasDasQuestoes } from '../../utils/questoesDeResidencia';
+import { revisaoDoDia } from '../../utils/revisaoDoDia';
+import { useDiaDoAparelho } from '../revisao/useDiaDoAparelho';
+import { useRespostasNaFila } from '../revisao/useRespostasNaFila';
 import { MinhaLeituraBloco } from './MinhaLeituraBloco';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { QuestoesDeResidenciaBloco } from './QuestoesDeResidenciaBloco';
@@ -39,6 +40,8 @@ import { cardClass, primaryButtonClass, secondaryButtonClass, titleClass } from 
 
 interface DashboardViewProps {
   disciplines: Discipline[];
+  /** De quem é a fila de envio deste aparelho; sem ela, nenhuma resposta conta como à espera. */
+  userId?: string | null;
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
   questions: Question[];
   /** Os dados deste usuário já vieram do servidor (padrão: sim); sem isso, lista vazia pode ser carga que falhou. */
@@ -57,6 +60,7 @@ const plural = (n: number, singular: string, pluralForm: string) => (n === 1 ? `
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   disciplines,
+  userId = null,
   questions,
   dadosProntos = true,
   compendiums,
@@ -68,21 +72,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   useScrollMemory('dashboard');
 
-  const [respostas, setRespostas] = useState<Record<string, QuestionAnswerRecord>>({});
   const [progresso, setProgresso] = useState<Record<string, { readSectionIds: string[]; percent: number }>>({});
   const [tentativas, setTentativas] = useState<QuestionAttemptSummary[]>([]);
   const [entradasDoCaderno, setEntradasDoCaderno] = useState<ErrorLogItem[]>([]);
   const [carregado, setCarregado] = useState(false);
 
-  const { status } = useServerLoad(async () => {
-    const [nextAnswers, nextAttempts, nextProgress, nextErrorLogs] = await Promise.all([
-      answersRepository.getAnswers(),
+  const { status, reload } = useServerLoad(async () => {
+    const [nextAttempts, nextProgress, nextErrorLogs] = await Promise.all([
       answersRepository.getAttempts(),
       readingProgressRepository.getReadingProgress(),
       errorNotebookRepository.getErrorLogs(),
     ]);
     return () => {
-      setRespostas(nextAnswers);
       setTentativas(nextAttempts);
       setProgresso(nextProgress);
       setEntradasDoCaderno(nextErrorLogs);
@@ -91,15 +92,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
 
   // Resposta antiga a questão de fora da residência não entra em conta nenhuma.
-  const respostasDeResidencia = useMemo(() => respostasDasQuestoes(respostas, questions), [respostas, questions]);
   // A evolução semanal usa todas as tentativas; o acerto, a primeira resposta de cada questão.
   const tentativasDeResidencia = useMemo(() => tentativasDasQuestoes(tentativas, questions), [tentativas, questions]);
   const primeirasDeResidencia = useMemo(() => primeirasTentativas(tentativasDeResidencia), [tentativasDeResidencia]);
-  // "Erros para revisar": só os que ainda pedem fixação, a mesma conta das "Pendentes" do Caderno de Erros.
+  // "Erros para revisar": os de hoje, a mesma conta de "Para revisar hoje" do caderno (HIGIA-11b).
+  const dia = useDiaDoAparelho();
+  const aguardando = useRespostasNaFila(userId, () => void reload());
   const erros = useMemo(
-    () =>
-      contagemDosErros(respostasDeResidencia, questions, errosDasQuestoes(entradasDoCaderno, questions)).pendentes,
-    [respostasDeResidencia, questions, entradasDoCaderno]
+    () => revisaoDoDia({ tentativas, questions, caderno: entradasDoCaderno }, dia, aguardando).hoje.length,
+    [tentativas, questions, entradasDoCaderno, dia, aguardando]
   );
 
   // O "Continuar lendo" vem da sessão de leitura guardada neste aparelho: não espera a rede.
@@ -183,7 +184,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="flex items-center gap-3">
               <AlertTriangle className="w-6 h-6 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
               <p id="painel-erros-total" className="text-base font-bold text-slate-900 dark:text-slate-100">
-                {erros === 0 ? 'Nenhum erro para revisar.' : `${plural(erros, 'erro', 'erros')} para revisar`}
+                {erros === 0 ? 'Nenhum erro para revisar hoje.' : `${plural(erros, 'erro', 'erros')} para revisar hoje`}
               </p>
             </div>
             <button type="button" id="painel-abrir-caderno" onClick={() => onSelectView('errors')} className={secondaryButtonClass}>

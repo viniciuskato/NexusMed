@@ -86,7 +86,7 @@ vi.mock('../../src/hooks/useAppData', () => ({
 }));
 vi.mock('../../src/repositories/LeiturasRepository', () => ({ leiturasRepository: { getLeituras: async () => [] } }));
 vi.mock('../../src/repositories/AnswersRepository', () => ({
-  answersRepository: { getAnswers: async () => answers, getAttempts: async () => [] },
+  answersRepository: { getAnswers: async () => answers, getAttempts: async () => Object.values(answers) },
 }));
 vi.mock('../../src/repositories/BookmarksRepository', () => ({
   bookmarksRepository: { getBookmarks: async () => ({ questions: [], compendiums: [], flashcards: [] }) },
@@ -172,7 +172,7 @@ async function irAoCaderno() {
   await irAoInicio();
   clicar(await screen.findByRole('button', { name: 'Abrir caderno de erros' }));
   await screen.findByRole('button', { name: /Treinar Apenas Questões Erradas/ });
-  await screen.findByText(BETA);
+  await screen.findAllByText(BETA);
 }
 async function treinar() {
   await irAoCaderno();
@@ -241,6 +241,8 @@ describe('HIGIA-6 — abrir uma questão mostra só ela (regressão)', () => {
     await irAoCaderno();
     scrollTo.mockClear();
     // HIGIA-11a: do caderno, a questão abre na tela de refazer, não na lista de Questões.
+    // HIGIA-11b: a linha do erro vem fechada.
+    clicar(within(screen.getByRole('region', { name: /^Todos os erros/ })).getByText(BETA).closest('button') as HTMLElement);
     clicar(screen.getByRole('button', { name: 'Refazer sem gabarito' }));
     await screen.findByRole('heading', { name: 'Refazer questão' });
     await quadros();

@@ -128,7 +128,7 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
       await expect(page.getByText(/(?<!\p{L})(cartões|cartão)(?!\p{L})|dias seguidos|Missão|Passagem de Plant|Acurácia/iu)).toHaveCount(0);
       await expect(page.locator('#painel-leitura-total')).toHaveCount(0);
       await expect(bloco(page, 'questoes')).toContainText(/Nenhuma questão respondida ainda|Ainda não há questões de residência publicadas\./);
-      await expect(page.locator('#painel-erros-total')).toHaveText('Nenhum erro para revisar.');
+      await expect(page.locator('#painel-erros-total')).toHaveText('Nenhum erro para revisar hoje.');
       await expect(page.getByRole('button', { name: 'Abrir caderno de erros' })).toBeVisible();
 
       const sobra = await semRolagemLateral(page);
@@ -166,7 +166,7 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
         `select '${student.id}', '${materialId}', array[(select id from public.material_sections where material_id = '${materialId}' order by sort_order limit 1)], 50, now();`
     );
     // 1 certa, 1 errada e 1 errada que foi refeita e acertada (4 tentativas no total). Pela primeira resposta de cada
-    // questão (HIGIA-9): 3 respondidas, 1 certa (33%). Erro para revisar: 1 (pela última resposta). Pelo histórico
+    // questão (HIGIA-9): 3 respondidas, 1 certa (33%). Erro para revisar hoje: nenhum (volta amanhã). Pelo histórico
     // inteiro, a semana tem 4 tentativas, 2 certas (50%).
     await responder(student, [
       { questionId: certa.questionId, alternativaId: certa.certaId },
@@ -201,8 +201,8 @@ test.describe('PAINEL-2 — o Início (painel único)', () => {
     await expect(semanas.last()).toHaveAttribute('aria-label', /50% de acerto em 4 respondidas/);
     await expect(page.locator('#painel-evolucao [data-semana-vazia]')).toHaveCount(7);
 
-    // Erros para revisar: 1.
-    await expect(page.locator('#painel-erros-total')).toHaveText('1 erro para revisar');
+    // Erros para revisar hoje: nenhum. O erro feito hoje volta amanhã (HIGIA-11b).
+    await expect(page.locator('#painel-erros-total')).toHaveText('Nenhum erro para revisar hoje.');
 
     await testInfo.attach('inicio-com-dados-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
     await page.setViewportSize({ width: 360, height: 740 });

@@ -364,34 +364,35 @@ describe('Início — 3. Questões de residência', () => {
 });
 
 describe('Início — 4. Erros para revisar', () => {
-  it('conta só os erros pendentes de fixação de questões de residência (3 erros, 1 "Dominada": 2) e abre o caderno de erros', async () => {
+  it('conta só os erros de residência na vez hoje (HIGIA-11b: 4 na agenda, 1 "Dominada": 3) e abre o caderno de erros', async () => {
     const { onSelectView } = renderInicio();
     await esperarCarga();
     const bl = bloco('erros');
-    // Erradas de residência: r2, r4 e r6; r4 está dominada. A entrada e a resposta de questão de fora não contam.
-    expect(within(bl).getByText('2 erros para revisar')).toBeTruthy();
+    // Na agenda: r1 (errou e depois acertou uma vez), r2, r4 e r6; r4 está dominada. A entrada e a resposta de questão de fora não contam.
+    expect(within(bl).getByText('3 erros para revisar hoje')).toBeTruthy();
     fireEvent.click(within(bl).getByRole('button', { name: 'Abrir caderno de erros' }));
     expect(onSelectView).toHaveBeenCalledWith('errors');
   });
 
-  it('1 erro no singular; nenhum erro diz "Nenhum erro para revisar." e o caderno continua acessível', async () => {
-    getAnswers.mockResolvedValue({ r1: respostas.r1, r2: respostas.r2 });
+  it('1 erro no singular; nenhum erro diz "Nenhum erro para revisar hoje." e o caderno continua acessível', async () => {
+    getAttempts.mockResolvedValue([respostas.r1, respostas.r2]);
     renderInicio();
     await esperarCarga();
-    expect(within(bloco('erros')).getByText('1 erro para revisar')).toBeTruthy();
+    expect(within(bloco('erros')).getByText('1 erro para revisar hoje')).toBeTruthy();
     cleanup();
 
     // Todos os erros dominados: nada para revisar.
-    getAnswers.mockResolvedValue({ r1: respostas.r1, r4: respostas.r4 });
+    getAttempts.mockResolvedValue([respostas.r1, respostas.r4]);
     renderInicio();
     await esperarCarga();
-    expect(within(bloco('erros')).getByText('Nenhum erro para revisar.')).toBeTruthy();
+    expect(within(bloco('erros')).getByText('Nenhum erro para revisar hoje.')).toBeTruthy();
     cleanup();
 
-    getAnswers.mockResolvedValue({ r1: respostas.r1 });
+    getAttempts.mockResolvedValue([respostas.r1]);
+    getErrorLogs.mockResolvedValue([]);
     renderInicio();
     await esperarCarga();
-    expect(within(bloco('erros')).getByText('Nenhum erro para revisar.')).toBeTruthy();
+    expect(within(bloco('erros')).getByText('Nenhum erro para revisar hoje.')).toBeTruthy();
     expect(within(bloco('erros')).getByRole('button', { name: 'Abrir caderno de erros' })).toBeTruthy();
   });
 });

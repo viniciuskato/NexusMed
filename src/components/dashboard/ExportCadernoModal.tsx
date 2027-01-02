@@ -7,16 +7,17 @@ import {
   FileText,
   Filter,
 } from 'lucide-react';
-import { Question, QuestionAnswerRecord, ErrorLogItem, Discipline } from '../../types';
+import { Question, Discipline } from '../../types';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { parseInline } from '../common/SafeMarkdown';
-import type { AnotacaoDaQuestao } from '../../utils/errosDoCaderno';
+import type { QuestaoNaAgenda } from '../../utils/agendaDeErros';
+import { textoDaQuestao, type AnotacaoDaQuestao } from '../../utils/errosDoCaderno';
 
 interface ExportCadernoModalProps {
   isOpen: boolean;
   onClose: () => void;
-  mistakes: Array<{ question: Question; answer: QuestionAnswerRecord }>;
-  errorLogs: Record<string, ErrorLogItem>;
+  /** Tudo o que está na agenda, na ordem do caderno. */
+  erros: Array<{ question: Question; item: QuestaoNaAgenda }>;
   anotacoes: Record<string, AnotacaoDaQuestao>;
   disciplines: Discipline[];
 }
@@ -24,8 +25,7 @@ interface ExportCadernoModalProps {
 export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
   isOpen,
   onClose,
-  mistakes,
-  errorLogs,
+  erros,
   anotacoes,
   disciplines,
 }) => {
@@ -39,9 +39,8 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
 
   const disciplineMap = new Map(disciplines.map((d) => [d.id, d.name]));
 
-  const filtered = mistakes.filter(({ question }) => {
-    const log = errorLogs[question.id];
-    if (filterOnlyPending && log?.resolved) return false;
+  const filtered = erros.filter(({ question, item }) => {
+    if (filterOnlyPending && item.situacao === 'dominada') return false;
     if (filterOnlyNotes && !anotacoes[question.id]) return false;
     return true;
   });
@@ -60,8 +59,9 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
       if (anotacao) {
         md += `- **Minha anotação:** ${anotacao.texto}\n`;
       }
-      if (question.highYieldSummary) {
-        md += `- **Para lembrar:** ${question.highYieldSummary}\n`;
+      const paraLembrar = textoDaQuestao(question.highYieldSummary);
+      if (paraLembrar) {
+        md += `- **Para lembrar:** ${paraLembrar}\n`;
       }
       md += `\n---\n\n`;
     });
@@ -164,6 +164,7 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
             filtered.map(({ question }, idx) => {
               const anotacao = anotacoes[question.id];
               const disc = disciplineMap.get(question.disciplineId) || 'Medicina';
+              const paraLembrar = textoDaQuestao(question.highYieldSummary);
 
               return (
                 <div
@@ -185,10 +186,10 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
                     </div>
                   )}
 
-                  {question.highYieldSummary && (
+                  {paraLembrar && (
                     <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-emerald-900 dark:text-emerald-200">
                       <strong className="block text-[10px] uppercase tracking-wider mb-0.5">Para lembrar:</strong>
-                      {parseInline(question.highYieldSummary)}
+                      {parseInline(paraLembrar)}
                     </div>
                   )}
                 </div>

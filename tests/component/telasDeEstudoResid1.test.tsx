@@ -163,10 +163,10 @@ describe('Início (RESID-1)', () => {
 
   it('acerto geral, respondidas e erros contam só as 3 de residência (e não as 6 gravadas)', async () => {
     renderInicio();
-    // 2 acertos em 3 respondidas (e não 2 em 6): 67%, 3 respondidas, 1 erro.
+    // 2 acertos em 3 respondidas (e não 2 em 6): 67%, 3 respondidas; o erro, feito hoje, volta amanhã (HIGIA-11b).
     expect((await screen.findByText('67%', { selector: '#painel-acerto-geral' })).textContent).toBe('67%');
     expect(document.getElementById('painel-respondidas')?.textContent).toBe('3 respondidas');
-    expect(document.getElementById('painel-erros-total')?.textContent).toBe('1 erro para revisar');
+    expect(document.getElementById('painel-erros-total')?.textContent).toBe('Nenhum erro para revisar hoje.');
   });
 
   it('sem questão de residência publicada: diz isso, em vez de "nenhuma respondida"', async () => {

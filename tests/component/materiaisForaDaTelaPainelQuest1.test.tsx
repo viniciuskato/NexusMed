@@ -58,7 +58,7 @@ describe('QUEST-1 — o Início sem materiais', () => {
       />,
     );
     // Espera a carga terminar (o bloco de erros afirma o número só com tudo carregado).
-    await screen.findByText('Nenhum erro para revisar.');
+    await screen.findByText('Nenhum erro para revisar hoje.');
     expect(document.querySelector('[data-painel-bloco="continuar"]')).toBeNull();
     expect(screen.queryByRole('button', { name: /Continuar de onde parei/ })).toBeNull();
     expect(screen.queryByText('Continuar lendo')).toBeNull();

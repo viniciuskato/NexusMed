@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Question, QuestionAnswerRecord } from '../../src/types';
 
 // HIGIA-6 (R1), regressão: a busca comparava a frase inteira, com acento. "gestacao pressao" não achava
@@ -52,6 +52,7 @@ vi.mock('../../src/hooks/useScrollMemory', () => ({ useScrollMemory: vi.fn() }))
 vi.mock('../../src/repositories/AnswersRepository', () => ({
   answersRepository: {
     getAnswers: async () => ({ 'q-pa': errada('q-pa'), 'q-sepse': errada('q-sepse'), 'q-puer': errada('q-puer') }),
+    getAttempts: async () => todas.map((q) => errada(q.id)),
   },
 }));
 vi.mock('../../src/repositories/BookmarksRepository', () => ({
@@ -184,11 +185,15 @@ describe('HIGIA-6 — campo de busca do caderno: a mesma regra', () => {
         onUpdate={() => {}}
       />,
     );
-    await screen.findByText(pressao.questionStem);
+    // HIGIA-11b: a busca fica atrás de "Filtrar" e vale para "Todos os erros".
+    fireEvent.click(await screen.findByRole('button', { name: 'Filtrar' }));
     const campo = screen.getByPlaceholderText(/Buscar por caso clínico/);
     return (v: string) => fireEvent.change(campo, { target: { value: v } });
   }
-  const noCaderno = () => todas.filter((q) => screen.queryByText(q.questionStem)).map((q) => q.id);
+  const noCaderno = () => {
+    const lista = within(screen.getByRole('region', { name: /^Todos os erros/ }));
+    return todas.filter((q) => lista.queryByText(q.questionStem)).map((q) => q.id);
+  };
 
   it.each(CASOS)('%s', async (termo, esperado) => {
     (await montar())(termo);
