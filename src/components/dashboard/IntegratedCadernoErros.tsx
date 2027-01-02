@@ -37,6 +37,7 @@ import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { contagemDosErros } from '../../utils/errosDoCaderno';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { casaComABusca, termosDaBusca } from '../../utils/buscaDeTexto';
+import { useRespostasNaFila } from '../revisao/useRespostasNaFila';
 
 interface IntegratedCadernoErrosProps {
   /** Só questões de residência (RESID-1, D-14): quem monta a lista é o App. */
@@ -45,7 +46,10 @@ interface IntegratedCadernoErrosProps {
   themes: Theme[];
   compendiums: Compendium[];
   onOpenCompendium: (compendiumId?: string, sectionId?: string, originQuestionId?: string) => void;
+  /** Abre a questão às cegas, na tela própria (HIGIA-11a). */
   onOpenQuestion: (questionId: string) => void;
+  /** De quem é a fila de envio deste aparelho; sem ela, nenhuma resposta conta como à espera. */
+  userId?: string | null;
   onStartErrorSimulado: () => void;
   onUpdate: () => void;
   onSwitchToOverview?: () => void;
@@ -58,6 +62,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   compendiums,
   onOpenCompendium,
   onOpenQuestion,
+  userId = null,
   onStartErrorSimulado,
   onUpdate,
   onSwitchToOverview,
@@ -88,6 +93,12 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
       setTodasAsRespostas(nextAnswers);
       setTodosOsErros(nextErrorLogs);
     };
+  });
+
+  // A correção chegou: a questão pode ter deixado de ser erro, aqui e no resto do app.
+  const respostasNaFila = useRespostasNaFila(userId, () => {
+    void reload();
+    onUpdate();
   });
 
   // Status da última busca de gabaritos. Só vale enquanto ainda falta o
@@ -416,6 +427,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
             const isResolved = log ? log.resolved : false;
             const userNote = log?.userNotes || '';
             const isEditingThis = editingNoteId === question.id;
+            const aguardaCorrecao = respostasNaFila.includes(question.id);
             const review = reviews[question.id];
             const comentario = review?.generalCommentary || question.generalCommentary;
             const paraLembrar = review?.highYieldSummary || question.highYieldSummary;
@@ -601,7 +613,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
 
                   </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                  <div className="flex flex-wrap items-center justify-end gap-2 self-end sm:self-auto">
                     {/* Ação 2: Marcar como Dominada ou Reabrir */}
                     <button
                       type="button"
@@ -616,15 +628,25 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                       <span>{isResolved ? 'Reabrir Erro' : 'Marcar como Dominada'}</span>
                     </button>
 
-                    {/* Ação 3: Refazer Questão */}
+                    {/* Ação 3: Refazer sem gabarito */}
                     <button
                       type="button"
                       onClick={() => onOpenQuestion(question.id)}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      disabled={aguardaCorrecao}
+                      aria-describedby={aguardaCorrecao ? `aguarda-correcao-${question.id}` : undefined}
+                      className="min-h-11 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 shadow-xs"
                     >
-                      <span>Refazer Questão</span>
+                      <span>Refazer sem gabarito</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
+                    {aguardaCorrecao && (
+                      <p
+                        id={`aguarda-correcao-${question.id}`}
+                        className="w-full text-right text-xs text-slate-600 dark:text-slate-300"
+                      >
+                        Resposta guardada. Aguardando a correção.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
