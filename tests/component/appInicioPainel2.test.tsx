@@ -29,7 +29,7 @@ vi.mock('../../src/contexts/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => ({
     user: authState.user,
-    profile: { role: authState.role, status: 'active' },
+    profile: { uid: authState.user?.id, role: authState.role, status: 'active' },
     loading: false,
     loginError: null,
     isConfigured: true,
@@ -314,7 +314,7 @@ describe('PAINEL-2 — "Hoje" e "Meu desempenho" não existem mais', () => {
 
     fireEvent.click(document.getElementById('dock-nav-questions') as HTMLElement);
     await screen.findByTestId('tela-questoes');
-    fireEvent.click(screen.getByText('NexusMed'));
+    fireEvent.click(screen.getByText('Hígia'));
     expect(await inicio()).toBeTruthy();
   });
 

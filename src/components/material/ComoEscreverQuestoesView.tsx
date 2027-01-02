@@ -67,7 +67,7 @@ export const ComoEscreverQuestoesView: React.FC<ComoEscreverQuestoesViewProps> =
           </h1>
         </div>
         <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-          Quer escrever questões comentadas para o NexusMed, com ou sem ajuda de uma IA? Esta página mostra como
+          Quer escrever questões comentadas para a Hígia, com ou sem ajuda de uma IA? Esta página mostra como
           elas devem ser, quais Disciplinas, Temas e materiais existem e traz dois textos prontos para copiar.
         </p>
         <p

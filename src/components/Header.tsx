@@ -115,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Logo className="w-8 h-8 rounded-xl elev-sm shadow-teal-600/30 group-hover:scale-105 transition-transform shrink-0" />
             <div className="min-w-0">
               <span className="font-serif font-bold text-sm sm:text-lg tracking-tight bg-gradient-to-r from-slate-900 to-teal-800 dark:from-white dark:to-teal-300 bg-clip-text text-transparent truncate block">
-                NexusMed
+                Hígia
               </span>
             </div>
           </button>

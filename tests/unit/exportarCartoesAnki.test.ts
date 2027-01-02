@@ -116,7 +116,7 @@ describe('montarArquivoAnki', () => {
   });
 
   it('o nome do arquivo leva a data local e termina em .txt', () => {
-    expect(montarArquivoAnki([], new Date(2026, 9, 11, 23, 30)).nomeDoArquivo).toBe('cartoes-nexusmed-2026-10-11.txt');
+    expect(montarArquivoAnki([], new Date(2026, 9, 11, 23, 30)).nomeDoArquivo).toBe('cartoes-higia-2026-10-11.txt');
   });
 });
 

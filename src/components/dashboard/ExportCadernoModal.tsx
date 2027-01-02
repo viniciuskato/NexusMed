@@ -44,8 +44,8 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
   });
 
   const generateMarkdown = () => {
-    let md = `# Dossiê de Reta Final — NexusMed\n`;
-    md += `*Compilado de Pontos Cegos e Fixação Clínica | ${new Date().toLocaleDateString('pt-BR')}*\n\n`;
+    let md = `# Meus erros — Hígia\n`;
+    md += `*${new Date().toLocaleDateString('pt-BR')}*\n\n`;
     md += `Total de questões selecionadas: ${filtered.length}\n\n---\n\n`;
 
     filtered.forEach(({ question }, index) => {
@@ -54,14 +54,11 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
       md += `### ${index + 1}. [${question.institution} ${question.year}] ${disc}\n\n`;
       md += `> **Enunciado / Caso:** ${question.clinicalVignette || question.questionStem}\n\n`;
 
-      if (log?.errorReason) {
-        md += `- **Causa do Erro Identificada:** ${log.errorReason.replace('_', ' ').toUpperCase()}\n`;
-      }
       if (log?.userNotes) {
-        md += `- **Anotação de Fixação Pessoal:** ${log.userNotes}\n`;
+        md += `- **Minha anotação:** ${log.userNotes}\n`;
       }
       if (question.highYieldSummary) {
-        md += `- **Pérola de Prova / Diretriz de Ouro:** ${question.highYieldSummary}\n`;
+        md += `- **Para lembrar:** ${question.highYieldSummary}\n`;
       }
       md += `\n---\n\n`;
     });
@@ -108,10 +105,10 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
             </div>
             <div>
               <h3 id="export-caderno-title" className="text-lg font-bold tracking-tight">
-                Dossiê de Reta Final — Caderno de Erros
+                Baixar meus erros
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Exporte suas pérolas e anotações para revisão rápida na véspera da prova
+                Escolha o que entra e copie ou imprima.
               </p>
             </div>
           </div>
@@ -170,15 +167,8 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
                   key={question.id}
                   className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 space-y-2"
                 >
-                  <div className="flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-teal-700 dark:text-teal-400">
-                      {idx + 1}. {question.institution} ({question.year}) • {disc}
-                    </span>
-                    {log?.errorReason && (
-                      <span className="px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 font-bold uppercase text-[10px]">
-                        {log.errorReason.replace('_', ' ')}
-                      </span>
-                    )}
+                  <div className="text-[11px] font-bold text-teal-700 dark:text-teal-400">
+                    {idx + 1}. {question.institution} ({question.year}) • {disc}
                   </div>
 
                   <p className="text-slate-800 dark:text-slate-200 font-serif-reading leading-relaxed line-clamp-3">
@@ -187,14 +177,14 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
 
                   {log?.userNotes && (
                     <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-900 dark:text-amber-200">
-                      <strong className="block text-[10px] uppercase tracking-wider mb-0.5">Sua Nota de Fixação:</strong>
+                      <strong className="block text-[10px] uppercase tracking-wider mb-0.5">Minha anotação:</strong>
                       {log.userNotes}
                     </div>
                   )}
 
                   {question.highYieldSummary && (
                     <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-emerald-900 dark:text-emerald-200">
-                      <strong className="block text-[10px] uppercase tracking-wider mb-0.5">Pérola de Prova:</strong>
+                      <strong className="block text-[10px] uppercase tracking-wider mb-0.5">Para lembrar:</strong>
                       {parseInline(question.highYieldSummary)}
                     </div>
                   )}

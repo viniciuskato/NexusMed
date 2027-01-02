@@ -1,5 +1,6 @@
 import React from 'react';
-import { Stethoscope, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { Logo } from './Logo';
 
 export const LoadingScreen: React.FC<{ message?: string }> = ({
   message = 'Carregando base de estudos médicos...',
@@ -11,12 +12,10 @@ export const LoadingScreen: React.FC<{ message?: string }> = ({
     >
       <div className="flex flex-col items-center max-w-sm text-center">
         {/* Logo / Brand Icon */}
-        <div className="w-16 h-16 rounded-2xl bg-teal-600 dark:bg-teal-500 text-white flex items-center justify-center elev-lg shadow-teal-700/20 mb-6">
-          <Stethoscope className="w-8 h-8" />
-        </div>
+        <Logo className="w-16 h-16 rounded-2xl elev-lg shadow-teal-700/20 mb-6" />
 
         <h1 className="text-2xl font-bold font-serif-reading tracking-tight mb-2 text-slate-900 dark:text-white">
-          NexusMed
+          Hígia
         </h1>
         <p className="text-xs uppercase tracking-widest text-slate-500 dark:text-slate-400 font-semibold mb-6">
           Base de Estudos e Compêndios Médicos

@@ -2,8 +2,8 @@ import type { Compendium, Discipline, Question, QuestionAnswerRecord, QuestionAt
 
 // PAINEL-1/PAINEL-2 — contas do Início. Só combina o que o app já calcula
 // (respostas, progresso de leitura); nada é inventado nem tem dado de exemplo.
-// Quem chama passa só questões de residência e as respostas a elas
-// (`respostasDasQuestoes`, AGENTS.md item 24).
+// Quem chama passa só questões de residência e as tentativas delas
+// (`tentativasDasQuestoes`, AGENTS.md item 24).
 
 /** Percentual inteiro de `parte` sobre `total`: nunca 0% com algo feito, nunca 100% com algo faltando. */
 function percentualDe(parte: number, total: number): number {
@@ -107,7 +107,26 @@ export interface AcertoGeral {
   percentual: number | null;
 }
 
-export function acertoGeral(answers: Record<string, QuestionAnswerRecord>): AcertoGeral {
+/** O que as contas de acerto leem de cada resposta: uma por questão. */
+export type RespostaContada = Pick<QuestionAnswerRecord, 'questionId' | 'isCorrect'>;
+
+/**
+ * A primeira tentativa de cada questão (HIGIA-9): é ela que o acerto conta, para refazer um erro não
+ * inflar o número. No mesmo instante, o erro vence. Tentativa com data inválida fica de fora.
+ */
+export function primeirasTentativas(tentativas: QuestionAttemptSummary[]): Record<string, QuestionAttemptSummary> {
+  const primeiras: Record<string, QuestionAttemptSummary> = {};
+  for (const tentativa of tentativas) {
+    const quando = Date.parse(tentativa.timestamp);
+    if (Number.isNaN(quando)) continue;
+    const atual = primeiras[tentativa.questionId];
+    const diferenca = atual ? quando - Date.parse(atual.timestamp) : -1;
+    if (diferenca < 0 || (diferenca === 0 && !tentativa.isCorrect)) primeiras[tentativa.questionId] = tentativa;
+  }
+  return primeiras;
+}
+
+export function acertoGeral(answers: Record<string, RespostaContada>): AcertoGeral {
   const lista = Object.values(answers);
   const certas = lista.filter((a) => a.isCorrect).length;
   return {
@@ -133,7 +152,7 @@ export interface AcertoDeDisciplina {
 export function acertosPorDisciplina(
   disciplines: Discipline[],
   questions: Question[],
-  answers: Record<string, QuestionAnswerRecord>
+  answers: Record<string, RespostaContada>
 ): AcertoDeDisciplina[] {
   const disciplinaDaQuestao = new Map<string, string>();
   for (const q of questions) disciplinaDaQuestao.set(q.id, q.disciplineId);
@@ -177,7 +196,7 @@ export interface AcertoDeBanca {
  */
 export function acertosPorBanca(
   questions: Question[],
-  answers: Record<string, QuestionAnswerRecord>
+  answers: Record<string, RespostaContada>
 ): AcertoDeBanca[] {
   const bancaDaQuestao = new Map<string, string>();
   for (const q of questions) {

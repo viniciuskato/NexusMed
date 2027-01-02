@@ -81,7 +81,7 @@ export const DEFAULT_TAGS = ['Admin', 'CMS', 'Custom'];
 export const DEFAULT_GENERAL_COMMENTARY = 'Comentário cadastrado via Painel Administrativo.';
 export const DEFAULT_HIGH_YIELD_SUMMARY = 'Conceito chave adicionado pelo autor.';
 
-function stripAccents(s: string): string {
+export function stripAccents(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
@@ -548,7 +548,7 @@ export function resolverLigacoesDoArquivo(
       continue;
     }
     if (candidatos.length > 1) {
-      erros.push(`O título "${ligacao.title}" pertence a mais de um material: o NexusMed não sabe qual é.`);
+      erros.push(`O título "${ligacao.title}" pertence a mais de um material: a Hígia não sabe qual é.`);
       continue;
     }
     const material = candidatos[0];

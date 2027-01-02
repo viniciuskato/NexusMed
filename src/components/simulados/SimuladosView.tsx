@@ -54,7 +54,12 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
     return () => setHistory(nextHistory);
   });
 
-  const handleQuickPreset = (type: 'express' | 'enare' | 'mistakes') => {
+  // O segundo simulado pronto sorteia das três primeiras disciplinas: o texto diz quais.
+  const nomes = disciplines.slice(0, 3).map((d) => d.name);
+  const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
+  const deQuais = lista ? ` de ${lista}` : '';
+
+  const handleQuickPreset = (type: 'express' | 'medioDificil' | 'mistakes') => {
     let config: SimuladoConfig;
 
     if (type === 'express') {
@@ -70,10 +75,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         timeLimitMinutes: 10,
         isExamMode: true,
       };
-    } else if (type === 'enare') {
+    } else if (type === 'medioDificil') {
       config = {
         id: crypto.randomUUID(),
-        name: 'Simulado Padrão ENARE / USP',
+        name: 'Simulado médio e difícil',
         disciplineIds: disciplines.slice(0, 3).map((d) => d.id),
         themeIds: [],
         difficulties: ['medio', 'dificil'],
@@ -124,7 +129,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             Simulados Customizados e Treino de Prova
           </h1>
           <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-            Configure parâmetros precisos de tempo, banca examinadora, disciplinas e nível de dificuldade para simular a pressão e o tempo de resolução das principais provas de Residência Médica.
+            Escolha as disciplinas, o tempo e a quantidade de questões.
           </p>
         </div>
 
@@ -183,7 +188,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         {/* Preset 2 */}
         <button
           type="button"
-          onClick={() => handleQuickPreset('enare')}
+          onClick={() => handleQuickPreset('medioDificil')}
           className="w-full text-left p-5 rounded-3xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] hover:border-blue-400/60 dark:hover:border-blue-500/60 hover:elev-md transition-all cursor-pointer flex flex-col justify-between group"
         >
           <span className="block">
@@ -194,10 +199,10 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">16 minutos</span>
             </span>
             <span className="block font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors text-sm">
-              Padrão R1 / ENARE / USP
+              Simulado médio e difícil
             </span>
             <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-              Questões de média e alta complexidade das principais bancas de residência do país.
+              Até 8 questões médias e difíceis{deQuais}, de qualquer banca, do ciclo de internato e residência.
             </span>
           </span>
           <span className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-blue-600 dark:text-blue-400">

@@ -293,7 +293,7 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
         </h1>
         {MATERIAIS_NA_TELA && (
           <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
-            Cole ou carregue o arquivo .md do seu material, escrito no padrão do NexusMed. O envio só é liberado
+            Cole ou carregue o arquivo .md do seu material, escrito no padrão da Hígia. O envio só é liberado
             quando o arquivo está aceito e sem pendência. Enviar não publica nada: o material fica na fila de
             revisão.
           </p>
