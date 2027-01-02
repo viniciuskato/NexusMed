@@ -88,6 +88,14 @@ const voltarDoInicio = (desmontar: () => void) => {
   return render(<Area />);
 };
 
+/** Recarregar a página: o React não desmonta nada, e a entrada do histórico fica como estava. */
+const recarregar = (desmontar: () => void) => {
+  const entrada = window.history.state;
+  desmontar();
+  window.history.replaceState(entrada, '');
+  return render(<Area />);
+};
+
 const botao = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
 const semBotao = (name: string | RegExp) => expect(screen.queryByRole('button', { name })).toBeNull();
 const clicar = (name: string | RegExp) => fireEvent.click(botao(name));
@@ -304,8 +312,7 @@ describe('tela de completar', () => {
     await waitFor(() => expect(salvar().disabled).toBe(false));
     expect(explicacao('B').value).toBe('b2');
     semBotao('Publicar');
-    unmount();
-    render(<Area />);
+    recarregar(unmount);
     expect(await screen.findByText(RECUPERADO)).toBeTruthy();
     expect(explicacao('B').value).toBe('b2');
     expect(screen.queryByText(MUDOU)).toBeNull();
@@ -426,8 +433,7 @@ describe('tela de completar', () => {
     await completar();
     expect(explicacao('B').value).toBe('guardado');
     expect(screen.getByText(RECUPERADO)).toBeTruthy();
-    tela.unmount();
-    tela = render(<Area />);
+    tela = recarregar(tela.unmount);
     expect(await screen.findByText(RECUPERADO)).toBeTruthy();
     expect(explicacao('B').value).toBe('guardado');
 
