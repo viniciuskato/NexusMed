@@ -18,6 +18,47 @@ describe('reguaDeEstilo', () => {
     expect(conferir(`<p className="${classe} font-bold">a</p>`)).toEqual([`1 text-xs-solto ${classe}`]);
   });
 
+  it.each(['text-[length:10px]', 'sm:text-[length:18px]'])('acusa letra em px escrita com length: %s', (classe) => {
+    expect(conferir(`<p className="${classe}">a</p>`)).toEqual([`1 letra-em-px ${classe}`]);
+  });
+
+  it.each(['text-[0.6rem]', 'dark:text-[.7rem]', 'text-[0.8em]', 'text-[length:0.6rem]', '[font-size:10px]', 'sm:[font-size:2rem]'])(
+    'acusa tamanho de letra escrito à mão: %s',
+    (classe) => {
+      expect(conferir(`<p className="${classe}">a</p>`)).toEqual([`1 letra-arbitraria ${classe}`]);
+    }
+  );
+
+  it.each([
+    ['<p style={{ fontSize: 10 }}>a</p>', '10'],
+    ['<p style={{ fontSize: \'11px\' }}>a</p>', '11px'],
+    ['<p style={{ fontSize: \'0.6rem\' }}>a</p>', '0.6rem'],
+    ['<p style={{ fontSize: ligado ? 16 : 9 }}>a</p>', '9'],
+    ["const miudo = { 'font-size': '0.5em' };", '0.5em'],
+  ])('acusa letra menor que 12 px no style: %s', (codigo, valor) => {
+    expect(conferir(codigo)).toEqual([`1 letra-pequena-no-style ${valor}`]);
+  });
+
+  it.each([
+    'bg-teal-600 text-white/95',
+    'bg-teal-500 dark:text-white/80',
+    'bg-[#0d9488] text-white',
+    'dark:bg-[#0D9488]/90 text-white/95',
+  ])('acusa branco sobre teal claro: %s', (classes) => {
+    expect(conferir(`<button className="${classes}">a</button>`).map((a) => a.split(' ')[1])).toEqual(['teal-claro-com-branco']);
+  });
+
+  it.each([
+    '<p style={{ fontSize: 12 }}>a</p>',
+    "<p style={{ fontSize: '1rem', minHeight: 10 }}>a</p>",
+    '<p style={{ fontSize: tamanho }}>a</p>',
+    '<p className="text-[#0d9488] text-[color:var(--ac)]">a</p>',
+    '<button className="bg-[#0f766e] text-white/95">a</button>',
+    '<button className="bg-teal-600 text-white-ish">a</button>',
+  ])('deixa passar o que não é letra pequena nem branco em teal claro: %s', (codigo) => {
+    expect(conferir(codigo)).toEqual([]);
+  });
+
   it('deixa o text-xs no arquivo das constantes, mas não a letra em px', () => {
     const arquivo = 'src/components/common/estilos.ts';
     expect(conferir(`export const selo = 'text-xs font-bold';`, arquivo)).toEqual([]);

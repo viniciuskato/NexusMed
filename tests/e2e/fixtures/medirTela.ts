@@ -3,6 +3,9 @@ import type { Locator, Page } from '@playwright/test';
 // Medida de verdade no navegador (HIGIA-15a): o que o teste de componente não
 // calcula. Devolve, por tipo, a lista do que está fora das regras; tela boa
 // devolve todas vazias.
+//
+// Com uma janela aberta, a raiz é a própria janela (`[role=dialog]`): o que
+// está atrás dela, inclusive o botão que a abriu, não se toca nem conta.
 
 export interface Medida {
   /** Abaixo de 12 px (11 px só com `data-letra-minima="11"`). */
@@ -15,6 +18,11 @@ export interface Medida {
   sobraParaOLado: string[];
   /** Texto com contraste abaixo de 4,5:1. */
   baixoContraste: string[];
+  /**
+   * Texto cortado na vertical (`line-clamp` ou caixa que esconde o que não
+   * cabe). Prévia que tem onde ler o resto se declara com `data-corte-permitido`.
+   */
+  textosCortados: string[];
 }
 
 export const TELA_SEM_ACUSACOES: Medida = {
@@ -23,6 +31,7 @@ export const TELA_SEM_ACUSACOES: Medida = {
   alvosPequenos: [],
   sobraParaOLado: [],
   baixoContraste: [],
+  textosCortados: [],
 };
 
 /** Espera letra e animações que têm fim, para não medir no meio de uma transição. */
@@ -130,6 +139,15 @@ export async function medirTela(page: Page, raiz = 'body'): Promise<Medida> {
       }
     }
 
+    const textosCortados: string[] = [];
+    for (const el of elementos) {
+      if (el.closest('svg') || el.matches('input, textarea, select') || el.hasAttribute('data-corte-permitido')) continue;
+      if (!el.textContent?.trim() || !visto(el)) continue;
+      if (/hidden|clip/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) {
+        textosCortados.push(`${nome(el)}: ${el.scrollHeight - el.clientHeight} px escondidos`);
+      }
+    }
+
     const ALVOS =
       'button, input:not([type="hidden"]), select, textarea, summary, a[href], [role="button"], [role="checkbox"], [role="tab"], [role="switch"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
     // Nove pontos de um quadrado de 44 px no meio do alvo (os da diagonal ficam dentro do canto arredondado).
@@ -159,7 +177,7 @@ export async function medirTela(page: Page, raiz = 'body'): Promise<Medida> {
     for (const el of elementos) el.scrollTop = 0;
     window.scrollTo(0, rolagemAntes);
 
-    return { textosPequenos, leiturasPequenas, alvosPequenos, sobraParaOLado, baixoContraste };
+    return { textosPequenos, leiturasPequenas, alvosPequenos, sobraParaOLado, baixoContraste, textosCortados };
   }, raiz);
 }
 

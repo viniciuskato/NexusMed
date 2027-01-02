@@ -1,15 +1,19 @@
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
-// Régua estática (HIGIA-15a): lê os textos de classe dos arquivos e acusa
-// letra escrita em px, `text-xs` fora das constantes e teal claro com branco.
+// Régua estática (HIGIA-15a): lê os textos de classe e os estilos dos arquivos
+// e acusa letra de tamanho escrito à mão (px, rem ou em), `text-xs` fora das
+// constantes, `fontSize` abaixo de 12 px e teal claro com branco.
+// Fica de fora o par dividido entre uma constante e a classe de quem a usa
+// (`${botaoComFundo} text-white`): cada texto é lido onde está escrito, e quem
+// vê o resultado junto é a medida de contraste no navegador.
 // A exceção de 11 px da barra de baixo entra com ela (HIGIA-15c), por nome de
 // arquivo e elemento.
 
 export interface Acusacao {
   arquivo: string;
   linha: number;
-  regra: 'letra-em-px' | 'text-xs-solto' | 'teal-claro-com-branco';
+  regra: 'letra-em-px' | 'letra-arbitraria' | 'letra-pequena-no-style' | 'text-xs-solto' | 'teal-claro-com-branco';
   trecho: string;
 }
 
@@ -32,6 +36,22 @@ function semVariantes(classe: string): string {
     else if (c === ':' && nivel === 0) inicio = i + 1;
   }
   return classe.slice(inicio).replace(/^!|!$/g, '');
+}
+
+const LETRA_MINIMA_PX = 12;
+
+/** Os valores que um `fontSize` pode assumir, quando escritos ali (os dois ramos de um ternário). */
+function valoresEscritos(no: ts.Expression): string[] {
+  if (ts.isNumericLiteral(no) || ts.isStringLiteral(no) || ts.isNoSubstitutionTemplateLiteral(no)) return [no.text];
+  if (ts.isConditionalExpression(no)) return [...valoresEscritos(no.whenTrue), ...valoresEscritos(no.whenFalse)];
+  if (ts.isBinaryExpression(no)) return [...valoresEscritos(no.left), ...valoresEscritos(no.right)];
+  if (ts.isParenthesizedExpression(no)) return valoresEscritos(no.expression);
+  return [];
+}
+
+function pequenaNoStyle(valor: string): boolean {
+  const achado = /^(\d*\.?\d+)(px|rem|em)?$/.exec(valor.trim());
+  return !!achado && Number(achado[1]) * (achado[2] === 'rem' || achado[2] === 'em' ? 16 : 1) < LETRA_MINIMA_PX;
 }
 
 export function reguaDeEstilo(
@@ -90,13 +110,17 @@ export function reguaDeEstilo(
         });
       });
       for (const c of classes) {
-        if (/^text-\[\d*\.?\d+px\](\/.*)?$/.test(c.nome)) acusar('letra-em-px', c.linha, c.inteira);
+        if (/^text-\[(length:)?\d*\.?\d+px\](\/.*)?$/.test(c.nome)) acusar('letra-em-px', c.linha, c.inteira);
+        if (/^(text-\[(length:)?\d*\.?\d+r?em\](\/.*)?|\[font-size:[^\]]+\])$/.test(c.nome)) {
+          acusar('letra-arbitraria', c.linha, c.inteira);
+        }
         if (/^text-xs(\/.*)?$/.test(c.nome) && !ARQUIVO_DAS_CONSTANTES.test(arquivo)) {
           acusar('text-xs-solto', c.linha, c.inteira);
         }
       }
-      const teal = classes.find((c) => /^bg-teal-(500|600)(\/.*)?$/.test(c.nome));
-      if (teal && classes.some((c) => c.nome === 'text-white')) {
+      // #0d9488 é o teal-600 escrito em hexadecimal.
+      const teal = classes.find((c) => /^bg-(teal-(500|600)|\[#0d9488\])(\/.*)?$/i.test(c.nome));
+      if (teal && classes.some((c) => /^text-white(\/.*)?$/.test(c.nome))) {
         acusar('teal-claro-com-branco', teal.linha, teal.inteira);
       }
     };
@@ -106,6 +130,13 @@ export function reguaDeEstilo(
       if (ts.isJsxAttribute(no) && no.name.getText(fonte) === 'className' && no.initializer) {
         const valor = ts.isJsxExpression(no.initializer) ? no.initializer.expression : no.initializer;
         if (valor) alternativas(valor).forEach(conferir);
+        return;
+      }
+      if (ts.isPropertyAssignment(no) && (ts.isIdentifier(no.name) || ts.isStringLiteral(no.name)) && /^(fontSize|font-size)$/.test(no.name.text)) {
+        const linha = fonte.getLineAndCharacterOfPosition(no.getStart(fonte)).line + 1;
+        for (const valor of valoresEscritos(no.initializer)) {
+          if (pequenaNoStyle(valor)) acusar('letra-pequena-no-style', linha, valor);
+        }
         return;
       }
       if (ehTexto) {

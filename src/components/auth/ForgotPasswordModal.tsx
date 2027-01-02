@@ -80,6 +80,7 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
         <button
           type="button"
           onClick={handleClose}
+          aria-label="Fechar"
           className={`absolute top-2 right-2 ${botaoDeIcone}`}
         >
           <X className="w-5 h-5" />

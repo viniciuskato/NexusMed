@@ -18,10 +18,10 @@ describe('reguaDeAlvo', () => {
     ['seletor', <select aria-label="Banca" className="h-11" />, <select aria-label="Banca" />],
     [
       'caixa',
-      <label className="min-h-11">
+      <label className="flex min-h-11">
         <input type="checkbox" /> Manter
       </label>,
-      <label>
+      <label className="min-h-11">
         <input type="checkbox" /> Manter
       </label>,
     ],
@@ -31,13 +31,52 @@ describe('reguaDeAlvo', () => {
     [
       'link fora de frase',
       <div>
-        <a href="#x" className="min-h-11">Termos</a>
+        <a href="#x" className="inline-flex min-h-11">Termos</a>
       </div>,
       <div>
-        <a href="#x">Termos</a>
+        <a href="#x" className="min-h-11">Termos</a>
       </div>,
     ],
-    ['prefixo de largura', <button className="min-h-11 sm:min-h-9">A</button>, <button className="sm:min-h-11">A</button>],
+    ['só com prefixo de largura', <button className="min-h-11">A</button>, <button className="sm:min-h-11">A</button>],
+    ['variante de largura que reduz', <button className="min-h-11 sm:min-h-12">A</button>, <button className="min-h-11 sm:min-h-9">A</button>],
+    ['sm:min-h-0', <button className="min-h-11 sm:min-h-11">A</button>, <button className="min-h-11 sm:min-h-0">A</button>],
+    [
+      'ícone que encolhe em telas largas',
+      <button className="h-11 w-11 sm:h-12 sm:w-12" aria-label="Fechar" />,
+      <button className="h-11 w-11 sm:h-8 sm:w-8" aria-label="Fechar" />,
+    ],
+    ['md:', <button className="h-11 md:h-auto md:min-h-11">A</button>, <button className="h-11 md:h-auto">A</button>],
+    ['lg:', <button className="min-h-11 lg:h-8">A</button>, <button className="h-11 lg:h-8">A</button>],
+    ['xl:', <button className="h-11 sm:min-h-12 xl:h-8">A</button>, <button className="h-11 xl:h-10">A</button>],
+    ['2xl:', <button className="min-h-11 2xl:min-h-[3rem]">A</button>, <button className="min-h-11 2xl:min-h-[40px]">A</button>],
+    ['max-*:', <button className="min-h-11 max-sm:min-h-12">A</button>, <button className="min-h-11 max-sm:min-h-9">A</button>],
+    [
+      'link que aceita altura por estilo',
+      <div>
+        <a href="#x" style={{ display: 'block', minHeight: 44 }}>Termos</a>
+      </div>,
+      <div>
+        <a href="#x" style={{ minHeight: 44 }}>Termos</a>
+      </div>,
+    ],
+    [
+      'link que volta a inline',
+      <div>
+        <a href="#x" className="block min-h-11 sm:grid">Termos</a>
+      </div>,
+      <div>
+        <a href="#x" className="block min-h-11 sm:inline">Termos</a>
+      </div>,
+    ],
+    [
+      'rótulo com inline-block',
+      <label className="inline-block min-h-11">
+        <input type="radio" /> Sim
+      </label>,
+      <label className="inline min-h-11">
+        <input type="radio" /> Sim
+      </label>,
+    ],
   ])('%s: aceita o bom e acusa o ruim', (_tipo, bom, ruim) => {
     expect(acusacoes(bom)).toEqual([]);
     cleanup();

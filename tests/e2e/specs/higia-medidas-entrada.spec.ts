@@ -5,7 +5,7 @@ import { alcancavelPorRolagem, medirTela, telaAssentada, TELA_SEM_ACUSACOES } fr
 // HIGIA-15a — letra, alvo, contraste e largura de verdade, no navegador, nas
 // telas de entrada, feedback e conta aguardando.
 
-const JANELA_DE_SENHA = '#forgot-password-modal';
+const JANELA_DE_SENHA = '#forgot-password-modal [role="dialog"]';
 const JANELA_DE_FEEDBACK = '[aria-labelledby="feedback-modal-title"]';
 
 let cleanup: (() => Promise<void>)[] = [];
@@ -43,7 +43,7 @@ async function conferir(page: Page, testInfo: TestInfo, tela: string, raiz: stri
   expect.soft(await medirTela(page, raiz), tela).toEqual(TELA_SEM_ACUSACOES);
 }
 
-for (const viewport of [{ width: 320, height: 640 }, { width: 375, height: 812 }]) {
+for (const viewport of [{ width: 320, height: 640 }, { width: 375, height: 812 }, { width: 768, height: 1024 }]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test.describe(`HIGIA-15a — ${viewport.width}×${viewport.height}, ${colorScheme}`, () => {
       test.use({ viewport, colorScheme });
@@ -86,6 +86,23 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 375, height: 812 }
     });
   }
 }
+
+test('HIGIA-15a — medirTela acusa texto cortado na vertical, menos com data-corte-permitido', async ({ page }) => {
+  await page.setContent(`
+    <style>
+      div { width: 100px; font-size: 16px; line-height: 20px; overflow: hidden }
+      .uma { height: 20px }
+      .duas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+    </style>
+    <div class="uma">frase cortada pela altura, que pede várias linhas</div>
+    <div class="duas">frase cortada em duas linhas, comprida o bastante para passar disso com folga</div>
+    <div class="uma" data-corte-permitido>prévia declarada, com o resto em outro lugar</div>
+    <div class="uma">cabe</div>`);
+  const { textosCortados } = await medirTela(page);
+  expect(textosCortados).toHaveLength(2);
+  expect(textosCortados.join()).toContain('frase cortada pela altura');
+  expect(textosCortados.join()).toContain('frase cortada em duas linhas');
+});
 
 test.describe('HIGIA-15a — letra a 200% em 320 px', () => {
   test.use({ viewport: { width: 320, height: 640 } });

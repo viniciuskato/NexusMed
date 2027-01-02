@@ -188,7 +188,7 @@ const ESTADOS: [string, () => void | Promise<void>][] = [
         <LegacyRecoveryDialog
           userId="u1"
           onClose={() => undefined}
-          items={[{ questionId: 'q1', questionStem: 'Paciente de 60 anos com dor torácica.', local: { selectedOption: 'B', timestamp: '2026-12-01T12:00:00Z' } } as never]}
+          items={[{ questionId: 'q1', questionStem: 'Enunciado de exemplo, comprido de propósito. '.repeat(8), local: { selectedOption: 'B', timestamp: '2026-12-01T12:00:00Z' } } as never]}
         />
       ),
   ],
@@ -317,6 +317,20 @@ describe('HIGIA-15a — entrada, conta, feedback e avisos', () => {
   it('nenhum alvo sem 44 px, em nenhum estado das telas', async () => {
     const acusacoes = await emCadaEstado(reguaDeAlvo);
     expect(acusacoes.length, acusacoes.join('\n')).toBe(0);
+  });
+
+  // Regressão HIGIA-15a: o enunciado do progresso antigo terminava em reticências.
+  it('nenhum texto cortado por classe, em nenhum estado das telas', async () => {
+    const acusacoes = await emCadaEstado((raiz) =>
+      Array.from(raiz.querySelectorAll('[class*="line-clamp-"], [class~="truncate"]')).map((el) => el.getAttribute('class') ?? '')
+    );
+    expect(acusacoes.length, acusacoes.join('\n')).toBe(0);
+  });
+
+  // Regressão HIGIA-15a: o X da recuperação de senha não tinha nome.
+  it('o X da recuperação de senha se chama Fechar', () => {
+    render(<ForgotPasswordModal isOpen onClose={() => undefined} />);
+    expect(screen.getByRole('button', { name: 'Fechar' }).querySelector('svg')).not.toBeNull();
   });
 
   it('nenhuma frase de leitura ou campo abaixo de 16 px, em nenhum estado das telas', async () => {

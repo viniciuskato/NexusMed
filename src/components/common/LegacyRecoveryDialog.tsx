@@ -127,7 +127,7 @@ export const LegacyRecoveryDialog: React.FC<LegacyRecoveryDialogProps> = ({ user
         <ul className="space-y-3">
           {items.map((item) => (
             <li key={item.questionId} className="rounded-xl border border-slate-200 dark:border-[#243452] p-[min(0.75rem,3.75vw)]">
-              <p className={`font-medium text-slate-700 dark:text-slate-200 ${leitura} line-clamp-3`}>
+              <p className={`font-medium text-slate-700 dark:text-slate-200 ${leitura}`}>
                 {item.questionStem ?? 'Uma questão do banco de questões'}
               </p>
               <p className={`mt-1 ${leitura} ${textoSuave}`}>
