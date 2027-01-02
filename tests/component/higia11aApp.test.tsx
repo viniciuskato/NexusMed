@@ -329,7 +329,7 @@ const correcaoChega = (c: Correcao) =>
 
 /** A página inteira, com os atributos; os ids gerados pelo React mudam a cada montagem e não contam. */
 const pagina = () => document.body.innerHTML.replace(/_r_\w+_|«\w+»|:r\w+:/g, 'ID');
-const SEGREDOS = /secret[oa]|Para lembrar|Por que está|Resposta Correta|Distrator|Caderno de Erros<|Sua resposta/i;
+const SEGREDOS = /secret[oa]|Para lembrar|Por que está|Por que a sua|Por que esta|>Resposta correta<|>Resposta incorreta<|Comentário da questão|Explicação de|foi para o seu caderno|Resposta Correta|Distrator|Caderno de Erros<|Sua resposta/i;
 const PROMESSAS = /amanhã|\bvolta\b|\bfila\b|Próxima questão|Questão 1 de/i;
 
 describe('HIGIA-11a — refazer sem ver o gabarito', () => {
@@ -414,7 +414,7 @@ describe('HIGIA-11a — refazer sem ver o gabarito', () => {
     expect(h.recordAnswer).toHaveBeenCalledTimes(1);
     expect(h.recordAnswer.mock.calls[0][0]).toMatchObject({ questionId: 'q-c', selectedOption: 'B' });
     expect(screen.getByText(COMENTARIO)).toBeTruthy();
-    expect(screen.getByText(/Resposta Correta/)).toBeTruthy();
+    expect(screen.getByText('Resposta correta', { exact: true })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(PROMESSAS);
     clicar(botao('Terminar'));
     await caderno();
@@ -435,7 +435,7 @@ describe('HIGIA-11a — "Foi no chute"', () => {
     await confirmar();
     expect(h.recordAnswer).toHaveBeenCalledTimes(1);
     expect(h.recordAnswer.mock.calls[0][0].answerStrategy).toBe('guess');
-    expect(screen.queryByText(/Resposta Correta/) !== null).toBe(letra === 'B');
+    expect(screen.queryByText('Resposta correta', { exact: true }) !== null).toBe(letra === 'B');
     expect(caixa().disabled).toBe(true);
     expect(caixa().checked).toBe(true);
   });

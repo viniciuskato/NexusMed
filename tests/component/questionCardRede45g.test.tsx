@@ -105,10 +105,11 @@ describe('45-G — QuestionCard, revisão do #93', () => {
     await screen.findByText(/Sem conex/); // aviso de rede + tenta de novo
 
     // Sem o gabarito (a carga falhou), nenhum dos dois quadros aparece —
-    // nunca o vermelho ("Mecanismo Negligenciado") por a resposta certa
+    // nunca o vermelho ("Por que a sua está errada") por a resposta certa
     // (isCorrect vindo do hidratado) não ter sido lida ainda.
-    expect(screen.queryByText(/Mecanismo Negligenciado/)).toBeNull();
-    expect(screen.queryByText(/Confirmação Clínica/)).toBeNull();
+    expect(screen.queryByText('Por que a sua está errada', { exact: true })).toBeNull();
+    expect(screen.queryByText('Resposta incorreta', { exact: true })).toBeNull();
+    expect(screen.queryByText('Resposta correta', { exact: true })).toBeNull();
   });
 
   it('item 5: card reaproveitado (sem key, como em SimuladoSession) não herda seleção/resposta/reação da questão anterior quando a leitura da nova falha', async () => {
