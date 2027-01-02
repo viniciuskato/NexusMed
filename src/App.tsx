@@ -27,6 +27,7 @@ import {
   TEXTO_SEM_QUESTOES_DE_RESIDENCIA,
 } from './utils/questoesDeResidencia';
 import { questionMatchesMaterialScope } from './utils/questionMaterials';
+import { esquecerRolagem } from './hooks/useScrollMemory';
 import { jaEntrouNestaAba, marcarEntradaNestaAba } from './utils/navEntrada';
 import { MATERIAIS_NA_TELA } from './config/materiaisNaTela';
 
@@ -163,8 +164,12 @@ function AuthenticatedApp() {
   const [navStateRestored, setNavStateRestored] = useState(false);
   // Escopo de material aplicado às Questões.
   const [scopeCompendiumForQuestions, setScopeCompendiumForQuestions] = useState<string | undefined>(undefined);
-  // 43-C: recorte "Testar o que li" (ids escolhidos no modal).
+  // 43-C: recorte por ids ("Testar o que li" e a questão aberta pela busca ou pelo caderno).
   const [scopeQuestionIdsForQuestions, setScopeQuestionIdsForQuestions] = useState<string[] | undefined>(undefined);
+  // Número da abertura quando o recorte por ids é uma questão aberta; muda a cada abertura.
+  const [aberturaDeQuestao, setAberturaDeQuestao] = useState<number | undefined>(undefined);
+  const aberturasRef = useRef(0);
+  const [idasAQuestoesPeloMenu, setIdasAQuestoesPeloMenu] = useState(0);
   const [isTestarOpen, setIsTestarOpen] = useState(false);
 
   // Deep-link / Context State
@@ -203,6 +208,15 @@ function AuthenticatedApp() {
     'all' | 'unanswered' | 'correct' | 'incorrect' | 'bookmarked' | undefined
   >(undefined);
 
+  // Sai de qualquer recorte (por material ou por ids). Abrir uma questão ou
+  // "Treinar erradas" é saída explícita: senão a questão aberta que não cobre o
+  // material sumia da lista, e os erros ficavam só os daquele material (43-B).
+  const clearQuestionsScope = () => {
+    setScopeCompendiumForQuestions(undefined);
+    setScopeQuestionIdsForQuestions(undefined);
+    setAberturaDeQuestao(undefined);
+  };
+
   const handleSelectView = (view: string) => {
     // P6: quem não é admin não abre as telas de envio (menu escondido; isto cobre atalhos e links).
     if (VIEWS_DE_ENVIO.includes(view) && !canSendRef.current) return;
@@ -214,9 +228,11 @@ function AuthenticatedApp() {
     // material — sem isso, "Questões" no menu continuaria mostrando só as questões
     // do último material aberto, sem o usuário ter pedido esse recorte.
     if (view === 'questions') {
-      setScopeCompendiumForQuestions(undefined);
-      setScopeQuestionIdsForQuestions(undefined);
+      clearQuestionsScope();
       setFilterThemeForQuestions(undefined);
+      // "Só erradas" não sobrevive ao menu, nem com a tela já aberta.
+      setFilterStatusForQuestions(undefined);
+      setIdasAQuestoesPeloMenu((n) => n + 1);
     }
     // PAINEL-2: "Hoje" e "Meu desempenho" não são mais telas; quem os pede cai no Início.
     if (VIEWS_QUE_VIRARAM_O_INICIO.includes(view)) {
@@ -273,9 +289,9 @@ function AuthenticatedApp() {
     setFilterThemeForQuestions(undefined);
     setFilterStatusForQuestions(undefined);
     setScopeCompendiumForQuestions(undefined);
-    // Recorte "Testar o que li" (43-C): escolhido a partir das leituras desta
-    // conta.
+    // Recorte por ids (43-C e questão aberta): escolhido por esta conta.
     setScopeQuestionIdsForQuestions(undefined);
+    setAberturaDeQuestao(undefined);
     // "Continuar lendo" e o aviso de dados antigos são desta conta
     // especificamente — sem isto, a conta B via o card de retomada de
     // leitura e/ou o modal de migração da conta A (achado do revisor e meu,
@@ -438,6 +454,17 @@ function AuthenticatedApp() {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
+  // "Só erradas" vale enquanto a pessoa está na tela de Questões.
+  useEffect(() => {
+    if (activeView !== 'questions') setFilterStatusForQuestions(undefined);
+  }, [activeView]);
+
+  // Abrir uma questão começa do topo, também com Questões já na tela. Em efeito, e não no clique, para
+  // vir depois de o modal de busca devolver o foco.
+  useEffect(() => {
+    if (aberturaDeQuestao !== undefined) window.scrollTo(0, 0);
+  }, [aberturaDeQuestao]);
+
   // Keyboard shortcut for Ctrl+K
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -588,8 +615,7 @@ function AuthenticatedApp() {
     setFilterThemeForQuestions(themeId);
     setFocusQuestionId(undefined);
     // Recorte por tema, nunca herdado de um pack aberto antes.
-    setScopeCompendiumForQuestions(undefined);
-    setScopeQuestionIdsForQuestions(undefined);
+    clearQuestionsScope();
     setActiveView('questions');
   };
 
@@ -603,8 +629,8 @@ function AuthenticatedApp() {
     }
     setFilterThemeForQuestions(undefined);
     setFocusQuestionId(undefined);
+    clearQuestionsScope();
     setScopeCompendiumForQuestions(compendiumId);
-    setScopeQuestionIdsForQuestions(undefined);
     setActiveView('questions');
   };
 
@@ -615,22 +641,21 @@ function AuthenticatedApp() {
     setFilterThemeForQuestions(undefined);
     setFilterStatusForQuestions(undefined);
     setFocusQuestionId(undefined);
-    setScopeCompendiumForQuestions(undefined);
+    clearQuestionsScope();
     setScopeQuestionIdsForQuestions(questionIds);
     setActiveView('questions');
   };
 
-  // Abrir uma questão ou "Treinar erradas" é saída explícita de qualquer
-  // recorte por material: senão a questão focada que não cobre o material
-  // sumia da lista, e os erros ficavam só os daquele material (43-B).
-  const clearQuestionsScope = () => {
-    setScopeCompendiumForQuestions(undefined);
-    setScopeQuestionIdsForQuestions(undefined);
-  };
-
+  // Mostra só a questão aberta, pelo recorte por ids; a lista começa do topo.
   const handleOpenQuestion = (questionId: string) => {
     clearQuestionsScope();
-    setFocusQuestionId(questionId);
+    setFilterThemeForQuestions(undefined);
+    setFilterStatusForQuestions(undefined);
+    setFocusQuestionId(undefined);
+    setScopeQuestionIdsForQuestions([questionId]);
+    aberturasRef.current += 1;
+    setAberturaDeQuestao(aberturasRef.current);
+    esquecerRolagem('questions');
     setActiveView('questions');
   };
 
@@ -807,6 +832,8 @@ function AuthenticatedApp() {
               filterThemeId={filterThemeForQuestions}
               filterCompendiumId={scopeCompendiumForQuestions}
               scopeQuestionIds={scopeQuestionIdsForQuestions}
+              aberturaDeQuestao={aberturaDeQuestao}
+              idasPeloMenu={idasAQuestoesPeloMenu}
               focusQuestionId={focusQuestionId}
               initialStatusFilter={filterStatusForQuestions}
               onClearScope={clearQuestionsScope}
