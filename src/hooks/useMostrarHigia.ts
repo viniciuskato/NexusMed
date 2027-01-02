@@ -14,7 +14,14 @@ const assinar = (ouvinte: () => void) => {
   };
 };
 
-const ler = () => StorageService.getUIState<boolean>(CHAVE, true) !== false;
+// Sem conseguir ler a escolha, vale a de fábrica: ela nunca derruba a tela que a consulta.
+function ler(): boolean {
+  try {
+    return StorageService.getUIState<boolean>(CHAVE, true) !== false;
+  } catch {
+    return true;
+  }
+}
 
 function guardar(mostrar: boolean): void {
   StorageService.setUIState(CHAVE, mostrar);
