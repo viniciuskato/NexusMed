@@ -92,8 +92,10 @@ export class SupabaseAnswersRepository implements AnswersRepository {
   }
 
   /**
-   * Todas as tentativas do usuário, não só a última de cada questão (PAINEL-2): a
-   * evolução semanal do Início conta cada tentativa na semana em que ela foi feita.
+   * Todas as tentativas do usuário, não só a última de cada questão (PAINEL-2), com a
+   * estratégia de cada uma. No Início, o acerto conta a primeira resposta e a evolução
+   * semanal conta cada tentativa na semana em que ela foi feita; a agenda dos erros
+   * (`agendaDeErros`) precisa do histórico todo.
    * Só do servidor, em páginas; a falha sobe para a tela ("sem conexão"). A policy
    * `question_attempts_owner_select` já limita ao dono; o filtro por usuário daqui é
    * um cinto a mais quando o app sabe quem está logado.

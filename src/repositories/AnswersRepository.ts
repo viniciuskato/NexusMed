@@ -10,7 +10,7 @@ import { isSupabaseConfigured } from '../lib/supabaseClient';
 
 export interface AnswersRepository {
   getAnswers(): Promise<Record<string, QuestionAnswerRecord>>;
-  /** Todas as tentativas do usuário (PAINEL-2), mais novas primeiro: a evolução ao longo do tempo precisa de todas, não só da última por questão. */
+  /** Todas as tentativas do usuário (PAINEL-2), mais novas primeiro, com a estratégia de cada uma: o acerto pela primeira resposta, a evolução ao longo do tempo e a agenda dos erros precisam de todas, não só da última por questão. */
   getAttempts(): Promise<QuestionAttemptSummary[]>;
   recordAnswer(record: QuestionAnswerRecord): Promise<QuestionAnswerSubmission>;
   subscribeToCorrection(clientOpId: string, listener: (outcome: QuestionCorrectionOutcome) => void): () => void;
