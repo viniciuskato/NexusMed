@@ -31,7 +31,7 @@ const updateErrorLog = vi.fn(async (item: ErrorLogItem) => {
 vi.mock('../../src/services/storage', () => ({ getStorageUser: () => null }));
 vi.mock('../../src/hooks/useScrollMemory', () => ({ useScrollMemory: vi.fn() }));
 vi.mock('../../src/repositories/AnswersRepository', () => ({
-  answersRepository: { getAnswers: async () => ({ 'q-1': errada('q-1'), 'q-2': errada('q-2') }) },
+  answersRepository: { getAnswers: async () => ({ 'q-1': errada('q-1'), 'q-2': errada('q-2') }), getAttempts: async () => [errada('q-1'), errada('q-2')] },
 }));
 vi.mock('../../src/repositories/ErrorNotebookRepository', () => ({
   errorNotebookRepository: {
@@ -51,6 +51,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const SEM_NOTA = /Nenhuma reflexão registrada ainda/;
+/** A linha de uma questão em "Todos os erros", que vem fechada (HIGIA-11b). */
+const linha = (id: string) =>
+  within(screen.getByRole('region', { name: /^Todos os erros/ })).getByText(`Enunciado ${id}`).closest('li') as HTMLElement;
+const abrirLinha = (id: string) => void fireEvent.click(linha(id).querySelector('button')!);
 async function abrir() {
   cleanup();
   render(
@@ -65,20 +69,17 @@ async function abrir() {
       onUpdate={() => {}}
     />,
   );
-  await screen.findByText('Enunciado q-1');
+  await screen.findByRole('region', { name: /^Todos os erros/ });
+  abrirLinha('q-1');
   await act(async () => void (await new Promise((r) => setTimeout(r, 10))));
 }
 /** O quadro da primeira questão. */
-const quadro = () => {
-  let el: HTMLElement | null = screen.getByText('Enunciado q-1');
-  while (el && !within(el).queryByText('Minhas Anotações de Aprendizado')) el = el.parentElement;
-  return within(el as HTMLElement);
-};
-const contagem = () => screen.getByText('escritas por você').parentElement!.querySelector('p')!.textContent;
+const quadro = () => within(linha('q-1'));
+const contagem = () => screen.getByText('com anotação').parentElement!.querySelector('span')!.textContent;
 const editor = () => quadro().queryByRole('textbox') as HTMLTextAreaElement | null;
 const clicar = (el: HTMLElement) => void fireEvent.click(el);
 async function escrever(texto: string) {
-  clicar(quadro().getByRole('button', { name: /Editar nota|Adicionar reflexão/ }));
+  clicar(quadro().getByRole('button', { name: /^(Editar|Escrever)$/ }));
   fireEvent.change(editor()!, { target: { value: texto } });
   clicar(quadro().getByRole('button', { name: 'Salvar Reflexão' }));
   await act(async () => void (await new Promise((r) => setTimeout(r, 10))));
@@ -108,7 +109,7 @@ describe('HIGIA-11a — a anotação não some quando a pessoa refaz e erra de n
     guardadas = [entrada('novo', 'q-1', ''), entrada('velho', 'q-1', 'Rever a dose'), entrada('outra', 'q-2', '')];
     await abrir();
     expect(quadro().getByText('Rever a dose')).toBeTruthy();
-    expect(quadro().getByRole('button', { name: 'Editar nota' })).toBeTruthy();
+    expect(quadro().getByRole('button', { name: 'Editar' })).toBeTruthy();
     expect(contagem()).toBe('1');
     expect(await exportadas()).toEqual(['Rever a dose']);
   });
@@ -116,7 +117,7 @@ describe('HIGIA-11a — a anotação não some quando a pessoa refaz e erra de n
   it('A2. editar grava uma vez, na entrada mais recente; recarregado, aparece o novo', async () => {
     guardadas = [entrada('novo', 'q-1', ''), entrada('velho', 'q-1', 'Antiga')];
     await abrir();
-    clicar(quadro().getByRole('button', { name: 'Editar nota' }));
+    clicar(quadro().getByRole('button', { name: 'Editar' }));
     expect(editor()!.value).toBe('Antiga');
     clicar(quadro().getByRole('button', { name: 'Cancelar' }));
     await escrever('  Nova  ');
@@ -155,6 +156,7 @@ describe('HIGIA-11a — a anotação não some quando a pessoa refaz e erra de n
     await abrir();
     expect(quadro().getByText('Segunda')).toBeTruthy();
     expect(screen.queryByText('Primeira')).toBeNull();
+    abrirLinha('q-2');
     expect(screen.getAllByText(SEM_NOTA)).toHaveLength(1);
     expect(contagem()).toBe('1');
     expect(await exportadas()).toEqual(['Segunda']);

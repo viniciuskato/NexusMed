@@ -129,7 +129,7 @@ const review = (isCorrect: boolean): QuestionReviewResult =>
 vi.mock('../../src/repositories/AnswersRepository', () => ({
   answersRepository: {
     getAnswers: () => h.getAnswers(),
-    getAttempts: async () => [],
+    getAttempts: async () => Object.values(h.respostas),
     recordAnswer: (...a: unknown[]) => h.recordAnswer(...a),
     subscribeToCorrection: (id: string, ouvinte: (c: unknown) => void) => {
       h.ouvintesDaCorrecao.set(id, ouvinte);
@@ -241,13 +241,14 @@ const inicio = () => screen.findByRole('heading', { name: 'Início', level: 1 })
 const caderno = () => screen.findByRole('heading', { name: 'Caderno de erros', level: 1 });
 const banco = () => screen.findByRole('heading', { name: 'Banco de Questões Médicas' });
 const naTela = () => screen.queryByText('Refazer questão') !== null;
-const enunciados = () => screen.queryAllByText(/^Enunciado /).map((e) => e.textContent);
+// HIGIA-11b: no caderno, a mesma questão está em "Para revisar hoje" e em "Todos os erros".
+const enunciados = () => [...new Set(screen.queryAllByText(/^Enunciado /).map((e) => e.textContent))];
 
 async function irAoCaderno() {
   await inicio();
   clicar(await screen.findByRole('button', { name: 'Abrir caderno de erros' }));
   await caderno();
-  await screen.findByText('Enunciado cetose');
+  await screen.findAllByText('Enunciado cetose');
   await assentar();
 }
 async function abrirCaderno() {
@@ -255,11 +256,13 @@ async function abrirCaderno() {
   await irAoCaderno();
   return r;
 }
-/** O quadro daquela questão no caderno. */
+/** A linha daquela questão em "Todos os erros", aberta (HIGIA-11b: ela vem fechada). */
 const noCaderno = (enunciado: string) => {
-  let el: HTMLElement | null = screen.getByText(enunciado);
-  while (el && !within(el).queryByRole('button', { name: /^Refazer/ })) el = el.parentElement;
-  return within(el as HTMLElement);
+  const todos = within(screen.getByRole('region', { name: /^Todos os erros/ }));
+  const linha = todos.getAllByText(enunciado)[0].closest('li') as HTMLElement;
+  const abrir = linha.querySelector('button')!;
+  if (abrir.getAttribute('aria-expanded') !== 'true') clicar(abrir);
+  return within(linha);
 };
 const botaoRefazer = (enunciado: string) =>
   noCaderno(enunciado).getByRole('button', { name: /^Refazer/ }) as HTMLButtonElement;
@@ -267,8 +270,10 @@ function zerar() {
   for (const f of [h.getAnswers, h.getQuestionReview, h.getMyReaction, h.recordAnswer, h.refresh, scrollTo]) f.mockClear();
 }
 async function refazer(enunciado = 'Enunciado cetose') {
+  const b = botaoRefazer(enunciado);
+  await assentar();
   zerar();
-  clicar(botaoRefazer(enunciado));
+  clicar(b);
   await screen.findByText('Alternativa A');
   await screen.findByText(enunciado);
   await assentar();
@@ -512,14 +517,14 @@ describe('HIGIA-11a — cada abertura começa do zero', () => {
       expect([riscadas(), marcadas(), caixa().checked]).toEqual([['D'], ['B'], true]);
       clicar(botao('Voltar ao caderno'));
       await caderno();
-      await screen.findByText(proxima);
+      await screen.findAllByText(proxima);
       await refazer(proxima);
       expect(enunciados()).toEqual([proxima]);
       expect([riscadas(), marcadas(), caixa().checked]).toEqual([[], [], false]);
       expect(h.recordAnswer).toHaveBeenCalledTimes(0);
       clicar(botao('Voltar ao caderno'));
       await caderno();
-      await screen.findByText('Enunciado cetose');
+      await screen.findAllByText('Enunciado cetose');
     }
   });
 });
@@ -594,9 +599,9 @@ describe('HIGIA-11a — resposta ainda por corrigir', () => {
 
     clicar(botao('Terminar'));
     await caderno();
-    await screen.findByText('Enunciado cetose');
-    expect(screen.getAllByText(FRASE)).toHaveLength(1);
+    await screen.findAllByText('Enunciado cetose');
     expect(noCaderno('Enunciado cetose').getByText(FRASE)).toBeTruthy();
+    expect(screen.getAllByText(FRASE)).toHaveLength(1);
     expect(botaoRefazer('Enunciado cetose').disabled).toBe(true);
     expect(botaoRefazer('Enunciado edema').disabled).toBe(false);
     clicar(botaoRefazer('Enunciado cetose'));
@@ -613,7 +618,7 @@ describe('HIGIA-11a — resposta ainda por corrigir', () => {
     await refazerSemRede();
     clicar(botao('Terminar'));
     await caderno();
-    await screen.findByText('Enunciado cetose');
+    await screen.findAllByText('Enunciado cetose');
     h.respostas = { ...h.respostas, 'q-c': { ...errada('q-c', 'B'), isCorrect: true } };
     await filaMuda([naFila('q-c', 'synced')]);
     expect(enunciados()).toEqual(['Enunciado edema']);
@@ -623,7 +628,7 @@ describe('HIGIA-11a — resposta ainda por corrigir', () => {
     await refazerSemRede();
     clicar(botao('Terminar'));
     await caderno();
-    await screen.findByText('Enunciado cetose');
+    await screen.findAllByText('Enunciado cetose');
     await filaMuda([naFila('q-c', 'failed', { kind: 'auth', message: '' })]);
     expect(botaoRefazer('Enunciado cetose').disabled).toBe(true);
     await filaMuda([naFila('q-c', 'failed', { kind: 'validation', message: '' })]);
@@ -687,7 +692,7 @@ describe('HIGIA-11a — navegação', () => {
     clicar(option('B'));
     clicar(botao('Voltar ao caderno'));
     await caderno();
-    await screen.findByText('Enunciado cetose');
+    await screen.findAllByText('Enunciado cetose');
     expect(enunciados()).toEqual(antes);
     expect(h.refresh).toHaveBeenCalledTimes(0);
   });
@@ -752,7 +757,7 @@ describe('HIGIA-11a — navegação', () => {
     await assentar();
     await voltarDoNavegador();
     await caderno();
-    await screen.findByText('Enunciado cetose');
+    await screen.findAllByText('Enunciado cetose');
 
     await refazer();
     clicar(option('B'));

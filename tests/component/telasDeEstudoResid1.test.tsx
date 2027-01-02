@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ErrorLogItem, Question, QuestionAnswerRecord } from '../../src/types';
 
 // RESID-1 (D-14) — as contas das telas de estudo olham só as questões de residência, e sem nenhuma
@@ -177,7 +177,7 @@ describe('Início (RESID-1)', () => {
 
   it('carga ainda sem dados do servidor: não afirma que não há questão nem número nenhum', async () => {
     renderInicio({ questions: [], dadosProntos: false });
-    await waitFor(() => expect(getAnswers).toHaveBeenCalled());
+    await waitFor(() => expect(getAttempts).toHaveBeenCalled());
     expect(screen.queryByText(TEXTO_VAZIO)).toBeNull();
     expect(screen.queryByText('Nenhuma questão respondida ainda')).toBeNull();
     expect(document.getElementById('painel-erros-total')).toBeNull();
@@ -199,11 +199,14 @@ describe('Caderno de Erros (RESID-1)', () => {
         onUpdate={vi.fn()}
       />
     );
+    // HIGIA-11b: o gabarito só é pedido ao abrir o erro.
+    fireEvent.click((await screen.findByText('Enunciado r2')).closest('button') as HTMLElement);
     await waitFor(() => expect(getQuestionReview).toHaveBeenCalledWith('r2'));
     expect(getQuestionReview).toHaveBeenCalledTimes(1);
     expect(getQuestionReview).not.toHaveBeenCalledWith('e1');
     expect(getQuestionReview).not.toHaveBeenCalledWith('a1');
     expect(await screen.findByText('Enunciado r2', { exact: false })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Todos os erros · 1' })).toBeTruthy();
     expect(screen.queryByText('Enunciado e1', { exact: false })).toBeNull();
     expect(screen.queryByText('Enunciado a1', { exact: false })).toBeNull();
   });

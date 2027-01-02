@@ -413,7 +413,7 @@ describe('Início — 5. Atalhos', () => {
 
 describe('Início — carga que falha ou que ainda não veio (D-2)', () => {
   it('sem conexão: o aviso aparece e nenhum bloco afirma número, nem "0"', async () => {
-    getAnswers.mockRejectedValue(new TypeError('Failed to fetch'));
+    getAttempts.mockRejectedValue(new TypeError('Failed to fetch'));
     renderInicio();
     expect(await screen.findByText('Sem conexão.')).toBeTruthy();
     const texto = document.getElementById('painel-view')?.textContent ?? '';
