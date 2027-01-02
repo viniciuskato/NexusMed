@@ -244,6 +244,8 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   setStorageUser('user-a');
+  // HIGIA-10b: desligada, o botão do Início abre o caderno sem filtro, que é o que estes casos medem.
+  localStorage.setItem('synapse_user-a_ui_mostrar_higia_v1', 'false');
   Object.assign(h, {
     questions: [], tentativas: [], caderno: [], envio: {}, atraso: 0, marcadaAntes: 'A', pronto: true,
     semLeitura: false, ops: [],
