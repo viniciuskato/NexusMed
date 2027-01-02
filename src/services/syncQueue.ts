@@ -139,6 +139,8 @@ const listeners = new Map<string, Set<() => void>>();
 const knownUserIds = new Set<string>();
 const enqueueVersions = new Map<string, number>();
 let periodicTimerStarted = false;
+/** Conta ativa no aparelho, pelo último `onActiveUserChanged`; `undefined` antes do primeiro. */
+let contaAtiva: string | null | undefined;
 
 // ----------------------------------------------------------------------------
 // Alvo das operações (45-E, AUD-19). Operação de um alvo nunca chega ao
@@ -946,12 +948,18 @@ export function subscribe(userId: string, listener: () => void): () => void {
   return () => listeners.get(userId)?.delete(listener);
 }
 
+/** Em que conta o aparelho está gravando agora (ver `onActiveUserChanged`). */
+export function contaDoAparelho(): string | null | undefined {
+  return contaAtiva;
+}
+
 /**
  * Chamado pelo StorageService a cada troca de usuário ativo (login, logout,
  * troca de conta). Nunca envia a fila de um usuário sob a sessão de outro —
  * só dispara reconciliação para o UID que acabou de ficar ativo.
  */
 export function onActiveUserChanged(userId: string | null): void {
+  contaAtiva = userId;
   if (userId) {
     knownUserIds.add(userId);
     // Falha de sessão (`auth`) não é da operação: é o token que venceu. Ao

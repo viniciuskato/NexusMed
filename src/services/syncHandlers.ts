@@ -9,7 +9,7 @@
 
 import { exigirLinhaAtualizada } from '../repositories/linhaAtualizada';
 import { supabase } from '../lib/supabaseClient';
-import { registerHandler } from './syncQueue';
+import { contaDoAparelho, registerHandler } from './syncQueue';
 import { supabaseFlashcardsRepository } from '../repositories/SupabaseFlashcardsRepository';
 import { StorageService } from './storage';
 import { QuestionAnswerRecord, ErrorLogItem, SimuladoSessionData, QuestionReactionValue, UserFeedback, Flashcard } from '../types';
@@ -178,18 +178,21 @@ async function lancarErro(error: { code?: string }, dono: string): Promise<never
 
 /**
  * Antes de gravar no aparelho o que o servidor devolveu: ele grava na área da
- * conta ativa. Não lança, porque a operação já foi aceita e reenviar a nota
- * daria conflito — sem a certeza, só a gravação local é pulada. Quem chama grava
- * logo em seguida, sem outra espera no meio: o que foi lido da fila ou do
- * aparelho antes desta consulta pode ter mudado durante ela.
+ * conta ativa, que precisa ser a do dono, além da sessão. "Sair" sem rede deixa
+ * a sessão e tira a conta do aparelho, e o dado iria para a área sem dono. Não
+ * lança, porque a operação já foi aceita e reenviar a nota daria conflito — sem
+ * a certeza, só a gravação local é pulada. Quem chama grava logo em seguida, sem
+ * outra espera no meio: o que foi lido da fila ou do aparelho antes desta
+ * consulta pode ter mudado durante ela.
  */
 async function aindaEDoDono(dono: string): Promise<boolean> {
   try {
     await exigirDono(dono);
-    return true;
   } catch {
     return false;
   }
+  const ativa = contaDoAparelho();
+  return ativa === undefined || ativa === dono;
 }
 
 let registered = false;
@@ -346,8 +349,10 @@ export function registerSyncHandlers(): void {
       }
 
       const { data: userData, error: userErr } = await supabase.auth.getUser();
-      if (userErr) throw userErr;
+      // A conta antes do erro: sem sessão o `getUser` devolve um erro que a fila
+      // não reconhece como falha de sessão.
       await exigirDono(userId);
+      if (userErr) throw userErr;
       const { error } = await supabase.from('bookmarks').insert({ user_id: userData.user?.id, [column]: payload.id });
       // Corrida real entre duas chamadas concorrentes: a segunda pode
       // colidir com o índice único mesmo depois do SELECT não encontrar
@@ -592,8 +597,8 @@ export function registerSyncHandlers(): void {
       return null;
     }
     const { data: userData, error: userErr } = await supabase.auth.getUser();
-    if (userErr) throw userErr;
     await exigirDono(userId);
+    if (userErr) throw userErr;
     const { error } = await supabase
       .from('question_reactions')
       .upsert(

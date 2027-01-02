@@ -30,6 +30,10 @@ const servidor = vi.hoisted(() => ({
   consultas: 0,
   /** Roda uma vez, na próxima consulta da sessão, já com a resposta pronta. */
   aoConsultar: null as null | (() => void),
+  /** A sessão foi encerrada no servidor ("Sair" em outro aparelho): `getUser` descobre. */
+  revogada: false,
+  /** `getUser` não alcança o servidor. */
+  usuarioSemRede: false,
   /** Roda quando uma leitura (tabela ou `getUser`) já tem a resposta pronta. */
   aoLer: null as null | ((alvo: string) => void),
   /** Roda quando uma gravação (RPC ou tabela) já saiu. */
@@ -50,7 +54,9 @@ const correcao = vi.hoisted(() => ({
   references: [],
 }));
 
-vi.mock('../../src/lib/supabaseClient', () => {
+vi.mock('../../src/lib/supabaseClient', async () => {
+  // Os erros que o `getUser` de verdade devolve, da própria biblioteca.
+  const { AuthRetryableFetchError, AuthSessionMissingError } = await import('@supabase/auth-js');
   const falhaDeRede = () => new TypeError('Failed to fetch');
   const sessaoAgora = () => {
     if (servidor.leitura === 'lanca') throw falhaDeRede();
@@ -72,7 +78,13 @@ vi.mock('../../src/lib/supabaseClient', () => {
     return resposta;
   };
   const getUser = async () => {
-    const resposta = { data: { user: servidor.sessao ? { id: servidor.sessao } : null }, error: null };
+    // Como a biblioteca: ao ver que a sessão acabou no servidor, ela a apaga daqui.
+    if (servidor.revogada) servidor.sessao = null;
+    const resposta = servidor.usuarioSemRede
+      ? { data: { user: null }, error: new AuthRetryableFetchError('Failed to fetch', 0) }
+      : servidor.sessao
+        ? { data: { user: { id: servidor.sessao } }, error: null }
+        : { data: { user: null }, error: new AuthSessionMissingError() };
     servidor.aoLer?.('getUser');
     return resposta;
   };
@@ -188,6 +200,8 @@ beforeEach(() => {
     soltar: null,
     consultas: 0,
     aoConsultar: null,
+    revogada: false,
+    usuarioSemRede: false,
     aoLer: null,
     aoGravar: null,
     linhas: { question_options: { id: 'opcao-1', question_id: 'q1', letter: 'A' }, simulations: { score: 100 } },
@@ -492,6 +506,89 @@ describe('HIGIA-16a R10 — com a sessão de outra conta nada é gravado', () =>
       expect(opDe(app, op.id)).toMatchObject({ state: 'failed', lastError: { kind: 'auth' } });
     }
   });
+
+  const COM_GET_USER: [string, string, Record<string, unknown>][] = [
+    ['favorito', 'bookmark_set', { type: 'questions', id: 'q1', desired: true }],
+    ['reação', 'reaction_set', { questionId: 'q1', reaction: 'up' }],
+  ];
+
+  it.each(COM_GET_USER)(
+    '2 (correção). %s com a sessão encerrada no servidor: `auth`, e sobe na hora em que a dona entra',
+    async (_nome, categoria, payload) => {
+      const app = await abrir();
+      servidor.revogada = true;
+      const op = app.sq.enqueue(A, categoria, payload);
+      await assentar();
+
+      expect(servidor.gravacoes).toEqual([]);
+      expect(opDe(app, op.id)).toMatchObject({ state: 'failed', attempts: 1, lastError: { kind: 'auth' } });
+
+      servidor.revogada = false;
+      trocarPara(app, A);
+      await assentar();
+
+      expect(servidor.gravacoes).toHaveLength(1);
+      expect(servidor.gravacoes[0].uid).toBe(A);
+      expect(opDe(app, op.id)).toMatchObject({ state: 'synced', clientOpId: op.clientOpId });
+      expect(Date.now()).toBe(T0);
+    }
+  );
+
+  it.each(COM_GET_USER)('2 (correção). %s com o `getUser` sem rede: pendente, `network`, 0 gravação', async (_nome, categoria, payload) => {
+    const app = await abrir();
+    servidor.usuarioSemRede = true;
+    const op = app.sq.enqueue(A, categoria, payload);
+    await assentar();
+
+    expect(servidor.gravacoes).toEqual([]);
+    expect(opDe(app, op.id)).toMatchObject({ state: 'pending', attempts: 1, lastError: { kind: 'network' } });
+  });
+
+  it('2 (correção). simulado aceito e a conta muda antes da leitura da nota: `auth`, e a dona reenvia na volta', async () => {
+    const app = await abrir();
+    // Para a outra conta a sessão do simulado não existe.
+    aoGravar('save_simulado_session', () => {
+      servidor.erroLeitura.simulations = { code: 'PGRST116', message: 'Cannot coerce the result to a single JSON object' };
+      trocarPara(app, B);
+    });
+    const op = app.sq.enqueue(A, 'simulado_save', simulado);
+    await assentar();
+
+    expect(opDe(app, op.id)).toMatchObject({ state: 'failed', attempts: 1, lastError: { kind: 'auth' } });
+    expect(app.StorageService.getSimulados()).toEqual([]);
+
+    servidor.erroLeitura = {};
+    servidor.gravacoes = [];
+    trocarPara(app, A);
+    await assentar();
+
+    expect(servidor.gravacoes.map((g) => [g.alvo, g.uid])).toEqual([['save_simulado_session', A]]);
+    expect(opDe(app, op.id)).toMatchObject({ state: 'synced', result: { score: 100, correctCount: 1, totalCount: 1 } });
+  });
+
+  it.each<[string, string, string, Record<string, unknown>]>([
+    ['resposta', 'submit_question_attempt', 'question_attempt', { ...resposta('q1', 'A') }],
+    ['nota', 'upsert_note', 'note_upsert', nota],
+    ['simulado', 'select:simulations', 'simulado_save', simulado],
+  ])(
+    '2 (correção). %s aceita depois de um "sair" que não derrubou a sessão: nada vai para a área sem dono',
+    async (_nome, quando, categoria, payload) => {
+      const app = await abrir();
+      if (categoria === 'note_upsert') Object.assign(servidor.linhas, destino);
+      // "Sair" sem rede: a sessão fica, e o aparelho já não tem conta ativa.
+      const sair = () => app.setStorageUser(null);
+      if (quando === 'select:simulations') aoLer('simulations', sair);
+      else aoGravar(quando, sair);
+      const op = app.sq.enqueue(A, categoria, payload);
+      await assentar();
+
+      expect(servidor.sessao).toBe(A);
+      expect(opDe(app, op.id).state).toBe('synced');
+      expect(app.StorageService.getNotes()).toEqual({});
+      expect(app.StorageService.getAnswers()).toEqual({});
+      expect(app.StorageService.getSimulados()).toEqual([]);
+    }
+  );
 
   it.each(['erro', 'lanca'] as const)(
     '2b. a conferência falha (%s) depois da leitura do favorito: pendente por rede, 0 gravação',
