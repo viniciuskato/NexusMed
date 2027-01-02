@@ -165,12 +165,11 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
       const voltar = voltarRef.current!;
       const titulo = origemRef.current!;
       const acoes = acoesRef.current!;
-      const fimDoTitulo = titulo.offsetTop + titulo.offsetHeight;
-      let recuo = 0;
-      if (acoes.offsetTop >= fimDoTitulo) {
-        const linha = voltar.offsetTop >= fimDoTitulo ? Math.min(voltar.offsetTop, acoes.offsetTop) : acoes.offsetTop;
-        recuo = linha - parseFloat(getComputedStyle(barra).paddingTop);
-      }
+      // Só quando "voltar" desceu para baixo do título (o arranjo da tela estreita com letra grande).
+      const recuo =
+        voltar.offsetTop >= titulo.offsetTop + titulo.offsetHeight
+          ? Math.min(voltar.offsetTop, acoes.offsetTop) - parseFloat(getComputedStyle(barra).paddingTop)
+          : 0;
       barra.style.top = recuo > 0 ? `calc(var(--app-header-height, 0px) - ${recuo}px)` : '';
     };
     const observador = new ResizeObserver(ajustar);
