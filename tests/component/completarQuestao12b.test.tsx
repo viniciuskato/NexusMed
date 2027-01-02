@@ -352,7 +352,7 @@ describe('tela de completar', () => {
     expect(screen.queryByText('Questão publicada — visível para estudantes agora.')).toBeNull();
   });
 
-  it.each([
+  it.each<[string, Partial<Question>]>([
     ['outra aba salvou', { generalCommentary: 'Comentário da outra aba.' }],
     ['só as etiquetas mudaram', { tags: ['Outra'] }],
     ['outra aba publicou', { publicationStatus: 'published' as const, generalCommentary: 'Comentário da outra aba.' }],
