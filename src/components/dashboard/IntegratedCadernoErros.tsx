@@ -24,6 +24,7 @@ import {
 } from '../../types';
 import { answersRepository } from '../../repositories/AnswersRepository';
 import { errorNotebookRepository } from '../../repositories/ErrorNotebookRepository';
+import { aoAceitarMotivo } from '../../repositories/SupabaseErrorNotebookRepository';
 import { ExportCadernoModal } from './ExportCadernoModal';
 import { parseInline } from '../common/SafeMarkdown';
 import { useServerLoad } from '../../hooks/useServerLoad';
@@ -177,6 +178,18 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   const pronto = lidoDoServidor !== null && dadosProntos;
   const { respostas, tentativas, caderno } = (pronto && lidoDoServidor) || NADA_LIDO;
 
+  // Motivo aceito com o caderno na tela, inclusive o dito na questão e ainda em curso quando ele abriu (HIGIA-12a).
+  useEffect(
+    () =>
+      aoAceitarMotivo((entradaId, informedReason) =>
+        setLido(
+          (prev) =>
+            prev && { ...prev, caderno: prev.caderno.map((l) => (l.id === entradaId ? { ...l, informedReason } : l)) }
+        )
+      ),
+    []
+  );
+
   // A correção chegou: a questão muda de situação, aqui e no resto do app.
   const respostasNaFila = useRespostasNaFila(userId, () => {
     void reload();
@@ -219,6 +232,13 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
     const log = errorLogsByQuestion[questionId];
     return log ? log.informedReason ?? 'nao_informado' : null;
   };
+  // O erro aberto que cabia no filtro de motivo fica à vista enquanto aberto, mesmo que o motivo mude; fechar ou
+  // trocar de filtro o solta.
+  const cabeNoMotivo = (questionId: string) => !motivoFiltrado || motivoDe(questionId) === motivoFiltrado;
+  const abertoNoFiltro = JSON.stringify([aberto, motivoFiltrado]);
+  const [segurado, setSegurado] = useState('');
+  const seguraAberto = aberto !== null && (cabeNoMotivo(aberto) || segurado === abertoNoFiltro);
+  if (segurado !== (seguraAberto ? abertoNoFiltro : '')) setSegurado(seguraAberto ? abertoNoFiltro : '');
   const termos = termosDaBusca(searchQuery);
   const filtrosLigados = [
     termos.length > 0,
@@ -229,7 +249,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   const errosFiltrados = erros.filter(({ item, question }) => {
     if (selectedStatus !== 'all' && (item.situacao === 'dominada') !== (selectedStatus === 'resolved')) return false;
     if (selectedDiscipline !== 'all' && question.disciplineId !== selectedDiscipline) return false;
-    if (motivoFiltrado && motivoDe(question.id) !== motivoFiltrado) return false;
+    if (!cabeNoMotivo(question.id) && !(seguraAberto && question.id === aberto)) return false;
     return casaComABusca(
       [question.questionStem, question.clinicalVignette, question.highYieldSummary || '', question.institution],
       termos
@@ -524,7 +544,10 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
             )}
 
             {errosFiltrados.length === 0 ? (
-              <TextoSuave>Nenhum erro com esses filtros. Troque a disciplina, a situação ou a busca.</TextoSuave>
+              <TextoSuave>
+                Nenhum erro com esses filtros. Troque a disciplina, a situação{motivoFiltrado ? ', o motivo' : ''} ou a
+                busca.
+              </TextoSuave>
             ) : (
               <ul>
                 {errosFiltrados.map(({ item, question }) => {

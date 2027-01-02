@@ -746,8 +746,10 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       : acerto?.questionId === question.id
         ? acerto.fala
         : null;
-  // "Por que você errou?" (HIGIA-12a): no erro desta visita, e nunca com o simulado terminado.
-  const perguntaOMotivo = showsMarks && !isCorrect && !isClosed && agora?.questionId === question.id;
+  // "Por que você errou?" (HIGIA-12a): no erro desta visita, e nunca com o simulado terminado. Com o gabarito mudado
+  // depois da resposta, este erro não tem entrada no caderno: o toque trocaria o motivo de um erro antigo.
+  const perguntaOMotivo =
+    showsMarks && !isCorrect && !isClosed && !keyChanged && agora?.questionId === question.id;
 
   return (
     // Hover apenas ativa atalhos de teclado opcionais (ver useEffect acima);

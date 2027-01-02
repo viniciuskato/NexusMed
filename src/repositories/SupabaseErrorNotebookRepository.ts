@@ -44,8 +44,21 @@ interface ErrorNotebookRow {
   correct_option_id: string;
 }
 
+// O motivo que o servidor aceitou nesta aba (HIGIA-12a), dito em qualquer tela: a leitura pedida antes do aceite
+// ainda traz o valor velho e não o cobre; quem já está com a lista na tela é avisado.
+type OuvinteDoMotivo = (entradaId: string, informedReason: MotivoDoErro | null) => void;
+let aceites = 0;
+const aceitos = new Map<string, { ordem: number; informedReason: MotivoDoErro | null }>();
+const ouvintes = new Set<OuvinteDoMotivo>();
+
+export function aoAceitarMotivo(ouvinte: OuvinteDoMotivo): () => void {
+  ouvintes.add(ouvinte);
+  return () => void ouvintes.delete(ouvinte);
+}
+
 export class SupabaseErrorNotebookRepository implements ErrorNotebookRepository {
   async getErrorLogs(): Promise<ErrorLogItem[]> {
+    const aceitesAoPedir = aceites;
     // Leitura completa (45-C): com o corte em 1000 linhas, o caderno perdia
     // os erros mais antigos sem aviso.
     const rows = await fetchAllRows<ErrorNotebookRow>((from, to) =>
@@ -68,6 +81,11 @@ export class SupabaseErrorNotebookRepository implements ErrorNotebookRepository 
 
     const letterById = new Map(options.map((o) => [o.id, o.letter]));
 
+    const motivoDe = (r: ErrorNotebookRow) => {
+      const aceito = aceitos.get(r.id);
+      return aceito && aceito.ordem > aceitesAoPedir ? aceito.informedReason : r.informed_reason ?? null;
+    };
+
     return rows.map((r) => ({
       id: r.id,
       questionId: r.question_id,
@@ -77,7 +95,7 @@ export class SupabaseErrorNotebookRepository implements ErrorNotebookRepository 
       errorReason: r.error_reason,
       userNotes: r.user_notes,
       resolved: r.resolved,
-      informedReason: r.informed_reason ?? null,
+      informedReason: motivoDe(r),
     }));
   }
 
@@ -92,13 +110,16 @@ export class SupabaseErrorNotebookRepository implements ErrorNotebookRepository 
       .limit(1);
     if (ultima.error) throw ultima.error;
     exigirLinhaAtualizada(ultima.data, 'Caderno de erros');
+    const entradaId: string = ultima.data![0].id;
     const { data, error } = await supabase
       .from('error_notebook')
       .update({ informed_reason: informedReason })
-      .eq('id', ultima.data![0].id)
+      .eq('id', entradaId)
       .select('id');
     if (error) throw error;
     exigirLinhaAtualizada(data, 'Caderno de erros');
+    aceitos.set(entradaId, { ordem: ++aceites, informedReason });
+    ouvintes.forEach((ouvinte) => ouvinte(entradaId, informedReason));
   }
 
   async updateErrorLog(errorItem: ErrorLogItem): Promise<void> {

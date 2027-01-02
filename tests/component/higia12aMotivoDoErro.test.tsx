@@ -868,7 +868,8 @@ describe('HIGIA-12a — o motivo dito na questão chega ao caderno aberto antes 
 describe('HIGIA-12a — com um filtro de motivo ligado', () => {
   const doFiltro = (nome: string) => within(screen.getByRole('group', { name: 'Motivo' })).getByRole('button', { name: nome });
   const fechar = async () => {
-    fireEvent.click(todos().getByRole('button', { expanded: true }));
+    // "Por motivo" abre também o painel de filtros, e "Filtrar" diz que está aberto: a linha é a que está num item.
+    fireEvent.click(todos().getAllByRole('button', { expanded: true }).find((b) => b.closest('li'))!);
     await assentar();
   };
   const naTela = () =>
@@ -900,12 +901,14 @@ describe('HIGIA-12a — com um filtro de motivo ligado', () => {
     expect(naTela()).toEqual(fechada);
   });
 
-  it('erro fechado que não cabe no filtro fica fora', async () => {
-    await filtradoCom('Não informado', 'q3');
-    await tocar('Confundi', 'Motivo: não informado');
-    await fechar();
+  it('erro fechado, ou já aberto quando o filtro é ligado, sem caber nele fica fora', async () => {
+    seteQuestoes();
+    await abrirCaderno();
+    await abrirErro('q2');
+    fireEvent.click(linhaPorMotivo('Não informado')!);
+    await assentar();
 
-    expect(naTela()).toEqual(['q4', 'q5', 'q6']);
+    expect(naTela()).toEqual(['q3', 'q4', 'q5', 'q6']);
   });
 
   it('trocar de filtro tira o aberto que não cabe, e voltar ao filtro de antes não o traz', async () => {
