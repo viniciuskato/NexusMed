@@ -172,7 +172,7 @@ describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
     expect(copiado).not.toMatch(/causa|lacuna|pegadinha/i);
     expect(copiado).not.toMatch(PROIBIDO);
     const data = new Date().toLocaleDateString('pt-BR');
-    expect(copiado.startsWith(`# Meus erros — NexusMed\n*${data}*\n\n`)).toBe(true);
+    expect(copiado.startsWith(`# Meus erros — Hígia\n*${data}*\n\n`)).toBe(true);
     expect(copiado).toContain('- **Minha anotação:** Rever a dose\n');
     expect(copiado).toContain('- **Para lembrar:** Fato um\n');
   });

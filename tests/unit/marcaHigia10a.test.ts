@@ -3,6 +3,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { newCompendiumFormState } from '../../src/utils/compendiumForm';
 import { getSupabaseAuthErrorMessage } from '../../src/utils/supabaseAuthErrors';
+import { resolverLigacoesDoArquivo } from '../../src/utils/questionsImport';
+import type { Compendium } from '../../src/types';
 
 // HIGIA-10a: aba, atalho do celular, prévia de link, privacidade, mensagens de entrada e autor
 // sugerido dizem "Hígia". Endereços, cores e nomes dos ícones não mudam, para quem já instalou.
@@ -52,6 +54,16 @@ describe('HIGIA-10a — nome fora das telas React', () => {
     expect(getSupabaseAuthErrorMessage({ code: 'provider_email_needs_verification' })).toBe(
       'Sua conta do Google usa um e-mail que ainda precisa ser verificado antes de ser vinculado à Hígia. Verifique o e-mail associado à sua conta Google e tente novamente.',
     );
+  });
+
+  it('importar com título repetido em dois materiais avisa em nome da Hígia', () => {
+    const repetidos = [
+      { id: 'a', title: 'DPOC' },
+      { id: 'b', title: 'DPOC' },
+    ] as Compendium[];
+    expect(resolverLigacoesDoArquivo([{ title: 'DPOC', sectionTitle: null }], repetidos).erros).toEqual([
+      'O título "DPOC" pertence a mais de um material: a Hígia não sabe qual é.',
+    ]);
   });
 
   it('material novo sugere o autor "Equipe Editorial Hígia"', () => {

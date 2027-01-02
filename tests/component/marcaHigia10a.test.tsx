@@ -155,6 +155,12 @@ describe('HIGIA-10a — nome e rosto da Hígia', () => {
     );
   });
 
+  it('aguardando aprovação: o rosto no lugar da letra "N"', () => {
+    render(<AwaitingApprovalView />);
+    confereRosto();
+    expect(screen.queryByText('N', { exact: true })).toBeNull();
+  });
+
   it('conta bloqueada: frase da Hígia', () => {
     render(<BlockedAccountView />);
     confereFrase('Este perfil não tem acesso à Hígia no momento.');

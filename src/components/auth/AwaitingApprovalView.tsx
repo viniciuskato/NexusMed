@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, ShieldCheck, Mail, CheckCircle2, LogOut, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { Logo } from '../common/Logo';
 
 interface AwaitingApprovalViewProps {
   onReturnToLogin?: () => void;
@@ -28,9 +29,7 @@ export const AwaitingApprovalView: React.FC<AwaitingApprovalViewProps> = ({ onRe
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 transition-colors">
       <div className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 elev-xl p-6 sm:p-8 space-y-6 text-center">
         {/* Brand Icon */}
-        <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-tr from-teal-600 to-cyan-500 text-white flex items-center justify-center text-2xl font-serif-reading font-bold elev-md shadow-teal-600/30">
-          N
-        </div>
+        <Logo className="w-16 h-16 mx-auto rounded-3xl elev-md" />
 
         {/* Title and Status Badge */}
         <div className="space-y-2">

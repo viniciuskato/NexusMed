@@ -44,7 +44,7 @@ export const ExportCadernoModal: React.FC<ExportCadernoModalProps> = ({
   });
 
   const generateMarkdown = () => {
-    let md = `# Meus erros — NexusMed\n`;
+    let md = `# Meus erros — Hígia\n`;
     md += `*${new Date().toLocaleDateString('pt-BR')}*\n\n`;
     md += `Total de questões selecionadas: ${filtered.length}\n\n---\n\n`;
 
