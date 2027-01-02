@@ -11,6 +11,18 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { Logo } from '../common/Logo';
 import { getOptionalErrorMessage } from '../../utils/errorMessage';
+import {
+  bloco,
+  botaoPrincipal,
+  botaoSecundarioForma,
+  cartao,
+  leitura,
+  quebra,
+  recuo,
+  rotulo,
+  textoSuave,
+  tituloTela,
+} from '../common/estilos';
 
 export const EmailVerificationScreen: React.FC = () => {
   const { user, sendVerificationEmail, reloadUser, logout } = useAuth();
@@ -73,9 +85,9 @@ export const EmailVerificationScreen: React.FC = () => {
   return (
     <div
       id="email-verification-screen"
-      className="min-h-screen bg-slate-100/70 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col justify-center items-center p-4 sm:p-6"
+      className={`min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col justify-center items-center p-[min(1rem,5vw)] sm:p-6 ${quebra}`}
     >
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 elev-xl text-center relative overflow-hidden">
+      <div className={`w-full max-w-lg ${cartao} ${recuo} sm:p-10 elev-xl text-center relative overflow-hidden`}>
         {/* Accent top banner */}
         <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-teal-500 to-emerald-500" />
 
@@ -93,15 +105,15 @@ export const EmailVerificationScreen: React.FC = () => {
         </div>
 
         {/* Title & Instructions */}
-        <h1 className="text-2xl font-serif-reading font-bold text-slate-900 dark:text-white mb-2">
+        <h1 className={`${tituloTela} mb-2`}>
           Confirmação de E-mail Obrigatória
         </h1>
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6">
+        <p className={`${leitura} ${textoSuave} mb-6`}>
           Para garantir a integridade dos seus dados de estudo e o acesso seguro à plataforma, enviamos um link de confirmação para:
         </p>
 
         {/* User Email Pill */}
-        <div className="inline-block px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-200 mb-6 max-w-full truncate font-mono">
+        <div className={`inline-block px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 ${rotulo} text-slate-800 dark:text-slate-200 mb-6 max-w-full break-all font-mono`}>
           {user?.email || 'seu e-mail'}
         </div>
 
@@ -109,7 +121,7 @@ export const EmailVerificationScreen: React.FC = () => {
         {message && (
           <div
             id="verification-feedback-alert"
-            className={`mb-6 p-4 rounded-xl text-xs flex items-start gap-2.5 text-left transition-all ${
+            className={`mb-6 p-4 rounded-xl ${leitura} flex items-start gap-2.5 text-left transition-all ${
               message.type === 'success'
                 ? 'bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
                 : message.type === 'error'
@@ -122,16 +134,16 @@ export const EmailVerificationScreen: React.FC = () => {
             ) : (
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
             )}
-            <span className="leading-relaxed">{message.text}</span>
+            <span data-leitura className="min-w-0">{message.text}</span>
           </div>
         )}
 
         {/* Steps Box */}
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 text-left mb-8">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+          <span className={`block ${bloco} ${textoSuave} mb-2`}>
             Como ativar sua conta de estudante:
           </span>
-          <ol className="space-y-2 text-xs text-slate-600 dark:text-slate-300 list-decimal list-inside">
+          <ol className={`space-y-2 ${leitura} text-slate-600 dark:text-slate-300 list-decimal list-inside`}>
             <li>Abra a caixa de entrada do seu e-mail cadastrado.</li>
             <li>Localize o e-mail de verificação.</li>
             <li>Clique no link seguro de confirmação.</li>
@@ -147,9 +159,9 @@ export const EmailVerificationScreen: React.FC = () => {
             type="button"
             disabled={isReloading}
             onClick={handleCheckVerification}
-            className="w-full h-12 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer elev-md shadow-teal-700/20 transition-all"
+            className={`w-full ${botaoPrincipal} elev-md shadow-teal-700/20 active:scale-[0.99]`}
           >
-            <RefreshCw className={`w-4 h-4 ${isReloading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 shrink-0 ${isReloading ? 'animate-spin' : ''}`} />
             <span>{isReloading ? 'Verificando status...' : 'Já confirmei meu e-mail'}</span>
           </button>
 
@@ -159,20 +171,20 @@ export const EmailVerificationScreen: React.FC = () => {
             type="button"
             disabled={isSending || cooldown > 0}
             onClick={handleResendEmail}
-            className={`w-full h-11 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition-all ${
+            className={`w-full ${botaoSecundarioForma} ${
               cooldown > 0
-                ? 'bg-slate-100 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
-                : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer'
+                ? 'bg-slate-100 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400'
+                : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             {cooldown > 0 ? (
               <>
-                <Clock className="w-4 h-4" />
+                <Clock className="w-4 h-4 shrink-0" />
                 <span>Aguarde {cooldown}s para reenviar</span>
               </>
             ) : (
               <>
-                <Send className="w-4 h-4" />
+                <Send className="w-4 h-4 shrink-0" />
                 <span>{isSending ? 'Enviando link...' : 'Reenviar e-mail de confirmação'}</span>
               </>
             )}
@@ -183,15 +195,15 @@ export const EmailVerificationScreen: React.FC = () => {
             id="btn-logout-unverified"
             type="button"
             onClick={logout}
-            className="w-full h-10 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center gap-2 cursor-pointer transition-colors"
+            className={`w-full ${botaoSecundarioForma} border-transparent text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40`}
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4 shrink-0" />
             <span>Sair / Entrar com outra conta</span>
           </button>
         </div>
 
         {/* Tip */}
-        <p className="mt-6 text-[11px] text-slate-400 dark:text-slate-500">
+        <p className={`mt-6 ${leitura} ${textoSuave}`}>
           Não encontrou o e-mail? Verifique também sua pasta de <strong>Spam</strong> ou <strong>Lixo Eletrônico</strong>.
         </p>
       </div>
