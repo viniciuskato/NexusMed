@@ -57,7 +57,7 @@ test.describe('Resposta de questão + reidratação', () => {
 
     // RPC real respondendo antes da UI avançar
     await expect(card).toHaveAttribute('data-answer-origin', 'session', { timeout: 15_000 });
-    await expect(card.getByText(/Por que está correta/)).toBeVisible();
+    await expect(card.getByText('Resposta correta', { exact: true })).toBeVisible();
 
     // Reload: reidrata do servidor, sem nova tentativa/XP — nunca volta a
     // 'unanswered', e a origem passa a 'hydrated' (não mais 'session').
