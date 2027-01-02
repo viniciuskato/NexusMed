@@ -329,6 +329,16 @@ export function needsSupport(op: SyncOp): boolean {
 }
 
 /**
+ * A operação falhou e a fila não a reenvia mais sozinha: só o reenvio manual a
+ * tira daqui. `failed` por si só não quer dizer isso: depois da última
+ * tentativa agendada, a falha retentável volta a cada flush, e a de sessão, no
+ * próximo login. Quem espera o resultado trata estas como pendentes (HIGIA-4).
+ */
+export function failedForGood(op: SyncOp): boolean {
+  return op.state === 'failed' && !isRetryable(op.lastError?.kind ?? 'unknown') && !needsLogin(op);
+}
+
+/**
  * Enfileira uma operação e dispara uma tentativa de sincronização em segundo
  * plano (best-effort, não bloqueia quem chamou). Quem precisa do resultado
  * real do servidor (ou de esperar a conclusão) deve usar `enqueueAndTry`.

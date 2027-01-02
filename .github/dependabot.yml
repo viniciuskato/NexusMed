@@ -4,7 +4,8 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
-    # Um PR aberto por vez no repositório (D-17): limite 1 e proposta mensal.
+    # Limite 1 e proposta mensal: um PR aberto por vez em cada entrada (npm e
+    # GitHub Actions), não no repositório inteiro.
     schedule:
       interval: monthly
     open-pull-requests-limit: 1
@@ -30,11 +31,13 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # jsdom anda com o Node do projeto; o SDK, com a função revisar-envios.
+      # jsdom anda com o Node do projeto.
       - dependency-name: jsdom
         update-types: ["version-update:semver-major"]
+      # O SDK anda com a função revisar-envios: nenhuma atualização de rotina
+      # (é feita à mão). De propósito, as de segurança não são ignoradas.
       - dependency-name: "@anthropic-ai/sdk"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
     groups:
       # minor/patch agrupados por tipo; majors não ignoradas ficam fora dos
       # grupos e chegam em PRs individuais.

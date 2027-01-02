@@ -30,6 +30,9 @@ import { LoadStatus, loadStatusOf } from '../../services/connectivity';
 import { useAutoRetry } from '../../hooks/useAutoRetry';
 import { soQuestoesDeResidencia } from '../../utils/questoesDeResidencia';
 
+const CORRECTION_FAILED_MESSAGE = 'Não foi possível confirmar a resposta. Revise a alternativa e tente novamente.';
+const SEND_FAILED_MESSAGE = 'Não foi possível enviar a resposta agora. Tente novamente.';
+
 interface QuestionCardProps {
   question: Question;
   discipline?: Discipline;
@@ -40,6 +43,21 @@ interface QuestionCardProps {
   isExamMode?: boolean;
   selectedOptionInExam?: string;
   onSelectOptionInExam?: (opt: string) => void;
+  /**
+   * Simulado no Modo Estudos (HIGIA-4): a resposta é da sessão, que a guarda
+   * por questão, grava a tentativa e acompanha a correção. Com esta prop o
+   * cartão só mostra esse estado e devolve os gestos; a resposta do histórico
+   * não entra. Favorito e reação seguem por conta do cartão.
+   */
+  studySession?: {
+    selectedOption: string | null;
+    status: 'open' | 'sending' | 'pending' | 'confirmed' | 'refused';
+    review: QuestionReviewResult | null;
+    /** A sessão está sendo gravada: não dá para confirmar mais nada. */
+    isFinishing: boolean;
+    onSelect: (questionId: string, letter: string) => void;
+    onConfirm: (questionId: string) => void;
+  };
   /**
    * Resposta/favorito/reação já resolvidos em lote pelo componente pai (ex.:
    * <QuestionsView>, que busca os três de uma vez para TODOS os cartões
@@ -69,15 +87,25 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   isExamMode = false,
   selectedOptionInExam,
   onSelectOptionInExam,
+  studySession,
   hydrated,
 }) => {
-  // Local state for study mode
-  const [selectedOption, setSelectedOption] = useState<string | null>(
+  const inStudySession = studySession !== undefined;
+  const studyStatus = studySession?.status;
+  const onStudySelect = studySession?.onSelect;
+  const onStudyConfirm = studySession?.onConfirm;
+
+  // Local state for study mode (o cartão avulso; na sessão vale o que ela passa)
+  const [ownSelectedOption, setSelectedOption] = useState<string | null>(
     selectedOptionInExam || null
   );
-  const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const selectedOption = studySession ? studySession.selectedOption : ownSelectedOption;
+  const [ownIsSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const isSubmitted = studySession ? studyStatus === 'confirmed' : ownIsSubmitted;
   const [isBookmarked, setIsBookmarked] = useState<boolean>(false);
-  const [eliminatedOptions, setEliminatedOptions] = useState<string[]>([]);
+  // Riscos por questão: o cartão do simulado é um só para todas elas.
+  const [eliminatedByQuestion, setEliminatedByQuestion] = useState<Record<string, string[]>>({});
+  const eliminatedOptions = eliminatedByQuestion[question.id] ?? [];
   const [errorReason, setErrorReason] = useState<QuestionAnswerRecord['errorReason']>('lacuna_teorica');
   const [, setShowErrorTagger] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -85,9 +113,12 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // question.options[].isCorrect/.explanation vêm sempre vazios para o
   // estudante, pois question_option_keys/question_answer_keys não têm
   // policy de SELECT direto (ver rls_policies.sql).
-  const [reviewResult, setReviewResult] = useState<QuestionReviewResult | null>(null);
-  const [isAnswerSubmitting, setIsAnswerSubmitting] = useState(false);
-  const [isCorrectionPending, setIsCorrectionPending] = useState(false);
+  const [ownReviewResult, setReviewResult] = useState<QuestionReviewResult | null>(null);
+  const reviewResult = studySession ? studySession.review : ownReviewResult;
+  const [ownIsAnswerSubmitting, setIsAnswerSubmitting] = useState(false);
+  const isAnswerSubmitting = studySession ? studyStatus === 'sending' : ownIsAnswerSubmitting;
+  const [ownIsCorrectionPending, setIsCorrectionPending] = useState(false);
+  const isCorrectionPending = studySession ? studyStatus === 'pending' : ownIsCorrectionPending;
   // A ref fecha a janela entre o clique e o re-render: dois cliques no mesmo
   // tick nunca criam duas operações/client_op_id diferentes.
   const answerSubmissionRef = useRef(false);
@@ -105,7 +136,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // "respondida agora, nesta sessão" — usado só para não confundir os dois
   // casos (ex.: nunca disparar confete/toast/XP pela hidratação) e para
   // testes automatizados conseguirem afirmar qual dos dois aconteceu.
-  const [answerOrigin, setAnswerOrigin] = useState<'hydrated' | 'session' | null>(null);
+  const [ownAnswerOrigin, setAnswerOrigin] = useState<'hydrated' | 'session' | null>(null);
+  const answerOrigin = studySession ? (isSubmitted ? 'session' : null) : ownAnswerOrigin;
 
   // Material da biblioteca associado
   const matchedCompendium = compendiums?.find((c) => c.id === question.compendiumRefId);
@@ -169,11 +201,12 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     sessionAnswerRef.current = false;
     correctionUnsubscribeRef.current?.();
     correctionUnsubscribeRef.current = null;
-    // Só reage à troca de questão — `selectedOptionInExam` é lido aqui
+    // Só reage à troca de questão (ou à sessão que solta o cartão, no fim do
+    // simulado) — `selectedOptionInExam` é lido aqui
     // sempre como o valor mais atual (fecha sobre o parâmetro do render
     // corrente), mas não deve reexecutar este reset a cada tecla/seleção.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question.id]);
+  }, [question.id, inStudySession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -234,7 +267,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
     (async () => {
       const [answersResult, bookmarksResult, reactionResult] = await Promise.allSettled([
-        answersRepository.getAnswers(),
+        // Na sessão de estudos a resposta do histórico não interessa: nem busca.
+        inStudySession ? Promise.resolve<Record<string, QuestionAnswerRecord>>({}) : answersRepository.getAnswers(),
         bookmarksRepository.getBookmarks(),
         questionReactionsRepository.getMyReaction(question.id),
       ]);
@@ -246,12 +280,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       // fazia o aviso piscar e zerava a espera do useAutoRetry a cada
       // tentativa (#93-R1). Resposta desta sessão: não há gabarito a buscar.
       if (failure) setHydrateStatus(loadStatusOf((failure as PromiseRejectedResult).reason));
-      else if (sessionAnswerRef.current) setHydrateStatus('ok');
+      else if (sessionAnswerRef.current || inStudySession) setHydrateStatus('ok');
       setBookmarkKnown(bookmarksResult.status === 'fulfilled');
       setReactionKnown(reactionResult.status === 'fulfilled');
 
       if (bookmarksResult.status === 'fulfilled') setIsBookmarked(bookmarksResult.value.questions.includes(question.id));
       if (reactionResult.status === 'fulfilled') setMyReaction(reactionResult.value);
+      if (inStudySession) return;
       if (answersResult.status === 'fulfilled') await applyAnswer(answersResult.value[question.id] ?? null, !failure);
     })();
 
@@ -259,7 +294,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [question.id, hydratedKey, hydrateAttempt]);
+  }, [question.id, hydratedKey, hydrateAttempt, inStudySession]);
 
   useEffect(
     () => () => {
@@ -307,6 +342,32 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     setTimeout(() => setToastMessage(null), 3500);
   }, []);
 
+  const announceResult = useCallback(async (isCorrect: boolean) => {
+    if (!isCorrect) {
+      showToast('Resposta incorreta. Questão catalogada automaticamente no seu Caderno de Erros!');
+      return;
+    }
+    showToast('Resposta correta! Excelente raciocínio clínico.');
+    try {
+      await checkStreakCelebration();
+    } catch {
+      // Celebração é opcional: sem rede para ler o histórico (45-G), só não celebra.
+    }
+  }, [showToast, checkStreakCelebration]);
+
+  // Na sessão de estudos quem envia é ela; o cartão só avisa o que mudou na
+  // questão que está na tela. Trocar de questão não é novidade e não avisa.
+  const seenStudyRef = useRef<{ questionId: string; status: typeof studyStatus } | null>(null);
+  const studyIsCorrect = studySession?.review?.isCorrect ?? false;
+  useEffect(() => {
+    const seen = seenStudyRef.current;
+    seenStudyRef.current = { questionId: question.id, status: studyStatus };
+    if (!seen?.status || seen.questionId !== question.id || seen.status === studyStatus) return;
+    if (studyStatus === 'confirmed') void announceResult(studyIsCorrect);
+    else if (studyStatus === 'refused') showToast(CORRECTION_FAILED_MESSAGE);
+    else if (studyStatus === 'open' && seen.status === 'sending') showToast(SEND_FAILED_MESSAGE);
+  }, [question.id, studyStatus, studyIsCorrect, announceResult, showToast]);
+
   // Deps reais e completas: cada valor de fora do escopo que a função lê
   // (selectedOption, question, errorReason, onAnswerRecorded) mais as duas
   // funções auxiliares já estabilizadas acima. Isso garante que o atalho de
@@ -331,28 +392,23 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
     if (onAnswerRecorded) onAnswerRecorded(record);
 
-    if (!isCorrect) {
-      setShowErrorTagger(true);
-      showToast('Resposta incorreta. Questão catalogada automaticamente no seu Caderno de Erros!');
-    } else {
-      showToast('Resposta correta! Excelente raciocínio clínico.');
-      try {
-        await checkStreakCelebration();
-      } catch {
-        // Celebração é opcional: sem rede para ler o histórico (45-G), só não celebra.
-      }
-    }
-  }, [errorReason, onAnswerRecorded, showToast, checkStreakCelebration]);
+    if (!isCorrect) setShowErrorTagger(true);
+    await announceResult(isCorrect);
+  }, [errorReason, onAnswerRecorded, announceResult]);
 
   const applyCorrectionFailure = useCallback(() => {
     setIsCorrectionPending(false);
     setIsAnswerSubmitting(false);
     answerSubmissionRef.current = false;
     correctionAppliedRef.current = false;
-    showToast('Não foi possível confirmar a resposta. Revise a alternativa e tente novamente.');
+    showToast(CORRECTION_FAILED_MESSAGE);
   }, [showToast]);
 
   const handleConfirmAnswer = useCallback(async () => {
+    if (onStudyConfirm) {
+      onStudyConfirm(question.id);
+      return;
+    }
     if (!selectedOption || isSubmitted || isCorrectionPending || answerSubmissionRef.current) return;
     answerSubmissionRef.current = true;
     sessionAnswerRef.current = true;
@@ -397,9 +453,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     } catch {
       answerSubmissionRef.current = false;
       setIsAnswerSubmitting(false);
-      showToast('Não foi possível enviar a resposta agora. Tente novamente.');
+      showToast(SEND_FAILED_MESSAGE);
     }
-  }, [selectedOption, isSubmitted, isCorrectionPending, question, errorReason, applyConfirmedReview, applyCorrectionFailure, showToast]);
+  }, [onStudyConfirm, selectedOption, isSubmitted, isCorrectionPending, question, errorReason, applyConfirmedReview, applyCorrectionFailure, showToast]);
 
   // Deps reais e completas: isSubmitted/isExamMode/onSelectOptionInExam são
   // exatamente os valores lidos pelo corpo da função.
@@ -410,19 +466,42 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         if (onSelectOptionInExam) onSelectOptionInExam(letter);
         return;
       }
-      setSelectedOption(letter);
+      if (onStudySelect) onStudySelect(question.id, letter);
+      else setSelectedOption(letter);
     },
-    [isSubmitted, isAnswerSubmitting, isCorrectionPending, isExamMode, onSelectOptionInExam]
+    [isSubmitted, isAnswerSubmitting, isCorrectionPending, isExamMode, onSelectOptionInExam, onStudySelect, question.id]
   );
 
-  // Atalhos de teclado quando o cursor estiver sobre o card ou quando o card estiver selecionado
+  // Atalhos de teclado quando o cursor estiver sobre o card; na sessão de
+  // estudos, sempre: o cartão é o único da tela.
   useEffect(() => {
-    if (isSubmitted || isAnswerSubmitting || isCorrectionPending || !isHovered) return;
+    if (isSubmitted || isAnswerSubmitting || isCorrectionPending || !(isHovered || inStudySession)) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // Evita disparar atalho se o estudante estiver digitando num input/textarea
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
+      // Ctrl+C, Cmd+C e Alt+letra são do navegador, não da questão (HIGIA-4).
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (inStudySession) {
+        const target = e.target instanceof HTMLElement ? e.target : null;
+        if (target?.isContentEditable || target?.closest('select, [role="dialog"]')) return;
+        const option = /^[1-9]$/.test(e.key)
+          ? question.options[Number(e.key) - 1]
+          : question.options.find((o) => o.letter === e.key.toUpperCase());
+        if (option) {
+          e.preventDefault();
+          // O foco que um clique deixou num botão ou noutra alternativa ficaria
+          // com o Enter que vem a seguir, que é para confirmar esta.
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          handleSelectOption(option.letter);
+        } else if (e.key === 'Enter' && !e.repeat && !target?.closest('button, a, [role="button"]')) {
+          e.preventDefault();
+          void handleConfirmAnswer();
+        }
+        return;
+      }
 
       const key = e.key.toUpperCase();
       // Sem lista fixa de letras (A-E): qualquer tecla de letra única que
@@ -445,7 +524,20 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     // só mudam de identidade quando o que de fato usam muda — o listener é
     // remontado exatamente nesses casos, nunca a cada render, e nunca fica
     // preso a um `selectedOption`/`question` obsoletos.
-  }, [isSubmitted, isAnswerSubmitting, isCorrectionPending, isHovered, selectedOption, isExamMode, question.options, handleConfirmAnswer, handleSelectOption]);
+  }, [isSubmitted, isAnswerSubmitting, isCorrectionPending, isHovered, inStudySession, selectedOption, isExamMode, question.options, handleConfirmAnswer, handleSelectOption]);
+
+  // Na sessão de estudos, Enter na alternativa já marcada confirma (a primeira
+  // vez marca, como em qualquer cartão). Tecla presa não confirma sozinha.
+  const handleOptionKeyDown = (e: React.KeyboardEvent<HTMLElement>, letter: string) => {
+    const confirms = inStudySession && e.key === 'Enter' && e.target === e.currentTarget && selectedOption === letter;
+    if (confirms && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) void handleConfirmAnswer();
+      return;
+    }
+    onActivationKey(() => handleSelectOption(letter))(e);
+  };
 
   const handleToggleReaction = async (val: 'up' | 'down') => {
     const nextVal = myReaction === val ? null : val;
@@ -463,11 +555,10 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   const handleToggleEliminate = (e: React.MouseEvent, letter: string) => {
     e.stopPropagation();
-    if (eliminatedOptions.includes(letter)) {
-      setEliminatedOptions(eliminatedOptions.filter((l) => l !== letter));
-    } else {
-      setEliminatedOptions([...eliminatedOptions, letter]);
-    }
+    const next = eliminatedOptions.includes(letter)
+      ? eliminatedOptions.filter((l) => l !== letter)
+      : [...eliminatedOptions, letter];
+    setEliminatedByQuestion((previous) => ({ ...previous, [question.id]: next }));
   };
 
   const handleToggleBookmark = async () => {
@@ -625,13 +716,14 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
           return (
             <div
-              key={opt.letter}
+              // Na sessão o cartão atravessa as questões: sem o id, o foco ficaria na mesma letra da seguinte.
+              key={inStudySession ? `${question.id}:${opt.letter}` : opt.letter}
               // Não vira <button>: contém o botão "Riscar alternativa".
               role="button"
               tabIndex={0}
               aria-pressed={isSelected}
               onClick={() => handleSelectOption(opt.letter)}
-              onKeyDown={onActivationKey(() => handleSelectOption(opt.letter))}
+              onKeyDown={(e) => handleOptionKeyDown(e, opt.letter)}
               className={`rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer relative flex flex-col gap-2 ${optBg} ${
                 isEliminated ? 'opacity-40 line-through' : ''
               }`}
@@ -703,7 +795,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           </p>
           <button
             onClick={handleConfirmAnswer}
-            disabled={!selectedOption || isAnswerSubmitting || isCorrectionPending}
+            disabled={!selectedOption || isAnswerSubmitting || isCorrectionPending || studySession?.isFinishing}
             className={`px-6 py-2.5 rounded-xl text-xs font-bold transition-all elev-xs ${
               selectedOption && !isAnswerSubmitting && !isCorrectionPending
                 ? 'bg-teal-700 hover:bg-teal-800 active:bg-teal-900 dark:bg-teal-600 dark:hover:bg-teal-500 text-white cursor-pointer shadow-sm active:scale-[0.99]'

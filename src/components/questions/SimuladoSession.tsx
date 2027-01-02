@@ -55,7 +55,7 @@ function loadDraftAnswers(simuladoId: string): Record<string, string> {
   }
 }
 
-function saveDraftAnswers(simuladoId: string, answers: Record<string, string>): void {
+function saveDraftAnswers(simuladoId: string, answers: Record<string, unknown>): void {
   const key = draftKey(simuladoId);
   if (!key) return;
   try {
@@ -75,6 +75,55 @@ function clearDraftAnswers(simuladoId: string): void {
     // Rascunho é só cache local best-effort — falha ao limpar não deve
     // interromper o fim do simulado.
   }
+}
+
+// ============================================================================
+// Respostas do Modo Estudos (HIGIA-4, #159)
+// ============================================================================
+//
+// No Modo Estudos a pessoa confirma questão por questão e a tentativa é gravada
+// ali, não ao finalizar. O estado de cada questão mora aqui, e não no cartão,
+// porque o cartão é um só para a sessão inteira: ao navegar ele perdia a
+// resposta e a assinatura da correção, e a sessão terminava vazia.
+// ============================================================================
+
+interface StudyAnswer {
+  option: string;
+  /**
+   * `open`: só marcada, não conta. `sending`: confirmada, envio em voo.
+   * `pending`/`confirmed`: tentativa gravada, sem ou com gabarito.
+   * `refused`: o servidor recusou antes de finalizar, não conta e dá para
+   * confirmar de novo. `failed`: recusou depois de a sessão ser montada.
+   */
+  status: 'open' | 'sending' | 'pending' | 'confirmed' | 'refused' | 'failed';
+  /** Id local da operação na fila, para acompanhar a correção. */
+  opId?: string;
+  /** Id da tentativa no servidor, que liga a resposta da sessão a ela. */
+  clientOpId?: string;
+  review?: QuestionReviewResult;
+}
+
+function countsAsAnswered(answer: StudyAnswer | undefined): boolean {
+  return !!answer && answer.status !== 'open' && answer.status !== 'refused';
+}
+
+/** Só volta do rascunho a resposta com a sua tentativa; a letra solta (rascunho antigo) não foi confirmada. */
+function loadStudyDraft(simuladoId: string): Record<string, StudyAnswer> {
+  const stored = Object.entries((loadDraftAnswers(simuladoId) ?? {}) as Record<string, unknown>) as [string, StudyAnswer | null][];
+  return Object.fromEntries(
+    stored.filter((entry): entry is [string, StudyAnswer] => {
+      const answer = entry[1];
+      return (answer?.status === 'pending' && !!answer.opId) || (answer?.status === 'confirmed' && !!answer.review);
+    })
+  );
+}
+
+function saveStudyDraft(simuladoId: string, questionId: string, answer: StudyAnswer): void {
+  const draft = { ...(loadDraftAnswers(simuladoId) as Record<string, unknown>) };
+  if (answer.status === 'pending' || answer.status === 'confirmed') draft[questionId] = answer;
+  else if (questionId in draft) delete draft[questionId];
+  else return;
+  saveDraftAnswers(simuladoId, draft);
 }
 
 interface SimuladoSessionProps {
@@ -107,7 +156,20 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   onOpenCompendium,
 }) => {
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>(() => loadDraftAnswers(config.id));
+  // Respostas do Modo Prova; as do Modo Estudos ficam em `studyAnswers`.
+  const [answers, setAnswers] = useState<Record<string, string>>(() =>
+    config.isExamMode ? loadDraftAnswers(config.id) : {}
+  );
+  const [studyAnswers, setStudyAnswers] = useState<Record<string, StudyAnswer>>(() =>
+    config.isExamMode ? {} : loadStudyDraft(config.id)
+  );
+  // Cópia sempre atual: o envio, a correção e o fim da sessão chegam depois do
+  // render que os criou e não podem ler um estado velho.
+  const studyAnswersRef = useRef(studyAnswers);
+  const studySendsRef = useRef(new Map<string, Promise<void>>());
+  // A sessão já foi montada com as respostas: daí em diante, recusa é falha.
+  const sessionBuiltRef = useRef(false);
+  const mountedRef = useRef(false);
   const [secondsRemaining, setSecondsRemaining] = useState(config.timeLimitMinutes * 60);
   const [elapsedStudySeconds, setElapsedStudySeconds] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
@@ -129,13 +191,83 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const appliedQuestionCorrectionsRef = useRef(new Set<string>());
   const failedQuestionCorrectionsRef = useRef(new Set<string>());
 
-  useEffect(
-    () => () => {
+  const updateStudyAnswer = useCallback((questionId: string, answer: StudyAnswer) => {
+    studyAnswersRef.current = { ...studyAnswersRef.current, [questionId]: answer };
+    setStudyAnswers(studyAnswersRef.current);
+    // Depois de montada a sessão, o rascunho fica como estava até ser apagado.
+    if (!sessionBuiltRef.current) saveStudyDraft(config.id, questionId, answer);
+  }, [config.id]);
+
+  const watchStudyCorrection = useCallback((questionId: string, opId: string) => {
+    const unsubscribe = answersRepository.subscribeToCorrection(opId, (outcome) => {
+      const answer = studyAnswersRef.current[questionId];
+      if (answer?.status !== 'pending' || answer.opId !== opId) return;
+      if (outcome.status === 'confirmed') {
+        updateStudyAnswer(questionId, { ...answer, status: 'confirmed', review: outcome.review });
+      } else if (sessionBuiltRef.current) {
+        updateStudyAnswer(questionId, { ...answer, status: 'failed' });
+        failedQuestionCorrectionsRef.current.add(questionId);
+        setSessionResults((previous) => previous ? { ...previous, correctionStatus: 'failed' } : previous);
+      } else {
+        updateStudyAnswer(questionId, { option: answer.option, status: 'refused' });
+      }
+    });
+    correctionUnsubscribesRef.current.push(unsubscribe);
+  }, [updateStudyAnswer]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    // Pendentes que voltaram do rascunho: retoma a espera da correção.
+    for (const [questionId, answer] of Object.entries(studyAnswersRef.current)) {
+      if (answer.status === 'pending' && answer.opId) watchStudyCorrection(questionId, answer.opId);
+    }
+    return () => {
+      mountedRef.current = false;
       for (const unsubscribe of correctionUnsubscribesRef.current) unsubscribe();
       correctionUnsubscribesRef.current = [];
-    },
-    []
-  );
+    };
+  }, [watchStudyCorrection]);
+
+  const selectStudyOption = useCallback((questionId: string, letter: string) => {
+    const status = studyAnswersRef.current[questionId]?.status ?? 'open';
+    if (status !== 'open' && status !== 'refused') return;
+    updateStudyAnswer(questionId, { option: letter, status: 'open' });
+  }, [updateStudyAnswer]);
+
+  const confirmStudyAnswer = useCallback((questionId: string) => {
+    const answer = studyAnswersRef.current[questionId];
+    if (finishingRef.current || (answer?.status !== 'open' && answer?.status !== 'refused')) return;
+    const { option } = answer;
+    updateStudyAnswer(questionId, { option, status: 'sending' });
+
+    const send = async () => {
+      try {
+        const submission = await answersRepository.recordAnswer({
+          questionId,
+          selectedOption: option,
+          // Só um placeholder: quem corrige é o servidor.
+          isCorrect: false,
+          timestamp: new Date().toISOString(),
+          timeSpentSeconds: 45,
+          errorReason: 'lacuna_teorica',
+        });
+        const attempt = { option, opId: submission.clientOpId, clientOpId: submission.serverClientOpId };
+        if (submission.status === 'confirmed') {
+          updateStudyAnswer(questionId, { ...attempt, status: 'confirmed', review: submission.review });
+        } else if (submission.status === 'failed') {
+          updateStudyAnswer(questionId, { option, status: 'refused' });
+        } else {
+          updateStudyAnswer(questionId, { ...attempt, status: 'pending' });
+          if (mountedRef.current) watchStudyCorrection(questionId, submission.clientOpId);
+        }
+      } catch {
+        updateStudyAnswer(questionId, { option, status: 'open' });
+      } finally {
+        studySendsRef.current.delete(questionId);
+      }
+    };
+    studySendsRef.current.set(questionId, send());
+  }, [updateStudyAnswer, watchStudyCorrection]);
 
   const applyQuestionCorrection = useCallback((question: Question, review: QuestionReviewResult) => {
     if (appliedQuestionCorrectionsRef.current.has(question.id)) return;
@@ -193,7 +325,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     [isFinished, questions, currentIdx, config.id]
   );
 
-  // Suporte a atalhos de teclado durante o simulado (A-E / 1-5 e setas)
+  // Atalhos de teclado durante o simulado: setas nos dois modos; letra e número
+  // só no Modo Prova. No Modo Estudos quem marca e confirma é o cartão.
   useEffect(() => {
     if (isFinished) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -216,7 +349,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
           e.preventDefault();
           setCurrentIdx((prev) => prev - 1);
         }
-      } else {
+      } else if (config.isExamMode && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const keyUpper = e.key.toUpperCase();
         const currentOptions = questions[currentIdx]?.options;
         // Sem lista fixa de letras (A-E): uma tecla de letra única marca a
@@ -237,16 +370,28 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFinished, currentIdx, questions, handleSelectAnswer]);
+  }, [isFinished, currentIdx, questions, config.isExamMode, handleSelectAnswer]);
 
   // Grava a prova: tentativas (o servidor corrige cada uma), nota, sessão e,
-  // só depois de tudo gravado, apaga o rascunho local.
+  // só depois de tudo gravado, apaga o rascunho local. No Modo Estudos as
+  // tentativas já foram gravadas na confirmação: a sessão só aponta para elas.
   const finishExam = useCallback(async () => {
     // Defesa (RESID-1): sessão sem questão nunca é gravada. O App já não abre uma assim.
     if (questions.length === 0) return;
     const totalTimeSpent = config.isExamMode
       ? config.timeLimitMinutes * 60 - secondsRemaining
       : elapsedStudySeconds;
+
+    // Confirmação em voo: espera a tentativa voltar. Se ela não foi aceita, não
+    // fecha a sessão, para a questão não virar erro sem a pessoa saber.
+    const sendingIds = [...studySendsRef.current.keys()];
+    if (sendingIds.length > 0) {
+      await Promise.all(studySendsRef.current.values());
+      if (sendingIds.some((id) => !countsAsAnswered(studyAnswersRef.current[id]))) {
+        throw new Error('confirmação em voo não foi aceita');
+      }
+    }
+    sessionBuiltRef.current = true;
 
     const sessionAnswersRecord: SimuladoSessionData['answers'] = {};
     // isCorrect é calculado pelo servidor (RPC submit_question_attempt);
@@ -257,6 +402,15 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     }>[] = [];
 
     questions.forEach((q) => {
+      const studied = studyAnswersRef.current[q.id];
+      if (studied && countsAsAnswered(studied)) {
+        sessionAnswersRecord[q.id] = {
+          selectedOption: studied.option,
+          timeSpent: Math.round(totalTimeSpent / Math.max(1, questions.length)),
+          clientOpId: studied.clientOpId,
+        };
+        return;
+      }
       const selected = answers[q.id];
       if (!selected) return;
 
@@ -354,6 +508,14 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     try {
       await finishExam();
     } catch {
+      // A sessão não foi gravada: recusa que chegou nesse meio-tempo volta a
+      // ser recusa comum, e a questão pode ser confirmada de novo.
+      sessionBuiltRef.current = false;
+      for (const [questionId, answer] of Object.entries(studyAnswersRef.current)) {
+        if (answer.status !== 'failed') continue;
+        failedQuestionCorrectionsRef.current.delete(questionId);
+        updateStudyAnswer(questionId, { option: answer.option, status: 'refused' });
+      }
       // Nada foi perdido: o rascunho só é apagado depois de gravar tudo. O
       // botão volta a funcionar para tentar de novo.
       setFinishError(
@@ -363,7 +525,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       finishingRef.current = false;
       setIsSubmitting(false);
     }
-  }, [isFinished, finishExam]);
+  }, [isFinished, finishExam, updateStudyAnswer]);
 
   // Fim do tempo no Modo Prova (45-A, AUD-17): a finalização roda aqui, com o
   // estado do render atual. Antes, o cronômetro chamava a versão do primeiro
@@ -382,7 +544,26 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   };
 
   const currentQ = questions[currentIdx];
-  const answeredCount = Object.keys(answers).length;
+  const isAnswered = (questionId: string) =>
+    config.isExamMode ? answers[questionId] !== undefined : countsAsAnswered(studyAnswers[questionId]);
+  const answeredCount = config.isExamMode
+    ? Object.keys(answers).length
+    : questions.filter((q) => isAnswered(q.id)).length;
+  // O cartão segue a sessão enquanto ela está aberta; depois, só nas questões
+  // com tentativa dela. Nas outras volta a ser o cartão comum.
+  const currentStudy = currentQ && !config.isExamMode ? studyAnswers[currentQ.id] : undefined;
+  const currentStudyStatus = currentStudy?.status ?? 'open';
+  const studySession =
+    config.isExamMode || currentStudyStatus === 'failed' || (isFinished && !countsAsAnswered(currentStudy))
+      ? undefined
+      : {
+          selectedOption: currentStudy?.option ?? null,
+          status: currentStudyStatus,
+          review: currentStudy?.review ?? null,
+          isFinishing: isSubmitting,
+          onSelect: selectStudyOption,
+          onConfirm: confirmStudyAnswer,
+        };
 
   return (
     <div className="space-y-6 pb-20">
@@ -478,10 +659,11 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
             </h3>
             <div className="grid grid-cols-5 gap-2">
               {questions.map((q, idx) => {
-                const isSelected = answers[q.id] !== undefined;
+                const isSelected = isAnswered(q.id);
                 const isCurrent = currentIdx === idx;
-                const isCor = isFinished && !!reviewResults[q.id]?.isCorrect;
-                const isWrong = isFinished && isSelected && !!reviewResults[q.id] && !isCor;
+                const review = config.isExamMode ? reviewResults[q.id] : studyAnswers[q.id]?.review;
+                const isCor = isFinished && !!review?.isCorrect;
+                const isWrong = isFinished && isSelected && !!review && !isCor;
 
                 let btnClass = 'bg-slate-100 dark:bg-[#142038] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
                 if (isFinished) {
@@ -581,8 +763,9 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
               compendiums={compendiums}
               onOpenCompendium={onOpenCompendium}
               isExamMode={!isFinished && config.isExamMode}
-              selectedOptionInExam={answers[currentQ.id]}
+              selectedOptionInExam={config.isExamMode ? answers[currentQ.id] : currentStudy?.option}
               onSelectOptionInExam={handleSelectAnswer}
+              studySession={studySession}
             />
           ) : (
             <div className="p-8 text-center bg-white dark:bg-[#0F172A] rounded-3xl border border-slate-200 dark:border-[#243452] text-slate-600 dark:text-slate-400">
