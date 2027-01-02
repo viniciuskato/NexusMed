@@ -95,7 +95,7 @@ documento antigo citar um caminho que não existe mais):
 O caderno de estudos médicos do dono (Hígia — o nome de marca desde a
 HIGIA-10a; antes, NexusMed. O repositório continua NexusMed, e o projeto do
 banco, synapsemed. Chaves do aparelho e a marca "NexusMed (questão autoral)"
-não mudam de nome)
+não mudam de nome; as linhas-marca dos prompts dizem HÍGIA desde a HIGIA-10c, e nenhum programa as lê)
 para residência médica, com amigos aprovados lendo e estudando (D-13,
 03/10/2026; **não é produto comercial** — regra que existia só por isso,
 como a proibição de imagens, deixou de valer). Material (compêndios),

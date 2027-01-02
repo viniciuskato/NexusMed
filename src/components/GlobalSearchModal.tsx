@@ -13,6 +13,20 @@ import { HighlightedText } from './common/HighlightedText';
 import { searchMaterials, type MaterialSearchResult } from '../repositories/MaterialSearchRepository';
 import { MATERIAIS_NA_TELA } from '../config/materiaisNaTela';
 import { casaComABusca, termosDaBusca } from '../utils/buscaDeTexto';
+import { textoDaDificuldade } from '../utils/dificuldade';
+import {
+  bloco,
+  botaoDeIcone,
+  botaoDeLink,
+  botaoSecundario,
+  botaoSecundarioForma,
+  campo,
+  leitura,
+  quebra,
+  rotulo,
+  selo,
+  textoSuave,
+} from './common/estilos';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -37,6 +51,19 @@ const STATUS_BADGE: Partial<Record<MaterialSearchResult['status'], string>> = {
   draft: 'Rascunho',
   archived: 'Arquivado',
 };
+
+// Aba de resultado: a ligada é tingida, como os filtros de Questões.
+const aba = (ligada: boolean) =>
+  `${botaoSecundarioForma} ${
+    ligada
+      ? 'border-teal-700 dark:border-teal-400 bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-200'
+      : 'border-transparent text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-[#142038]'
+  }`;
+
+const resultado =
+  'w-full min-h-11 text-left p-2.5 rounded-xl border border-slate-200 dark:border-[#243452] bg-white dark:bg-[#142038] hover:border-teal-600 dark:hover:border-teal-400 hover:bg-teal-50/50 dark:hover:bg-teal-950/30 transition-all flex items-center justify-between gap-2 group cursor-pointer';
+const seta = 'w-5 h-5 text-slate-500 dark:text-slate-400 group-hover:text-teal-700 dark:group-hover:text-teal-400 shrink-0';
+const grupo = `px-2 py-1 ${bloco} text-teal-700 dark:text-teal-400 flex items-center gap-1.5`;
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   isOpen,
@@ -130,20 +157,20 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   const showCompendiums = MATERIAIS_NA_TELA && (activeFilter === 'all' || activeFilter === 'compendium');
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[min(4rem,10vh)] sm:pt-24 px-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-150">
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="global-search-title"
-        className="w-full max-w-2xl bg-white dark:bg-[#0F172A] rounded-2xl elev-2xl border border-slate-200 dark:border-[#243452] overflow-hidden flex flex-col max-h-[80vh] shadow-2xl"
+        className="w-full max-w-2xl bg-white dark:bg-[#0F172A] rounded-2xl elev-2xl border border-slate-200 dark:border-[#243452] overflow-y-auto flex flex-col max-h-[80vh] shadow-2xl"
       >
         <h2 id="global-search-title" className="sr-only">
           Busca global
         </h2>
         {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3.5 border-b border-slate-200 dark:border-[#243452] gap-3 bg-white dark:bg-[#0F172A]">
-          <Search className="w-5 h-5 text-teal-600 dark:text-teal-400 shrink-0" />
+        <div className="flex flex-wrap items-center shrink-0 px-3 py-2 border-b border-slate-200 dark:border-[#243452] gap-2 bg-white dark:bg-[#0F172A]">
+          <Search className="hidden sm:block w-5 h-5 text-teal-700 dark:text-teal-400 shrink-0" aria-hidden="true" />
           <input
             ref={searchInputRef}
             id="global-search-input"
@@ -152,76 +179,55 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             placeholder="Pesquisar mecanismo, doença, droga (ex: sepse, ICFEr, noradrenalina, GINA)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 text-sm sm:text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none bg-transparent"
+            className={`${campo} flex-1 basis-24 min-w-0`}
           />
-          {query && (
-            <button
-              type="button"
-              aria-label="Limpar busca"
-              onClick={() => setQuery('')}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#142038] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
+          <div className="flex items-center gap-2 ml-auto">
+            {query && (
+              <button type="button" aria-label="Limpar busca" onClick={() => setQuery('')} className={botaoDeIcone}>
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            )}
+            <button type="button" onClick={onClose} className={botaoSecundario}>
+              ESC
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-[11px] font-semibold px-2 py-1 rounded-md bg-slate-100 dark:bg-[#142038] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-[#1A2845] border border-slate-200/80 dark:border-[#243452] cursor-pointer"
-          >
-            ESC
-          </button>
+          </div>
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 px-4 py-2 border-b border-slate-100 dark:border-[#243452] bg-slate-50/70 dark:bg-[#0B1220]/70 text-xs overflow-x-auto no-scrollbar">
-          <button
-            type="button"
-            onClick={() => setActiveFilter('all')}
-            className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
-              activeFilter === 'all'
-                ? 'bg-slate-900 dark:bg-teal-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-[#142038]'
-            }`}
-          >
+        <div className="flex flex-wrap items-center shrink-0 gap-1.5 px-3 py-2 border-b border-slate-100 dark:border-[#243452] bg-slate-50/70 dark:bg-[#0B1220]/70">
+          <button type="button" aria-pressed={activeFilter === 'all'} onClick={() => setActiveFilter('all')} className={aba(activeFilter === 'all')}>
             Tudo ({totalResults})
           </button>
           {MATERIAIS_NA_TELA && (
             <button
               type="button"
+              aria-pressed={activeFilter === 'compendium'}
               onClick={() => setActiveFilter('compendium')}
-              className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeFilter === 'compendium'
-                  ? 'bg-teal-700 dark:bg-teal-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-[#142038]'
-              }`}
+              className={aba(activeFilter === 'compendium')}
             >
-              <BookOpen className="w-3.5 h-3.5" />
+              <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Conteúdos ({materialResults.length})</span>
             </button>
           )}
           <button
             type="button"
+            aria-pressed={activeFilter === 'question'}
             onClick={() => setActiveFilter('question')}
-            className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              activeFilter === 'question'
-                ? 'bg-teal-700 dark:bg-teal-600 text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-[#142038]'
-            }`}
+            className={aba(activeFilter === 'question')}
           >
-            <HelpCircle className="w-3.5 h-3.5" />
+            <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Questões ({results.questions.length})</span>
           </button>
         </div>
 
         {/* Filtros dos conteúdos */}
         {showCompendiums && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 border-b border-slate-100 dark:border-[#243452] text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex flex-wrap items-center shrink-0 gap-x-4 gap-y-2 px-3 py-2 border-b border-slate-100 dark:border-[#243452]">
             <select
               aria-label="Filtrar por disciplina"
               value={disciplineId}
               onChange={(e) => setDisciplineId(e.target.value)}
-              className="max-w-[60%] rounded-lg border border-slate-200 dark:border-[#243452] bg-white dark:bg-[#142038] text-slate-700 dark:text-slate-200 px-2 py-1 cursor-pointer"
+              className={`${campo} min-w-0 sm:w-auto sm:max-w-[60%] cursor-pointer`}
             >
               <option value="">Todas as disciplinas</option>
               {disciplines.map((d) => (
@@ -230,12 +236,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 </option>
               ))}
             </select>
-            <label className="flex items-center gap-1.5 cursor-pointer select-none">
+            <label className={`flex min-h-11 items-center gap-2 cursor-pointer select-none ${leitura} text-slate-700 dark:text-slate-300`}>
               <input
                 type="checkbox"
                 checked={onlyUnread}
                 onChange={(e) => setOnlyUnread(e.target.checked)}
-                className="accent-teal-600 cursor-pointer"
+                className="w-5 h-5 shrink-0 accent-teal-700 cursor-pointer"
               />
               Só o que ainda não li
             </label>
@@ -243,30 +249,31 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         )}
 
         {/* Results List */}
-        <div className="flex-1 overflow-y-auto p-3 space-y-4">
+        <div className="flex-1 min-h-[min(8rem,30vh)] overflow-y-auto p-3 space-y-4">
           {!query.trim() ? (
-            <div className="py-12 text-center text-slate-400 dark:text-slate-500 space-y-2">
-              <Search className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
-              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+            <div className={`py-8 text-center space-y-2 ${textoSuave}`}>
+              <Search className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500" aria-hidden="true" />
+              <p className={`${leitura} font-medium`}>
                 Digite pelo menos 2 letras para pesquisar no acervo médico completo.
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className={leitura}>
                 Várias palavras em qualquer ordem; acento não importa. Use aspas para uma frase exata.
               </p>
-              <div className="flex justify-center flex-wrap gap-2 pt-2 text-xs text-slate-500 dark:text-slate-400">
-                <span>Sugestões clínicas:</span>
-                <button type="button" onClick={() => setQuery('ICFEr')} className="underline text-teal-600 dark:text-teal-400 hover:text-teal-700 font-medium cursor-pointer">ICFEr</button>
-                <button type="button" onClick={() => setQuery('Sepse')} className="underline text-teal-600 dark:text-teal-400 hover:text-teal-700 font-medium cursor-pointer">Sepse</button>
-                <button type="button" onClick={() => setQuery('Asma')} className="underline text-teal-600 dark:text-teal-400 hover:text-teal-700 font-medium cursor-pointer">Asma</button>
-                <button type="button" onClick={() => setQuery('PBE')} className="underline text-teal-600 dark:text-teal-400 hover:text-teal-700 font-medium cursor-pointer">PBE</button>
+              <div className="flex justify-center items-center flex-wrap gap-2 pt-2">
+                <span className={rotulo}>Sugestões clínicas:</span>
+                {['ICFEr', 'Sepse', 'Asma', 'PBE'].map((sugestao) => (
+                  <button key={sugestao} type="button" onClick={() => setQuery(sugestao)} className={`${botaoDeLink} underline`}>
+                    {sugestao}
+                  </button>
+                ))}
               </div>
             </div>
           ) : totalResults === 0 && materialStatus !== 'loading' && materialStatus !== 'error' ? (
-            <div className="py-12 text-center text-slate-500 dark:text-slate-400">
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <div className={`py-8 text-center ${quebra}`}>
+              <p className={`${leitura} font-semibold text-slate-800 dark:text-slate-200`}>
                 Nenhum resultado encontrado para "{query}".
               </p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+              <p className={`${leitura} ${textoSuave} mt-1`}>
                 Tente pesquisar por palavras-chave clínicas, diretrizes ou nomes de fármacos.
               </p>
             </div>
@@ -275,17 +282,17 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               {/* Compendiums Match */}
               {showCompendiums && (materialResults.length > 0 || materialStatus === 'loading' || materialStatus === 'error') && (
                 <div>
-                  <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5">
-                    <BookOpen className="w-3.5 h-3.5" />
+                  <div className={`${grupo} flex-wrap`}>
+                    <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Conteúdos Teóricos & Diretrizes</span>
                     {materialStatus === 'loading' && (
-                      <span role="status" className="ml-auto normal-case tracking-normal font-medium text-slate-400 dark:text-slate-500">
+                      <span role="status" className={`ml-auto normal-case tracking-normal font-medium ${textoSuave}`}>
                         Buscando…
                       </span>
                     )}
                   </div>
                   {materialStatus === 'error' ? (
-                    <p role="alert" className="px-2 py-2 text-xs text-rose-700 dark:text-rose-300">
+                    <p role="alert" className={`px-2 py-2 ${leitura} text-rose-700 dark:text-rose-300`}>
                       Não foi possível buscar os conteúdos agora. Verifique a conexão e tente de novo.
                     </p>
                   ) : (
@@ -298,37 +305,38 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                             onNavigateToCompendium(item.materialId, item.sectionId ?? undefined);
                             onClose();
                           }}
-                          className="w-full text-left p-2.5 rounded-xl border border-slate-200/80 dark:border-[#243452] bg-white dark:bg-[#142038] hover:border-teal-300 dark:hover:border-teal-500 hover:bg-teal-50/50 dark:hover:bg-teal-950/30 transition-all flex items-center justify-between gap-2 group cursor-pointer"
+                          className={resultado}
                         >
-                          <div className="space-y-0.5 min-w-0">
+                          <div className={`space-y-1 min-w-0 flex-1 ${quebra}`}>
                             {item.treePath.length > 0 && (
-                              <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                              <div className={`text-sm ${textoSuave}`}>
                                 {item.treePath.join(' › ')}
-                              </p>
+                              </div>
                             )}
-                            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 group-hover:text-teal-800 dark:group-hover:text-teal-300">
+                            <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-teal-800 dark:group-hover:text-teal-300">
                               <HighlightedText text={item.titleMarked} />
                               {STATUS_BADGE[item.status] && (
-                                <span className="ml-1.5 align-middle text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                <span className={`ml-1.5 align-middle ${selo} uppercase px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800`}>
                                   {STATUS_BADGE[item.status]}
                                 </span>
                               )}
                             </h4>
                             {item.sectionTitleMarked && (
-                              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              <div className={`${rotulo} text-slate-700 dark:text-slate-300`}>
                                 §&nbsp;<HighlightedText text={item.sectionTitleMarked} />
-                              </p>
+                              </div>
                             )}
                             {item.snippet && (
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-3">
+                              // Prévia: o resto se lê no material que o clique abre.
+                              <p data-corte-permitido className={`${leitura} ${textoSuave} line-clamp-3`}>
                                 <HighlightedText text={item.snippet} />
                               </p>
                             )}
-                            <span className="text-[10px] text-teal-600 dark:text-teal-400 font-medium">
+                            <span className={`${selo} text-teal-700 dark:text-teal-400`}>
                               {item.estimatedReadTimeMinutes} min de leitura
                             </span>
                           </div>
-                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-teal-600 dark:group-hover:text-teal-400 shrink-0" />
+                          <ChevronRight className={seta} aria-hidden="true" />
                         </button>
                       ))}
                     </div>
@@ -339,9 +347,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
               {/* Questions Match */}
               {(activeFilter === 'all' || activeFilter === 'question') && results.questions.length > 0 && (
                 <div>
-                  <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>Banco de Questões Comentadas</span>
+                  <div className={grupo}>
+                    <HelpCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span className={`min-w-0 ${quebra}`}>Banco de Questões Comentadas</span>
                   </div>
                   <div className="space-y-1.5 mt-1">
                     {results.questions.map((qItem) => (
@@ -352,25 +360,28 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                           onNavigateToQuestion(qItem.id);
                           onClose();
                         }}
-                        className="w-full text-left p-2.5 rounded-xl border border-slate-200/80 dark:border-[#243452] bg-white dark:bg-[#142038] hover:border-blue-300 dark:hover:border-blue-500 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 transition-all flex items-center justify-between group cursor-pointer"
+                        className={resultado}
                       >
-                        <div className="space-y-0.5 max-w-[85%]">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                        <div className={`space-y-1 min-w-0 flex-1 ${quebra}`}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`${selo} min-w-0 max-w-full px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/80 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800`}>
                               {qItem.institution} {qItem.year}
                             </span>
-                            <span className="text-[10px] text-slate-400 dark:text-slate-400 uppercase font-semibold">
-                              Dificuldade: {qItem.difficulty}
-                            </span>
+                            {qItem.difficulty && (
+                              <span className={`${selo} ${textoSuave} uppercase min-w-0`}>
+                                Dificuldade: {textoDaDificuldade(qItem.difficulty)}
+                              </span>
+                            )}
                           </div>
-                          <p className="text-xs text-slate-800 dark:text-slate-200 font-medium line-clamp-2">
+                          {/* Prévias: a questão inteira abre com o clique. */}
+                          <p data-corte-permitido className={`${leitura} text-slate-800 dark:text-slate-200 font-medium line-clamp-2`}>
                             {parseInline(qItem.questionStem)}
                           </p>
-                          <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                          <p data-corte-permitido className={`${leitura} ${textoSuave} line-clamp-1`}>
                             {parseInline(qItem.highYieldSummary)}
                           </p>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-blue-400 shrink-0" />
+                        <ChevronRight className={seta} aria-hidden="true" />
                       </button>
                     ))}
                   </div>
@@ -381,9 +392,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         </div>
 
         {/* Footer info */}
-        <div className="p-3 bg-slate-50 dark:bg-[#0B1220] border-t border-slate-100 dark:border-[#243452] flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-          <span>Pressione <kbd className="px-1 py-0.5 bg-white dark:bg-[#142038] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded font-mono text-[10px]">ESC</kbd> para fechar</span>
-          <span className="text-teal-700 dark:text-teal-400 font-medium">Pesquisa unificada em 2 bases de conhecimento</span>
+        <div className="p-3 shrink-0 bg-slate-50 dark:bg-[#0B1220] border-t border-slate-100 dark:border-[#243452]">
+          <p className={`${leitura} ${textoSuave}`}>Pressione <kbd className="px-1 py-0.5 bg-white dark:bg-[#142038] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded font-mono text-base">ESC</kbd> para fechar</p>
         </div>
       </div>
     </div>

@@ -93,15 +93,15 @@ test.describe('Como escrever e enviar questões (44-H1)', () => {
     await page.getByRole('button', { name: 'Copiar prompt para criar questões' }).click();
     await expect(page.getByText('Copiado. Agora é só colar na conversa com a IA.').first()).toBeVisible();
     const criar = await page.evaluate(() => navigator.clipboard.readText());
-    expect(criar).toContain('redator de questões comentadas do NexusMed');
-    expect(criar).toContain('=== PADRÃO NEXUSMED DE QUESTÕES — INÍCIO ===');
+    expect(criar).toContain('redator de questões comentadas da Hígia');
+    expect(criar).toContain('=== PADRÃO HÍGIA DE QUESTÕES — INÍCIO ===');
     expect(criar).toContain('## 4. Formato do arquivo');
     await page.getByRole('button', { name: 'Copiar prompt revisor de questões' }).click();
     await expect(page.getByText('Copiado. Agora é só colar na conversa com a IA.').last()).toBeVisible();
     const revisar = await page.evaluate(() => navigator.clipboard.readText());
     expect(revisar).toContain('revisor médico independente das questões comentadas');
     expect(revisar).toContain('"APTO PARA ENVIAR"');
-    expect(revisar).toContain('=== PADRÃO NEXUSMED DE QUESTÕES — FIM ===');
+    expect(revisar).toContain('=== PADRÃO HÍGIA DE QUESTÕES — FIM ===');
 
     // O link do fluxo leva à tela de envio, já em questões (QUEST-1: ela se chama "Enviar questões").
     await page.getByRole('button', { name: 'Enviar material, na aba Questões' }).click();
