@@ -14,6 +14,7 @@ import type { SimuladoServerResult } from '../../repositories/SimuladosRepositor
 import { getStorageUser } from '../../services/storage';
 import { useSyncQueueStatus } from '../../hooks/useSyncQueueStatus';
 import { getOps, subscribe } from '../../services/syncQueue';
+import type { SimuladoSaveOpPayload } from '../../services/syncHandlers';
 import { mapQuestionReviewPayload } from '../../repositories/questionReviewMapper';
 import { QuestionCard } from './QuestionCard';
 import { SairDoSimuladoDialog } from './SairDoSimuladoDialog';
@@ -256,9 +257,17 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   }, []);
   const dropAcceptedRefusals = useCallback((userId: string) => {
     const ops = getOps(userId);
+    // Outra aba pode ter gravado a nota e, depois dela, a resposta: essa não entrou.
+    const note = ops.find(
+      (candidate) =>
+        candidate.category === 'simulado_save' &&
+        candidate.state === 'synced' &&
+        (candidate.payload as SimuladoSaveOpPayload).session.id === config.id
+    );
     for (const [questionId, opId] of failedQuestionCorrectionsRef.current) {
       const op = ops.find((candidate) => candidate.id === opId);
       if (op?.state !== 'synced' || !op.result) continue;
+      if (note && op.updatedAt > note.updatedAt) continue;
       failedQuestionCorrectionsRef.current.delete(questionId);
       const review = mapQuestionReviewPayload(op.result as Parameters<typeof mapQuestionReviewPayload>[0]);
       const studied = studyAnswersRef.current[questionId];
@@ -270,7 +279,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       }
     }
     if (failedQuestionCorrectionsRef.current.size === 0) stopWatchingRefusals();
-  }, [updateStudyAnswer, stopWatchingRefusals]);
+  }, [config.id, updateStudyAnswer, stopWatchingRefusals]);
   const watchRefusals = useCallback(() => {
     const userId = getStorageUser();
     if (!userId || !mountedRef.current || noteArrivedRef.current || refusalsWatchRef.current) return;
@@ -358,6 +367,9 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
 
   const applySimulationResult = useCallback((result: SimuladoServerResult, totalTimeSpent: number) => {
     clearDraftAnswers(config.id);
+    // Última leitura: o que outra aba gravou na fila não avisa esta.
+    const userId = getStorageUser();
+    if (userId) dropAcceptedRefusals(userId);
     // Daqui em diante, o que o servidor aceitar não entrou nesta nota.
     noteArrivedRef.current = true;
     stopWatchingRefusals();
@@ -375,7 +387,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         // Decorativo; não interfere na confirmação do servidor.
       }
     }
-  }, [config.id, stopWatchingRefusals]);
+  }, [config.id, dropAcceptedRefusals, stopWatchingRefusals]);
 
   // Timer: só faz contagem regressiva se for Modo Prova; se for Modo Estudos,
   // conta tempo decorrido sem limite. O cronômetro só conta: quem finaliza a

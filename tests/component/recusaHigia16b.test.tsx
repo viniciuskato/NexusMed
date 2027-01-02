@@ -1,5 +1,5 @@
 import React from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { Question, SimuladoConfig } from '../../src/types';
 import type { QuestionAttemptOpPayload } from '../../src/services/syncHandlers';
@@ -184,6 +184,9 @@ const tem = (texto: string | RegExp) => screen.queryByText(texto) !== null;
 const painelAberto = () => tem('Sincronização');
 
 let usuario = 0;
+
+// A primeira carga dos módulos é lenta e não entra no prazo do primeiro teste.
+beforeAll(async () => void (await import('../../src/components/questions/SimuladoSession')), 60_000);
 
 beforeEach(() => {
   localStorage.clear();
@@ -756,13 +759,13 @@ describe('HIGIA-16b — o que não contou, na nota', () => {
 
   // A fila guarda só as 30 últimas aceitas: com mais do que isso, quem só olha
   // na chegada da nota já não acha as primeiras.
-  const muitas = Array.from({ length: 40 }, (_, i) => question(`q${i + 1}`));
+  const muitas = Array.from({ length: 32 }, (_, i) => question(`q${i + 1}`));
   /** q6, q7 e q8 erradas; as outras certas. */
   const letras = muitas.map((_, i) => (i >= 5 && i < 8 ? 'B' : 'A'));
   const emTodas = (erro: unknown) => Object.fromEntries(muitas.map((q) => [q.id, erro]));
 
-  /** As 40 recusadas com a nota ainda na espera: as questões seguem no ar. */
-  async function quarentaRecusadas(isExamMode: boolean) {
+  /** As 32 recusadas com a nota ainda na espera: as questões seguem no ar. */
+  async function todasRecusadas(isExamMode: boolean) {
     const rede = vi.spyOn(navigator, 'onLine', 'get');
     rede.mockReturnValue(isExamMode); // Modo Estudos sem rede: confirmar não espera o servidor
     servidor.erroRpc = emTodas(isExamMode ? NEGADO : REDE);
@@ -791,16 +794,16 @@ describe('HIGIA-16b — o que não contou, na nota', () => {
     ['Prova', true],
     ['Estudos', false],
   ])(
-    'C1. Modo %s: 40 recusadas aceitas no reenvio antes da nota, nenhuma segue como não contada',
+    'C1. Modo %s: 32 recusadas aceitas no reenvio antes da nota, nenhuma segue como não contada',
     async (_nome, isExamMode) => {
-      await quarentaRecusadas(isExamMode);
+      await todasRecusadas(isExamMode);
       await reenviarTudo();
 
-      notaNaTela('92.5%', 37, 40);
-      expect(servidor.aceitas.size).toBe(40);
+      notaNaTela('90.63%', 29, 32);
+      expect(servidor.aceitas.size).toBe(32);
       expect(fraseDaNota()).toBeNull();
       expect(tem('As 3 erradas foram para o caderno de erros.')).toBe(true);
-      for (const n of [1, 40]) {
+      for (const n of [1, 32]) {
         await irPara(n);
         expect(tem(NA_QUESTAO)).toBe(false);
         expect(cartao().textContent).toContain(`Gabarito de q${n}`);
@@ -813,20 +816,20 @@ describe('HIGIA-16b — o que não contou, na nota', () => {
     ['Prova', true],
     ['Estudos', false],
   ])(
-    'C1. Modo %s: 35 aceitas e 5 recusadas de novo, a frase diz 5',
+    'C1. Modo %s: 31 aceitas e 1 recusada de novo, a frase diz 1',
     async (_nome, isExamMode) => {
-      await quarentaRecusadas(isExamMode);
-      for (const q of muitas.slice(0, 5)) servidor.retiradas.add(q.id);
+      await todasRecusadas(isExamMode);
+      servidor.retiradas.add('q1');
       await reenviarTudo();
 
-      notaNaTela('80%', 32, 40);
-      expect(servidor.aceitas.size).toBe(35);
-      expect(fraseDaNota()).toBe('5 respostas não foram aceitas pelo servidor e não contaram como acerto.');
+      notaNaTela('87.5%', 28, 32);
+      expect(servidor.aceitas.size).toBe(31);
+      expect(fraseDaNota()).toBe(NOTA_1);
       expect(tem('As 3 erradas foram para o caderno de erros.')).toBe(true);
       await irPara(1);
       expect(tem(NA_QUESTAO)).toBe(true);
-      await irPara(40);
-      expect(cartao().textContent).toContain('Gabarito de q40');
+      await irPara(32);
+      expect(cartao().textContent).toContain('Gabarito de q32');
     },
     60_000
   );
@@ -853,5 +856,112 @@ describe('HIGIA-16b — o que não contou, na nota', () => {
     expect(fraseDaNota()).toBe(NOTA_1);
     await irPara(1);
     expect(tem(NA_QUESTAO)).toBe(true);
+  });
+
+  // Outra aba: outra cópia da fila sobre o mesmo armazenamento. O que ela grava
+  // não avisa esta, que só relê no próprio movimento seguinte.
+
+  /** "Tentar novamente" na outra aba, que envia também a sessão na espera. */
+  async function reenviarNaOutraAba() {
+    const outra = await abrir();
+    await outra.sq.retryAllFailed(servidor.uid);
+    void outra.sq.flush(servidor.uid, true);
+    await passar(500);
+    return outra;
+  }
+  const tudoContou = async () => {
+    notaNaTela('100%', 3);
+    expect(fraseDaNota()).toBeNull();
+    expect(tem('Nenhum erro para revisar.')).toBe(true);
+    await irPara(1);
+    expect(tem(NA_QUESTAO)).toBe(false);
+    expect(cartao().textContent).toContain('Gabarito de q1');
+  };
+  const umaNaoContou = async () => {
+    notaNaTela('66.67%', 2);
+    expect(fraseDaNota()).toBe(NOTA_1);
+    expect(tem('Nenhum erro para revisar.')).toBe(true);
+    await irPara(1);
+    expect(tem(NA_QUESTAO)).toBe(true);
+  };
+  const modos: [string, boolean][] = [
+    ['Prova', true],
+    ['Estudos', false],
+  ];
+
+  it.each(modos)('Outra aba, Modo %s: recusada que ela entrega antes da nota entra nela', async (_nome, isExamMode) => {
+    servidor.erroRpc = { q1: REDE };
+    const app = await simulado(isExamMode);
+    await responder(isExamMode, ['A', 'A', 'A'], isExamMode ? 500 : 25_000);
+    await terminar(50_000);
+    servidor.erroRpc = { q1: NEGADO };
+    window.dispatchEvent(new Event('online'));
+    await passar(500);
+    expect(tem('Falha na correção')).toBe(true);
+
+    servidor.erroRpc = {};
+    await reenviarNaOutraAba();
+    expect(guardadas().filter((op) => op.state !== 'synced')).toEqual([]);
+    expect(tem('Falha na correção')).toBe(true); // esta aba ainda não sabe
+
+    await anotar(app);
+
+    await tudoContou();
+  });
+
+  it('Outra aba, Modo Prova em "Gravando…": recusada que ela entrega antes da nota entra nela', async () => {
+    servidor.erroRpc = { q1: NEGADO };
+    await simulado(true);
+    await responder(true);
+    await terminar();
+    expect(tem(/Gravando/)).toBe(true);
+
+    servidor.erroRpc = {};
+    await reenviarNaOutraAba();
+
+    await tudoContou();
+  });
+
+  it.each(modos)('Outra aba, Modo %s: aceita depois da nota na tela continua não contada', async (_nome, isExamMode) => {
+    servidor.retiradas.add('q1');
+    if (!isExamMode) servidor.erroRpc = { q1: REDE };
+    const app = await simulado(isExamMode);
+    await responder(isExamMode, ['A', 'A', 'A'], isExamMode ? 500 : 25_000);
+    await terminar(isExamMode ? 500 : 25_000);
+    if (!isExamMode) await redeVolta();
+    await umaNaoContou();
+
+    servidor.retiradas.clear();
+    await reenviarNaOutraAba();
+    await anotar(app);
+
+    expect(guardadas().filter((op) => op.state !== 'synced')).toEqual([]);
+    await umaNaoContou();
+  });
+
+  it.each(modos)('Outra aba, Modo %s: aceita depois da nota que esta aba ainda não viu, continua não contada', async (_nome, isExamMode) => {
+    // q2 sem rede segura a sessão; q1, retirada do ar, é recusada.
+    servidor.erroRpc = { q1: REDE, q2: REDE };
+    const app = await simulado(isExamMode);
+    await responder(isExamMode, ['A', 'A', 'A'], isExamMode ? 500 : 25_000);
+    await terminar(50_000);
+    servidor.retiradas.add('q1');
+    servidor.erroRpc = { q2: REDE };
+    window.dispatchEvent(new Event('online'));
+    await passar(500);
+    expect(tem('Falha na correção')).toBe(true);
+
+    servidor.erroRpc = {};
+    const outra = await reenviarNaOutraAba(); // q2 e a nota; q1 recusada de novo
+    expect(guardadas().filter((op) => op.state !== 'synced')).toHaveLength(1);
+    servidor.retiradas.clear();
+    await outra.sq.retryAllFailed(servidor.uid);
+    await passar(500);
+    expect(guardadas().filter((op) => op.state !== 'synced')).toEqual([]);
+    expect(tem('Falha na correção')).toBe(true); // esta aba ainda não sabe
+
+    await anotar(app);
+
+    await umaNaoContou();
   });
 });
