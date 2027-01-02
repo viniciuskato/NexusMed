@@ -60,6 +60,29 @@ describe('classifySyncError', () => {
     }
   });
 
+  // HIGIA-14 (NexusMed#166): o que não pode virar recusa definitiva.
+  it('PGRST002 (servidor reiniciando) é unknown, apesar do "schema cache" no texto; PGRST202 e PGRST204 seguem schema', () => {
+    expect(
+      classifySyncError({ code: 'PGRST002', message: 'Could not query the database for the schema cache. Retrying.' })
+    ).toBe('unknown');
+    expect(classifySyncError({ code: 'PGRST202', message: 'Could not find the function in the schema cache' })).toBe('schema');
+    expect(classifySyncError({ code: 'PGRST204', message: "Could not find the column in the schema cache" })).toBe('schema');
+    expect(classifySyncError({ message: 'Could not find the table in the schema cache' })).toBe('schema');
+  });
+
+  it('PGRST116 e os erros passageiros do banco seguem sendo reenviados', () => {
+    const originalOnLine = Object.getOwnPropertyDescriptor(globalThis.navigator ?? {}, 'onLine');
+    Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
+    try {
+      expect(classifySyncError({ code: 'PGRST116', message: 'Cannot coerce the result to a single JSON object' })).toBe('unknown');
+      for (const code of ['40001', '40P01', '23505', '23503', '23502']) {
+        expect(classifySyncError({ code, message: 'erro do banco' })).toBe('unknown');
+      }
+    } finally {
+      if (originalOnLine) Object.defineProperty(globalThis.navigator, 'onLine', originalOnLine);
+    }
+  });
+
   it('prioriza a marca explícita de conflito mesmo se a mensagem também pareceria validação', () => {
     // Regressão: um erro de conflito não deve ser reclassificado como
     // 'validation' só porque o texto humano da mensagem contém palavras
