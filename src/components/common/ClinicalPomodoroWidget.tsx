@@ -23,6 +23,7 @@ import {
   botaoSecundario,
   botaoSecundarioForma,
   cartao,
+  leitura,
   recuo,
   rotulo,
   textoSuave,
@@ -106,7 +107,7 @@ export function PainelPomodoro({ onFechar }: { onFechar: () => void }) {
           <h2 id={ID_DO_TITULO} className={`${bloco} ${textoSuave}`}>
             Pomodoro
           </h2>
-          <p className={`text-sm ${textoSuave}`}>
+          <p className={`${leitura} ${textoSuave}`}>
             {blocos === 1 ? '1 bloco concluído' : `${blocos} blocos concluídos`}
           </p>
         </div>

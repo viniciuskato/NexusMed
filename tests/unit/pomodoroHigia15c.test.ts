@@ -110,6 +110,45 @@ describe('HIGIA-15c — módulo do Pomodoro', () => {
     expect(obterBlocosDoPomodoro()).toBe(0);
   });
 
+  it.each([
+    ['fecha o áudio', () => Promise.resolve()],
+    ['sem promessa solta quando fechar falha', () => Promise.reject(new Error('não fechou'))],
+  ])('terminado o som do toque, %s', async (_caso, resposta) => {
+    const close = vi.fn(resposta);
+    let osc: { onended?: () => void } = {};
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        currentTime = 0;
+        destination = {};
+        close = close;
+        createOscillator() {
+          const frequency = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+          osc = { type: '', frequency, connect() {}, start() {}, stop() {} } as typeof osc;
+          return osc;
+        }
+        createGain() {
+          return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+        }
+      }
+    );
+    const soltas = vi.fn();
+    process.on('unhandledRejection', soltas);
+
+    escolherPomodoro('break', 5);
+    iniciarPomodoro();
+    segundos(300);
+    // Enquanto o som toca, o áudio segue aberto.
+    expect(close).not.toHaveBeenCalled();
+    osc.onended?.();
+    vi.useRealTimers();
+    await new Promise((resolver) => setTimeout(resolver, 10));
+    process.off('unhandledRejection', soltas);
+
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(soltas).not.toHaveBeenCalled();
+  });
+
   it('reiniciar volta à duração escolhida, parado', () => {
     escolherPomodoro('focus', 50);
     iniciarPomodoro();

@@ -85,6 +85,9 @@ function tocarAlarme(): void {
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
     osc.connect(gain);
     gain.connect(ctx.destination);
+    // Cada toque abre um áudio, e o navegador limita quantos ficam abertos.
+    const fechar = async () => await ctx.close();
+    osc.onended = () => void fechar().catch(() => {});
     osc.start();
     osc.stop(ctx.currentTime + 0.75);
   } catch {
