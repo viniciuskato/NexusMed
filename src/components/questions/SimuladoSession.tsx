@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import {
   Timer,
   AlertTriangle,
@@ -13,6 +13,7 @@ import { simuladosRepository } from '../../repositories/SimuladosRepository';
 import type { SimuladoServerResult } from '../../repositories/SimuladosRepository';
 import { getStorageUser } from '../../services/storage';
 import { QuestionCard } from './QuestionCard';
+import { SairDoSimuladoDialog } from './SairDoSimuladoDialog';
 
 // ============================================================================
 // Rascunho local de respostas em andamento (Prompt 07-E)
@@ -126,6 +127,26 @@ function saveStudyDraft(simuladoId: string, questionId: string, answer: StudyAns
   saveDraftAnswers(simuladoId, draft);
 }
 
+/** As frases do quadro quando há nota: em branco não é errada, mas pesa na nota (HIGIA-7). */
+function resultNotes(answered: number, correct: number, total: number): string[] {
+  const wrong = Math.max(0, answered - correct);
+  const blank = Math.max(0, total - answered);
+  const notes: string[] = [];
+  if (wrong === 1) notes.push('A questão errada foi para o caderno de erros.');
+  else if (wrong > 1) notes.push(`As ${wrong} erradas foram para o caderno de erros.`);
+  if (blank === 1) notes.push('1 sem resposta contou como erro na nota.');
+  else if (blank > 1) notes.push(`${blank} sem resposta contaram como erro na nota.`);
+  return notes.length > 0 ? notes : ['Nenhum erro para revisar.'];
+}
+
+/** O que o App usa para não tirar a pessoa do simulado sem perguntar (HIGIA-7). */
+export interface SimuladoExitGuard {
+  /** Com algo a perder, abre a janela, guarda a saída e devolve `true`. Senão devolve `false`: pode sair. */
+  ask: (go: () => void) => boolean;
+  /** Fecha a janela, sem sair. Devolve se ela estava aberta. */
+  dismiss: () => boolean;
+}
+
 interface SimuladoSessionProps {
   config: SimuladoConfig;
   questions: Question[];
@@ -140,8 +161,9 @@ interface SimuladoSessionProps {
   disciplines: Discipline[];
   themes: Theme[];
   compendiums?: Compendium[];
-  onFinishSession: () => void;
+  onFinishSession: (destination: 'simulados' | 'dashboard') => void;
   onOpenCompendium: (compendiumId?: string, sectionId?: string, originQuestionId?: string) => void;
+  exitGuardRef?: React.Ref<SimuladoExitGuard>;
 }
 
 export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
@@ -154,6 +176,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   compendiums,
   onFinishSession,
   onOpenCompendium,
+  exitGuardRef,
 }) => {
   const [currentIdx, setCurrentIdx] = useState(0);
   // Respostas do Modo Prova; as do Modo Estudos ficam em `studyAnswers`.
@@ -190,6 +213,18 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const correctionUnsubscribesRef = useRef<Array<() => void>>([]);
   const appliedQuestionCorrectionsRef = useRef(new Set<string>());
   const failedQuestionCorrectionsRef = useRef(new Set<string>());
+  // Modo Prova: questões cuja correção falhou (no Modo Estudos isso mora em `studyAnswers`).
+  const [failedReviews, setFailedReviews] = useState<Record<string, boolean>>({});
+  const resultTitleRef = useRef<HTMLHeadingElement>(null);
+  // A saída pedida, enquanto a janela pergunta. A ref vale entre o toque e o
+  // re-render: dois toques em "Sair" são uma saída só.
+  const [exitRequest, setExitRequest] = useState<{ go: () => void } | null>(null);
+  const exitRequestRef = useRef<{ go: () => void } | null>(null);
+  const closedByFinishRef = useRef(false);
+  const changeExitRequest = useCallback((next: { go: () => void } | null) => {
+    exitRequestRef.current = next;
+    setExitRequest(next);
+  }, []);
 
   const updateStudyAnswer = useCallback((questionId: string, answer: StudyAnswer) => {
     studyAnswersRef.current = { ...studyAnswersRef.current, [questionId]: answer };
@@ -313,7 +348,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
 
   const handleSelectAnswer = useCallback(
     (letter: string) => {
-      if (isFinished) return;
+      // Gravando, as respostas já foram lidas: trocar aqui mostraria depois uma que não foi gravada.
+      if (isFinished || finishingRef.current) return;
       const currentQ = questions[currentIdx];
       if (!currentQ) return;
       setAnswers((prev) => {
@@ -326,9 +362,9 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   );
 
   // Atalhos de teclado durante o simulado: setas nos dois modos; letra e número
-  // só no Modo Prova. No Modo Estudos quem marca e confirma é o cartão.
+  // só no Modo Prova. No Modo Estudos quem marca e confirma é o cartão. Depois
+  // do fim só as setas navegam, como diz a dica da tela.
   useEffect(() => {
-    if (isFinished) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const activeEl = document.activeElement;
       if (
@@ -339,17 +375,19 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       ) {
         return;
       }
-      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      // Com Ctrl, Cmd ou Alt a tecla é do navegador (Alt+← é o voltar dele).
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'ArrowRight' || (e.key === 'PageDown' && !isFinished)) {
         if (currentIdx < questions.length - 1) {
           e.preventDefault();
           setCurrentIdx((prev) => prev + 1);
         }
-      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+      } else if (e.key === 'ArrowLeft' || (e.key === 'PageUp' && !isFinished)) {
         if (currentIdx > 0) {
           e.preventDefault();
           setCurrentIdx((prev) => prev - 1);
         }
-      } else if (config.isExamMode && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      } else if (!isFinished && config.isExamMode) {
         const keyUpper = e.key.toUpperCase();
         const currentOptions = questions[currentIdx]?.options;
         // Sem lista fixa de letras (A-E): uma tecla de letra única marca a
@@ -448,6 +486,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
           if (outcome.status === 'confirmed') applyQuestionCorrection(answeredQuestion, outcome.review);
           else {
             failedQuestionCorrectionsRef.current.add(answeredQuestion.id);
+            setFailedReviews((previous) => ({ ...previous, [answeredQuestion.id]: true }));
             setSessionResults((previous) => previous
               ? { ...previous, correctionStatus: 'failed' }
               : previous);
@@ -503,6 +542,11 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const handleFinishExam = useCallback(async () => {
     if (isFinished || finishingRef.current) return;
     finishingRef.current = true;
+    // O tempo acabou com a janela aberta: ela fecha sozinha e a prova segue para a nota.
+    if (exitRequestRef.current) {
+      closedByFinishRef.current = true;
+      changeExitRequest(null);
+    }
     setIsSubmitting(true);
     setFinishError(null);
     try {
@@ -519,13 +563,17 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       // Nada foi perdido: o rascunho só é apagado depois de gravar tudo. O
       // botão volta a funcionar para tentar de novo.
       setFinishError(
-        'Não foi possível gravar a prova agora. Suas respostas continuam guardadas neste aparelho — tente finalizar de novo.'
+        config.isExamMode
+          ? 'Não foi possível gravar a prova agora. Suas respostas continuam guardadas neste aparelho — tente finalizar de novo.'
+          : 'Não foi possível gravar a sessão agora. O que você confirmou continua guardado neste aparelho — tente concluir de novo.'
       );
     } finally {
       finishingRef.current = false;
       setIsSubmitting(false);
+      // Aberta durante a gravação: o que ela perguntava acabou de se resolver.
+      changeExitRequest(null);
     }
-  }, [isFinished, finishExam, updateStudyAnswer]);
+  }, [isFinished, finishExam, updateStudyAnswer, changeExitRequest, config.isExamMode]);
 
   // Fim do tempo no Modo Prova (45-A, AUD-17): a finalização roda aqui, com o
   // estado do render atual. Antes, o cronômetro chamava a versão do primeiro
@@ -537,6 +585,22 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     }
   }, [config.isExamMode, secondsRemaining, isFinished, handleFinishExam]);
 
+  // Ao fechar, a janela devolve o foco ao botão que a abriu. Se quem a fechou foi
+  // o fim do tempo, não: o foco espera pelo título da nota.
+  useEffect(() => {
+    if (exitRequest || !closedByFinishRef.current) return;
+    closedByFinishRef.current = false;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }, [exitRequest]);
+
+  // Terminou: a nota está no topo. Só nesta virada; a nota que chega depois não
+  // move a página nem o foco de quem já está revendo as questões.
+  useEffect(() => {
+    if (!isFinished) return;
+    window.scrollTo(0, 0);
+    resultTitleRef.current?.focus({ preventScroll: true });
+  }, [isFinished]);
+
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
     const remainder = secs % 60;
@@ -546,24 +610,77 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const currentQ = questions[currentIdx];
   const isAnswered = (questionId: string) =>
     config.isExamMode ? answers[questionId] !== undefined : countsAsAnswered(studyAnswers[questionId]);
-  const answeredCount = config.isExamMode
-    ? Object.keys(answers).length
-    : questions.filter((q) => isAnswered(q.id)).length;
-  // O cartão segue a sessão enquanto ela está aberta; depois, só nas questões
-  // com tentativa dela. Nas outras volta a ser o cartão comum.
+  const answeredCount = questions.filter((q) => isAnswered(q.id)).length;
+
+  // Há o que perder ao sair: resposta dada sem nota, ou uma gravação em curso.
+  const hasSomethingToLose = !isFinished && (isSubmitting || answeredCount > 0);
+  const askToExit = (go: () => void) => {
+    if (!hasSomethingToLose) return false;
+    changeExitRequest({ go });
+    return true;
+  };
+  useImperativeHandle(exitGuardRef, () => ({
+    ask: askToExit,
+    dismiss: () => {
+      const wasOpen = exitRequestRef.current !== null;
+      if (wasOpen) changeExitRequest(null);
+      return wasOpen;
+    },
+  }));
+  const handleBack = () => {
+    const go = () => onFinishSession('simulados');
+    if (!askToExit(go)) go();
+  };
+  const handleConfirmExit = () => {
+    const request = exitRequestRef.current;
+    changeExitRequest(null);
+    request?.go();
+  };
+
+  // Fechar a aba ou recarregar: a pergunta é a do navegador. useLayoutEffect para
+  // desligá-la no mesmo commit em que a nota aparece (ver EdicaoDaSecao).
+  useLayoutEffect(() => {
+    if (!hasSomethingToLose) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasSomethingToLose]);
+
+  // No Modo Estudos o cartão segue a sessão o tempo todo; no Modo Prova, desde o
+  // fim. Terminada, cada questão mostra só o que houve nesta sessão (HIGIA-7).
   const currentStudy = currentQ && !config.isExamMode ? studyAnswers[currentQ.id] : undefined;
-  const currentStudyStatus = currentStudy?.status ?? 'open';
-  const studySession =
-    config.isExamMode || currentStudyStatus === 'failed' || (isFinished && !countsAsAnswered(currentStudy))
-      ? undefined
-      : {
-          selectedOption: currentStudy?.option ?? null,
-          status: currentStudyStatus,
-          review: currentStudy?.review ?? null,
-          isFinishing: isSubmitting,
-          onSelect: selectStudyOption,
-          onConfirm: confirmStudyAnswer,
-        };
+  const sessionCard = () => {
+    const common = { isFinishing: isSubmitting, onSelect: selectStudyOption, onConfirm: confirmStudyAnswer };
+    if (!isFinished) {
+      if (config.isExamMode) return undefined;
+      const status = currentStudy?.status ?? 'open';
+      return {
+        ...common,
+        selectedOption: currentStudy?.option ?? null,
+        status,
+        review: currentStudy?.review ?? null,
+        // Recusada com a sessão já montada, antes de a gravação responder.
+        isClosed: status === 'failed',
+        announces: true,
+      };
+    }
+    const closed = { ...common, isClosed: true, announces: !config.isExamMode };
+    if (!currentQ || !isAnswered(currentQ.id)) {
+      return { ...closed, selectedOption: null, status: 'unanswered' as const, review: null };
+    }
+    const review = (config.isExamMode ? reviewResults[currentQ.id] : currentStudy?.review) ?? null;
+    const failed = config.isExamMode ? failedReviews[currentQ.id] : currentStudy?.status === 'failed';
+    const unresolved = failed ? ('failed' as const) : ('pending' as const);
+    return {
+      ...closed,
+      selectedOption: (config.isExamMode ? answers[currentQ.id] : currentStudy?.option) ?? null,
+      status: review ? ('confirmed' as const) : unresolved,
+      review,
+    };
+  };
 
   return (
     <div className="space-y-6 pb-20">
@@ -572,9 +689,11 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
-              onClick={onFinishSession}
+              type="button"
+              onClick={handleBack}
               className="p-1.5 rounded-xl border border-slate-200 dark:border-[#243452] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Encerrar / Sair"
+              title="Sair do simulado"
+              aria-label="Sair do simulado"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -620,6 +739,70 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         </div>
       </div>
 
+      {/* Terminado: a nota é o primeiro bloco, na largura toda (HIGIA-7) */}
+      {isFinished && sessionResults && (
+        <div className="max-w-6xl mx-auto bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-5 sm:p-6 elev-md space-y-4 border border-teal-800/30">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h2
+              ref={resultTitleRef}
+              tabIndex={-1}
+              className="text-xs font-bold text-teal-400 uppercase tracking-wider focus:outline-hidden"
+            >
+              Resultado do Simulado
+            </h2>
+            <span className="text-xs text-slate-300">
+              {Math.floor(sessionResults.timeSpentSeconds / 60)} min gastos
+            </span>
+          </div>
+
+          <div className="text-center py-2">
+            {sessionResults.correctionStatus === 'pending' ? (
+              <div role="status" className="space-y-1">
+                <span className="text-lg font-extrabold text-amber-300">Correção pendente</span>
+                <p className="text-xs text-slate-300">A nota aparecerá quando o servidor confirmar as respostas.</p>
+              </div>
+            ) : sessionResults.correctionStatus === 'failed' ? (
+              <div role="alert" className="space-y-1">
+                <span className="text-lg font-extrabold text-rose-300">Falha na correção</span>
+                <p className="text-xs text-slate-300">
+                  Suas respostas continuam guardadas. Use “Tentar novamente” no indicador de sincronização.
+                </p>
+              </div>
+            ) : (
+              <>
+                <span className="text-5xl font-extrabold text-white">
+                  {sessionResults.scorePercent}%
+                </span>
+                <p className="text-sm font-semibold text-slate-200 mt-1">
+                  Você acertou {sessionResults.correctCount} de {sessionResults.totalCount} questões
+                </p>
+              </>
+            )}
+          </div>
+
+          <div className="pt-4 border-t border-white/10 space-y-4 text-sm">
+            <div className="space-y-1 text-slate-200">
+              {sessionResults.correctionStatus === 'pending' ? (
+                <p>Nenhuma resposta será tratada como erro antes da confirmação.</p>
+              ) : sessionResults.correctionStatus === 'failed' ? (
+                <p>A nota não será exibida até o servidor confirmar todas as tentativas.</p>
+              ) : (
+                resultNotes(answeredCount, sessionResults.correctCount ?? 0, sessionResults.totalCount).map((note) => (
+                  <p key={note}>{note}</p>
+                ))
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onFinishSession('dashboard')}
+              className="w-full sm:w-auto sm:min-w-64 sm:mx-auto block min-h-12 px-6 py-2 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold transition-colors cursor-pointer"
+            >
+              Voltar ao Início
+            </button>
+          </div>
+        </div>
+      )}
+
       {finishError && (
         <div className="max-w-6xl mx-auto px-4 lg:px-0">
           <div
@@ -651,12 +834,19 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       {/* Main Container */}
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
         {/* Left / Navigation Palette (3 cols) */}
-        <div className="lg:col-span-4 order-2 lg:order-1 space-y-4">
+        <div className={`lg:col-span-4 lg:order-1 space-y-4 ${isFinished ? 'order-1' : 'order-2'}`}>
           {/* Questions Grid */}
           <div className="bg-white dark:bg-[#0F172A] rounded-3xl border border-slate-200 dark:border-[#243452] p-5 elev-xs">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+            <h3
+              className={`text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 ${
+                isFinished ? 'mb-1' : 'mb-3'
+              }`}
+            >
               Matriz de Questões
             </h3>
+            {isFinished && (
+              <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">Toque num número para ver a questão.</p>
+            )}
             <div className="grid grid-cols-5 gap-2">
               {questions.map((q, idx) => {
                 const isSelected = isAnswered(q.id);
@@ -696,65 +886,10 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
               </span>
             </div>
           </div>
-
-          {/* If finished: Final Score Card */}
-          {isFinished && sessionResults && (
-            <div className="bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-6 elev-md space-y-4 border border-teal-800/30">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-teal-400 uppercase tracking-wider">
-                  Resultado do Simulado
-                </span>
-                <span className="text-xs text-slate-300">
-                  {Math.floor(sessionResults.timeSpentSeconds / 60)} min gastos
-                </span>
-              </div>
-
-              <div className="text-center py-2">
-                {sessionResults.correctionStatus === 'pending' ? (
-                  <div role="status" className="space-y-1">
-                    <span className="text-lg font-extrabold text-amber-300">Correção pendente</span>
-                    <p className="text-xs text-slate-300">A nota aparecerá quando o servidor confirmar as respostas.</p>
-                  </div>
-                ) : sessionResults.correctionStatus === 'failed' ? (
-                  <div role="alert" className="space-y-1">
-                    <span className="text-lg font-extrabold text-rose-300">Falha na correção</span>
-                    <p className="text-xs text-slate-300">
-                      Suas respostas continuam guardadas. Use “Tentar novamente” no indicador de sincronização.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    <span className="text-4xl font-extrabold text-white">
-                      {sessionResults.scorePercent}%
-                    </span>
-                    <p className="text-xs text-slate-300 mt-1">
-                      Você acertou {sessionResults.correctCount} de {sessionResults.totalCount} questões
-                    </p>
-                  </>
-                )}
-              </div>
-
-              <div className="pt-3 border-t border-white/10 space-y-2 text-xs">
-                <p className="text-slate-300">
-                  {sessionResults.correctionStatus === 'pending'
-                    ? 'Nenhuma resposta será tratada como erro antes da confirmação.'
-                    : sessionResults.correctionStatus === 'failed'
-                      ? 'A nota não será exibida até o servidor confirmar todas as tentativas.'
-                      : <>Todas as questões erradas foram enviadas para o seu <strong>Caderno de Erros</strong>.</>}
-                </p>
-                <button
-                  onClick={onFinishSession}
-                  className="w-full py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold transition-colors cursor-pointer"
-                >
-                  Voltar ao Painel Geral
-                </button>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Right / Question Detail (8 cols) */}
-        <div className="lg:col-span-8 order-1 lg:order-2 space-y-6">
+        <div className={`lg:col-span-8 lg:order-2 space-y-6 ${isFinished ? 'order-2' : 'order-1'}`}>
           {currentQ ? (
             <QuestionCard
               question={currentQ}
@@ -765,7 +900,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
               isExamMode={!isFinished && config.isExamMode}
               selectedOptionInExam={config.isExamMode ? answers[currentQ.id] : currentStudy?.option}
               onSelectOptionInExam={handleSelectAnswer}
-              studySession={studySession}
+              studySession={sessionCard()}
             />
           ) : (
             <div className="p-8 text-center bg-white dark:bg-[#0F172A] rounded-3xl border border-slate-200 dark:border-[#243452] text-slate-600 dark:text-slate-400">
@@ -789,9 +924,13 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
             </button>
 
             <div className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500 font-medium">
-              <span>Marcar:</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#142038] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px]">A-Z / 1-9</kbd>
-              <span className="text-slate-300 dark:text-slate-600">·</span>
+              {!isFinished && (
+                <>
+                  <span>Marcar:</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#142038] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px]">A-Z / 1-9</kbd>
+                  <span className="text-slate-300 dark:text-slate-600">·</span>
+                </>
+              )}
               <span>Navegar:</span>
               <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#142038] border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px]">←/→</kbd>
             </div>
@@ -811,6 +950,17 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
           </div>
         </div>
       </div>
+
+      {exitRequest && !isFinished && (
+        <SairDoSimuladoDialog
+          answered={answeredCount}
+          total={questions.length}
+          isExamMode={config.isExamMode}
+          isSaving={isSubmitting}
+          onContinue={() => changeExitRequest(null)}
+          onExit={handleConfirmExit}
+        />
+      )}
     </div>
   );
 };

@@ -32,6 +32,13 @@ import { soQuestoesDeResidencia } from '../../utils/questoesDeResidencia';
 
 const CORRECTION_FAILED_MESSAGE = 'Não foi possível confirmar a resposta. Revise a alternativa e tente novamente.';
 const SEND_FAILED_MESSAGE = 'Não foi possível enviar a resposta agora. Tente novamente.';
+const PENDING_TEXT = 'Resposta guardada. Aguardando o servidor confirmar o gabarito.';
+/** Simulado terminado (HIGIA-7): o que o cartão diz quando não há resultado a mostrar. */
+const CLOSED_TEXT = {
+  unanswered: 'Você não respondeu esta questão. O gabarito aparece quando você a responder em Questões.',
+  failed: 'Esta resposta ainda não foi corrigida. Use “Tentar novamente” no indicador de sincronização.',
+  pending: PENDING_TEXT,
+};
 
 interface QuestionCardProps {
   question: Question;
@@ -44,15 +51,21 @@ interface QuestionCardProps {
   selectedOptionInExam?: string;
   onSelectOptionInExam?: (opt: string) => void;
   /**
-   * Simulado no Modo Estudos (HIGIA-4): a resposta é da sessão, que a guarda
-   * por questão, grava a tentativa e acompanha a correção. Com esta prop o
-   * cartão só mostra esse estado e devolve os gestos; a resposta do histórico
-   * não entra. Favorito e reação seguem por conta do cartão.
+   * Simulado no Modo Estudos (HIGIA-4) e, depois de terminado, nos dois modos
+   * (HIGIA-7): a resposta é da sessão, que a guarda por questão, grava a
+   * tentativa e acompanha a correção. Com esta prop o cartão só mostra esse
+   * estado e devolve os gestos; a resposta do histórico não entra. Favorito e
+   * reação seguem por conta do cartão.
    */
   studySession?: {
     selectedOption: string | null;
-    status: 'open' | 'sending' | 'pending' | 'confirmed' | 'refused';
+    /** `unanswered` e `failed` (correção que não veio) só existem com a sessão fechada. */
+    status: 'open' | 'sending' | 'pending' | 'confirmed' | 'refused' | 'unanswered' | 'failed';
     review: QuestionReviewResult | null;
+    /** A sessão terminou: o cartão mostra o que houve e não aceita mais resposta. */
+    isClosed: boolean;
+    /** Avisar acerto e erro quando o resultado chega (não no Modo Prova, que corrige tudo no fim). */
+    announces: boolean;
     /** A sessão está sendo gravada: não dá para confirmar mais nada. */
     isFinishing: boolean;
     onSelect: (questionId: string, letter: string) => void;
@@ -94,12 +107,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const studyStatus = studySession?.status;
   const onStudySelect = studySession?.onSelect;
   const onStudyConfirm = studySession?.onConfirm;
+  const isClosed = studySession?.isClosed ?? false;
+  const announces = studySession?.announces ?? false;
 
   // Local state for study mode (o cartão avulso; na sessão vale o que ela passa)
   const [ownSelectedOption, setSelectedOption] = useState<string | null>(
     selectedOptionInExam || null
   );
-  const selectedOption = studySession ? studySession.selectedOption : ownSelectedOption;
+  // Na prova em andamento, a marcada é a que o pai guarda: acende no toque (HIGIA-7).
+  const examSelectedOption = isExamMode ? selectedOptionInExam ?? null : ownSelectedOption;
+  const selectedOption = studySession ? studySession.selectedOption : examSelectedOption;
   const [ownIsSubmitted, setIsSubmitted] = useState<boolean>(false);
   const isSubmitted = studySession ? studyStatus === 'confirmed' : ownIsSubmitted;
   const [isBookmarked, setIsBookmarked] = useState<boolean>(false);
@@ -363,10 +380,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     const seen = seenStudyRef.current;
     seenStudyRef.current = { questionId: question.id, status: studyStatus };
     if (!seen?.status || seen.questionId !== question.id || seen.status === studyStatus) return;
-    if (studyStatus === 'confirmed') void announceResult(studyIsCorrect);
-    else if (studyStatus === 'refused') showToast(CORRECTION_FAILED_MESSAGE);
+    if (studyStatus === 'confirmed') {
+      if (announces) void announceResult(studyIsCorrect);
+    } else if (studyStatus === 'refused') showToast(CORRECTION_FAILED_MESSAGE);
     else if (studyStatus === 'open' && seen.status === 'sending') showToast(SEND_FAILED_MESSAGE);
-  }, [question.id, studyStatus, studyIsCorrect, announceResult, showToast]);
+  }, [question.id, studyStatus, studyIsCorrect, announces, announceResult, showToast]);
 
   // Deps reais e completas: cada valor de fora do escopo que a função lê
   // (selectedOption, question, errorReason, onAnswerRecorded) mais as duas
@@ -461,7 +479,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // exatamente os valores lidos pelo corpo da função.
   const handleSelectOption = useCallback(
     (letter: string) => {
-      if (isSubmitted || isAnswerSubmitting || isCorrectionPending) return;
+      if (isClosed || isSubmitted || isAnswerSubmitting || isCorrectionPending) return;
       if (isExamMode) {
         if (onSelectOptionInExam) onSelectOptionInExam(letter);
         return;
@@ -469,13 +487,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       if (onStudySelect) onStudySelect(question.id, letter);
       else setSelectedOption(letter);
     },
-    [isSubmitted, isAnswerSubmitting, isCorrectionPending, isExamMode, onSelectOptionInExam, onStudySelect, question.id]
+    [isClosed, isSubmitted, isAnswerSubmitting, isCorrectionPending, isExamMode, onSelectOptionInExam, onStudySelect, question.id]
   );
 
   // Atalhos de teclado quando o cursor estiver sobre o card; na sessão de
   // estudos, sempre: o cartão é o único da tela.
   useEffect(() => {
-    if (isSubmitted || isAnswerSubmitting || isCorrectionPending || !(isHovered || inStudySession)) return;
+    if (isClosed || isSubmitted || isAnswerSubmitting || isCorrectionPending || !(isHovered || inStudySession)) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       // Evita disparar atalho se o estudante estiver digitando num input/textarea
@@ -524,11 +542,12 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     // só mudam de identidade quando o que de fato usam muda — o listener é
     // remontado exatamente nesses casos, nunca a cada render, e nunca fica
     // preso a um `selectedOption`/`question` obsoletos.
-  }, [isSubmitted, isAnswerSubmitting, isCorrectionPending, isHovered, inStudySession, selectedOption, isExamMode, question.options, handleConfirmAnswer, handleSelectOption]);
+  }, [isClosed, isSubmitted, isAnswerSubmitting, isCorrectionPending, isHovered, inStudySession, selectedOption, isExamMode, question.options, handleConfirmAnswer, handleSelectOption]);
 
   // Na sessão de estudos, Enter na alternativa já marcada confirma (a primeira
   // vez marca, como em qualquer cartão). Tecla presa não confirma sozinha.
   const handleOptionKeyDown = (e: React.KeyboardEvent<HTMLElement>, letter: string) => {
+    if (isClosed) return;
     const confirms = inStudySession && e.key === 'Enter' && e.target === e.currentTarget && selectedOption === letter;
     if (confirms && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
@@ -568,6 +587,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     showToast(bookmarked ? 'Questão adicionada aos seus favoritos' : 'Removida dos favoritos');
   };
 
+  const closedText = isClosed ? CLOSED_TEXT[studyStatus as keyof typeof CLOSED_TEXT] : undefined;
   const isCorrect = isSubmitted && !!reviewResult?.isCorrect;
   const isIncorrect = isSubmitted && !!reviewResult && !isCorrect;
   const reviewByLetter: Map<string, QuestionReviewResult['options'][number]> = new Map();
@@ -722,11 +742,12 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
               role="button"
               tabIndex={0}
               aria-pressed={isSelected}
+              aria-disabled={isClosed || undefined}
               onClick={() => handleSelectOption(opt.letter)}
               onKeyDown={(e) => handleOptionKeyDown(e, opt.letter)}
-              className={`rounded-2xl border p-3.5 sm:p-4 transition-all cursor-pointer relative flex flex-col gap-2 ${optBg} ${
-                isEliminated ? 'opacity-40 line-through' : ''
-              }`}
+              className={`rounded-2xl border p-3.5 sm:p-4 transition-all relative flex flex-col gap-2 ${
+                isClosed ? 'cursor-default' : 'cursor-pointer'
+              } ${optBg} ${isEliminated ? 'opacity-40 line-through' : ''}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3 flex-1">
@@ -741,7 +762,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 </div>
 
                 {/* Strike-through descartar button */}
-                {!isSubmitted && !isExamMode && (
+                {!isSubmitted && !isExamMode && !isClosed && (
                   <button
                     type="button"
                     onClick={(e) => handleToggleEliminate(e, opt.letter)}
@@ -783,12 +804,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         })}
       </div>
 
+      {closedText && (
+        <p className="pt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{closedText}</p>
+      )}
+
       {/* Action / Submit Area (Study Mode) */}
-      {!isExamMode && !isSubmitted && (
+      {!isExamMode && !isSubmitted && !isClosed && (
         <div className="flex items-center justify-between pt-2">
           <p className="text-xs text-slate-400 dark:text-slate-500">
             {isCorrectionPending
-              ? 'Resposta guardada. Aguardando o servidor confirmar o gabarito.'
+              ? PENDING_TEXT
               : selectedOption
               ? `Alternativa (${selectedOption}) selecionada.`
               : 'Selecione uma alternativa para responder.'}

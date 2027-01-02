@@ -309,7 +309,8 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                     </div>
 
                     <button
-                      onClick={() => onStartCustomSimulado(session.config)}
+                      // Id novo (HIGIA-7): com o do simulado terminado, o servidor recusa a gravação.
+                      onClick={() => onStartCustomSimulado({ ...session.config, id: crypto.randomUUID() })}
                       className="px-3 py-2 rounded-xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#243452] hover:bg-slate-100 dark:hover:bg-[#1A2845] text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5 elev-xs cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
