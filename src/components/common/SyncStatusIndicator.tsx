@@ -3,7 +3,7 @@ import { Cloud, CloudOff, RefreshCw, AlertTriangle, Check, History } from 'lucid
 import { useAuth } from '../../contexts/AuthContext';
 import { useSyncQueueStatus } from '../../hooks/useSyncQueueStatus';
 import { useAmbiguousRecoveries } from '../../hooks/useAmbiguousRecoveries';
-import { retryAllFailed } from '../../services/syncQueue';
+import { dispensarRecusadas, retryAllFailed } from '../../services/syncQueue';
 import { LegacyRecoveryDialog } from './LegacyRecoveryDialog';
 
 // ============================================================================
@@ -36,12 +36,16 @@ export const SyncStatusIndicator: React.FC<SyncStatusIndicatorProps> = ({ onBefo
     setSignInNeeded(needsLogin);
   };
 
-  if (status.status === 'synced' && status.pending === 0 && status.failed === 0 && ambiguous.length === 0) {
+  // Sem as respostas que a pessoa dispensou (HIGIA-16b).
+  const aviso = status.aviso ?? { ...status, recusadas: 0 };
+
+  if (aviso.status === 'synced' && status.pending === 0 && aviso.failed === 0 && ambiguous.length === 0) {
+    if (open) setOpen(false); // quando o indicador voltar, volta fechado
     return null; // nada pendente: não polui a interface com "tudo certo" o tempo todo
   }
 
   const config = (() => {
-    switch (status.status) {
+    switch (aviso.status) {
       case 'syncing':
         return { icon: RefreshCw, spin: true, label: 'Sincronizando…', tone: 'text-sky-600 dark:text-sky-400' };
       case 'pending':
@@ -82,20 +86,36 @@ export const SyncStatusIndicator: React.FC<SyncStatusIndicatorProps> = ({ onBefo
           <ul className="space-y-0.5 text-slate-600 dark:text-slate-300">
             {status.pending > 0 && <li>{status.pending} item(ns) aguardando envio</li>}
             {status.syncing > 0 && <li>{status.syncing} item(ns) sincronizando agora</li>}
-            {status.failed > 0 && <li>{status.failed} item(ns) com falha</li>}
+            {aviso.failed > 0 && <li>{aviso.failed} item(ns) com falha</li>}
           </ul>
           {status.failedNeedsLogin && (
             <p className="mt-2 text-amber-700 dark:text-amber-300">
               Sua sessão expirou. Ao entrar de novo, o que ficou pendente é reenviado sozinho — nada foi perdido.
             </p>
           )}
-          {status.failed > 0 && (
+          {aviso.recusadas > 0 && (
+            <p className="mt-2 text-amber-700 dark:text-amber-300">
+              {aviso.recusadas === 1
+                ? '1 resposta não foi aceita pelo servidor e não contou. Ela continua guardada neste aparelho.'
+                : `${aviso.recusadas} respostas não foram aceitas pelo servidor e não contaram. Elas continuam guardadas neste aparelho.`}
+            </p>
+          )}
+          {aviso.failed > 0 && (
             <button
               type="button"
               onClick={() => void retry()}
               className="mt-2 w-full rounded-md bg-sky-600 text-white py-1.5 font-medium hover:bg-sky-700"
             >
               Tentar novamente
+            </button>
+          )}
+          {aviso.recusadas > 0 && user && (
+            <button
+              type="button"
+              onClick={() => dispensarRecusadas(user.id)}
+              className="mt-2 w-full rounded-md border border-slate-300 dark:border-slate-600 py-1.5 font-medium text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              Dispensar aviso
             </button>
           )}
           {signInNeeded && status.failedNeedsLogin && (
@@ -112,7 +132,7 @@ export const SyncStatusIndicator: React.FC<SyncStatusIndicatorProps> = ({ onBefo
               </button>
             </>
           )}
-          {status.failedNeedsSupport > 0 && (
+          {aviso.failedNeedsSupport > 0 && (
             <p className="mt-2 text-slate-500 dark:text-slate-400">
               Alguns itens não puderam ser enviados neste momento. Continue estudando normalmente — seu progresso local está preservado.
             </p>

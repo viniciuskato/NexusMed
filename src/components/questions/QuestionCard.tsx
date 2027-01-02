@@ -42,7 +42,7 @@ const PENDING_TEXT = 'Resposta guardada. Aguardando o servidor confirmar o gabar
 /** Simulado terminado (HIGIA-7): o que o cartão diz quando não há resultado a mostrar. */
 const CLOSED_TEXT = {
   unanswered: 'Você não respondeu esta questão. O gabarito aparece quando você a responder em Questões.',
-  failed: 'Esta resposta ainda não foi corrigida. Use “Tentar novamente” no indicador de sincronização.',
+  failed: 'Esta resposta não foi aceita pelo servidor e não contou.',
   pending: PENDING_TEXT,
 };
 
@@ -65,7 +65,7 @@ interface QuestionCardProps {
    */
   studySession?: {
     selectedOption: string | null;
-    /** `unanswered` e `failed` (correção que não veio) só existem com a sessão fechada. */
+    /** `unanswered` e `failed` (resposta recusada pelo servidor) só existem com a sessão fechada. */
     status: 'open' | 'sending' | 'pending' | 'confirmed' | 'refused' | 'unanswered' | 'failed';
     review: QuestionReviewResult | null;
     /** A sessão terminou: o cartão mostra o que houve e não aceita mais resposta. */

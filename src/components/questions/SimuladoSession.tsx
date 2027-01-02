@@ -12,6 +12,10 @@ import { answersRepository } from '../../repositories/AnswersRepository';
 import { simuladosRepository } from '../../repositories/SimuladosRepository';
 import type { SimuladoServerResult } from '../../repositories/SimuladosRepository';
 import { getStorageUser } from '../../services/storage';
+import { useSyncQueueStatus } from '../../hooks/useSyncQueueStatus';
+import { getOps, subscribe } from '../../services/syncQueue';
+import type { SimuladoSaveOpPayload } from '../../services/syncHandlers';
+import { mapQuestionReviewPayload } from '../../repositories/questionReviewMapper';
 import { QuestionCard } from './QuestionCard';
 import { SairDoSimuladoDialog } from './SairDoSimuladoDialog';
 
@@ -127,9 +131,12 @@ function saveStudyDraft(simuladoId: string, questionId: string, answer: StudyAns
   saveDraftAnswers(simuladoId, draft);
 }
 
-/** As frases do quadro quando há nota: em branco não é errada, mas pesa na nota (HIGIA-7). */
-function resultNotes(answered: number, correct: number, total: number): string[] {
-  const wrong = Math.max(0, answered - correct);
+/**
+ * As frases do quadro quando há nota: em branco não é errada, mas pesa na nota
+ * (HIGIA-7). Resposta que o servidor recusou também não é errada (HIGIA-16b).
+ */
+function resultNotes(answered: number, correct: number, total: number, refused: number): string[] {
+  const wrong = Math.max(0, answered - correct - refused);
   const blank = Math.max(0, total - answered);
   const notes: string[] = [];
   if (wrong === 1) notes.push('A questão errada foi para o caderno de erros.');
@@ -137,6 +144,11 @@ function resultNotes(answered: number, correct: number, total: number): string[]
   if (blank === 1) notes.push('1 sem resposta contou como erro na nota.');
   else if (blank > 1) notes.push(`${blank} sem resposta contaram como erro na nota.`);
   return notes.length > 0 ? notes : ['Nenhum erro para revisar.'];
+}
+
+/** Recusa que chega depois da nota confirmada não a troca por "Falha na correção" (HIGIA-16b). */
+function withFailedCorrection<T extends { correctionStatus: 'confirmed' | 'pending' | 'failed' } | null>(results: T): T {
+  return results && results.correctionStatus !== 'confirmed' ? { ...results, correctionStatus: 'failed' } : results;
 }
 
 /** O que o App usa para não tirar a pessoa do simulado sem perguntar (HIGIA-7). */
@@ -212,7 +224,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const [finishError, setFinishError] = useState<string | null>(null);
   const correctionUnsubscribesRef = useRef<Array<() => void>>([]);
   const appliedQuestionCorrectionsRef = useRef(new Set<string>());
-  const failedQuestionCorrectionsRef = useRef(new Set<string>());
+  // Questão recusada depois de montada a sessão → id local da operação na fila.
+  const failedQuestionCorrectionsRef = useRef(new Map<string, string>());
   // Modo Prova: questões cuja correção falhou (no Modo Estudos isso mora em `studyAnswers`).
   const [failedReviews, setFailedReviews] = useState<Record<string, boolean>>({});
   const resultTitleRef = useRef<HTMLHeadingElement>(null);
@@ -233,6 +246,46 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     if (!sessionBuiltRef.current) saveStudyDraft(config.id, questionId, answer);
   }, [config.id]);
 
+  // Recusada que a fila reenvia e o servidor aceita antes da nota entra nela,
+  // então deixa de ser recusada (HIGIA-16b). É conferida no próprio aviso da
+  // fila, porque ela guarda só as últimas aceitas.
+  const noteArrivedRef = useRef(false);
+  const refusalsWatchRef = useRef<(() => void) | null>(null);
+  const stopWatchingRefusals = useCallback(() => {
+    refusalsWatchRef.current?.();
+    refusalsWatchRef.current = null;
+  }, []);
+  const dropAcceptedRefusals = useCallback((userId: string) => {
+    const ops = getOps(userId);
+    // Outra aba pode ter gravado a nota e, depois dela, a resposta: essa não entrou.
+    const note = ops.find(
+      (candidate) =>
+        candidate.category === 'simulado_save' &&
+        candidate.state === 'synced' &&
+        (candidate.payload as SimuladoSaveOpPayload).session.id === config.id
+    );
+    for (const [questionId, opId] of failedQuestionCorrectionsRef.current) {
+      const op = ops.find((candidate) => candidate.id === opId);
+      if (op?.state !== 'synced' || !op.result) continue;
+      if (note && op.updatedAt > note.updatedAt) continue;
+      failedQuestionCorrectionsRef.current.delete(questionId);
+      const review = mapQuestionReviewPayload(op.result as Parameters<typeof mapQuestionReviewPayload>[0]);
+      const studied = studyAnswersRef.current[questionId];
+      if (studied) {
+        updateStudyAnswer(questionId, { ...studied, status: 'confirmed', review });
+      } else {
+        setFailedReviews((previous) => ({ ...previous, [questionId]: false }));
+        setReviewResults((previous) => ({ ...previous, [questionId]: review }));
+      }
+    }
+    if (failedQuestionCorrectionsRef.current.size === 0) stopWatchingRefusals();
+  }, [config.id, updateStudyAnswer, stopWatchingRefusals]);
+  const watchRefusals = useCallback(() => {
+    const userId = getStorageUser();
+    if (!userId || !mountedRef.current || noteArrivedRef.current || refusalsWatchRef.current) return;
+    refusalsWatchRef.current = subscribe(userId, () => dropAcceptedRefusals(userId));
+  }, [dropAcceptedRefusals]);
+
   const watchStudyCorrection = useCallback((questionId: string, opId: string) => {
     const unsubscribe = answersRepository.subscribeToCorrection(opId, (outcome) => {
       const answer = studyAnswersRef.current[questionId];
@@ -241,14 +294,15 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         updateStudyAnswer(questionId, { ...answer, status: 'confirmed', review: outcome.review });
       } else if (sessionBuiltRef.current) {
         updateStudyAnswer(questionId, { ...answer, status: 'failed' });
-        failedQuestionCorrectionsRef.current.add(questionId);
-        setSessionResults((previous) => previous ? { ...previous, correctionStatus: 'failed' } : previous);
+        failedQuestionCorrectionsRef.current.set(questionId, opId);
+        setSessionResults(withFailedCorrection);
+        watchRefusals();
       } else {
         updateStudyAnswer(questionId, { option: answer.option, status: 'refused' });
       }
     });
     correctionUnsubscribesRef.current.push(unsubscribe);
-  }, [updateStudyAnswer]);
+  }, [updateStudyAnswer, watchRefusals]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -260,8 +314,9 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       mountedRef.current = false;
       for (const unsubscribe of correctionUnsubscribesRef.current) unsubscribe();
       correctionUnsubscribesRef.current = [];
+      stopWatchingRefusals();
     };
-  }, [watchStudyCorrection]);
+  }, [watchStudyCorrection, stopWatchingRefusals]);
 
   const selectStudyOption = useCallback((questionId: string, letter: string) => {
     const status = studyAnswersRef.current[questionId]?.status ?? 'open';
@@ -312,6 +367,12 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
 
   const applySimulationResult = useCallback((result: SimuladoServerResult, totalTimeSpent: number) => {
     clearDraftAnswers(config.id);
+    // Última leitura: o que outra aba gravou na fila não avisa esta.
+    const userId = getStorageUser();
+    if (userId) dropAcceptedRefusals(userId);
+    // Daqui em diante, o que o servidor aceitar não entrou nesta nota.
+    noteArrivedRef.current = true;
+    stopWatchingRefusals();
     setSessionResults({
       correctCount: result.correctCount,
       totalCount: result.totalCount,
@@ -326,7 +387,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         // Decorativo; não interfere na confirmação do servidor.
       }
     }
-  }, [config.id]);
+  }, [config.id, dropAcceptedRefusals, stopWatchingRefusals]);
 
   // Timer: só faz contagem regressiva se for Modo Prova; se for Modo Estudos,
   // conta tempo decorrido sem limite. O cronômetro só conta: quem finaliza a
@@ -485,11 +546,10 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         const unsubscribe = answersRepository.subscribeToCorrection(submission.clientOpId, (outcome) => {
           if (outcome.status === 'confirmed') applyQuestionCorrection(answeredQuestion, outcome.review);
           else {
-            failedQuestionCorrectionsRef.current.add(answeredQuestion.id);
+            failedQuestionCorrectionsRef.current.set(answeredQuestion.id, submission.clientOpId);
             setFailedReviews((previous) => ({ ...previous, [answeredQuestion.id]: true }));
-            setSessionResults((previous) => previous
-              ? { ...previous, correctionStatus: 'failed' }
-              : previous);
+            setSessionResults(withFailedCorrection);
+            watchRefusals();
           }
         });
         correctionUnsubscribesRef.current.push(unsubscribe);
@@ -537,7 +597,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       correctionUnsubscribesRef.current.push(unsubscribe);
     }
   
-  }, [config, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult]);
+  }, [config, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult, watchRefusals]);
 
   const handleFinishExam = useCallback(async () => {
     if (isFinished || finishingRef.current) return;
@@ -555,6 +615,15 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       // A sessão não foi gravada: recusa que chegou nesse meio-tempo volta a
       // ser recusa comum, e a questão pode ser confirmada de novo.
       sessionBuiltRef.current = false;
+      stopWatchingRefusals();
+      // Modo Prova: finalizar de novo envia respostas novas, e o que houve com
+      // as desta vez não vale para elas.
+      if (config.isExamMode) {
+        for (const unsubscribe of correctionUnsubscribesRef.current) unsubscribe();
+        correctionUnsubscribesRef.current = [];
+        failedQuestionCorrectionsRef.current.clear();
+        setFailedReviews({});
+      }
       for (const [questionId, answer] of Object.entries(studyAnswersRef.current)) {
         if (answer.status !== 'failed') continue;
         failedQuestionCorrectionsRef.current.delete(questionId);
@@ -573,7 +642,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       // Aberta durante a gravação: o que ela perguntava acabou de se resolver.
       changeExitRequest(null);
     }
-  }, [isFinished, finishExam, updateStudyAnswer, changeExitRequest, config.isExamMode]);
+  }, [isFinished, finishExam, updateStudyAnswer, changeExitRequest, config.isExamMode, stopWatchingRefusals]);
 
   // Fim do tempo no Modo Prova (45-A, AUD-17): a finalização roda aqui, com o
   // estado do render atual. Antes, o cronômetro chamava a versão do primeiro
@@ -611,6 +680,14 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const isAnswered = (questionId: string) =>
     config.isExamMode ? answers[questionId] !== undefined : countsAsAnswered(studyAnswers[questionId]);
   const answeredCount = questions.filter((q) => isAnswered(q.id)).length;
+  // Respostas desta sessão que o servidor recusou. No Modo Estudos, a recusa de
+  // antes de finalizar volta a "sem resposta" e não entra.
+  const refusedCount = questions.filter((q) =>
+    config.isExamMode ? failedReviews[q.id] : studyAnswers[q.id]?.status === 'failed'
+  ).length;
+  // O quadro só manda usar "Tentar novamente" quando o indicador tem o botão.
+  const queue = useSyncQueueStatus(getStorageUser());
+  const canRetry = (queue.aviso ?? queue).failed > 0;
 
   // Há o que perder ao sair: resposta dada sem nota, ou uma gravação em curso.
   const hasSomethingToLose = !isFinished && (isSubmitting || answeredCount > 0);
@@ -765,7 +842,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
               <div role="alert" className="space-y-1">
                 <span className="text-lg font-extrabold text-rose-300">Falha na correção</span>
                 <p className="text-xs text-slate-300">
-                  Suas respostas continuam guardadas. Use “Tentar novamente” no indicador de sincronização.
+                  Suas respostas continuam guardadas.
+                  {canRetry && ' Use “Tentar novamente” no indicador de sincronização.'}
                 </p>
               </div>
             ) : (
@@ -776,6 +854,13 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
                 <p className="text-sm font-semibold text-slate-200 mt-1">
                   Você acertou {sessionResults.correctCount} de {sessionResults.totalCount} questões
                 </p>
+                {refusedCount > 0 && (
+                  <p className="text-xs text-amber-300 mt-1">
+                    {refusedCount === 1
+                      ? '1 resposta não foi aceita pelo servidor e não contou como acerto.'
+                      : `${refusedCount} respostas não foram aceitas pelo servidor e não contaram como acerto.`}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -787,9 +872,9 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
               ) : sessionResults.correctionStatus === 'failed' ? (
                 <p>A nota não será exibida até o servidor confirmar todas as tentativas.</p>
               ) : (
-                resultNotes(answeredCount, sessionResults.correctCount ?? 0, sessionResults.totalCount).map((note) => (
-                  <p key={note}>{note}</p>
-                ))
+                resultNotes(answeredCount, sessionResults.correctCount ?? 0, sessionResults.totalCount, refusedCount).map(
+                  (note) => <p key={note}>{note}</p>
+                )
               )}
             </div>
             <button
