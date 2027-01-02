@@ -12,7 +12,8 @@ updates:
     # Majors do toolchain (lint, tipos, teste e build) exigem migração
     # coordenada e são tratados em uma branch planejada. PRs isolados quebram
     # os peer dependencies antes mesmo dos testes (ex.: ESLint + @eslint/js +
-    # plugins; TypeScript + typescript-eslint; Vitest + @vitejs/plugin-react).
+    # plugins; TypeScript + typescript-eslint; Vitest + Vite +
+    # @vitejs/plugin-react). @types/node acompanha a versão de Node do projeto.
     ignore:
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
