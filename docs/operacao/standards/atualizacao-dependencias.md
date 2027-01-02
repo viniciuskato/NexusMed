@@ -8,14 +8,16 @@ mudanças automáticas de alto risco.
 
 ## Política
 
-1. Atualizações `minor` e `patch` continuam sendo propostas semanalmente
-   pelo Dependabot e só entram com CI verde.
+1. Atualizações `minor` e `patch` continuam sendo propostas pelo Dependabot,
+   mensalmente, um PR aberto por vez, e só entram com CI verde.
 2. Majors de `eslint`, `@eslint/js`, `typescript`, `vitest`,
-   `@vitejs/plugin-react`, `vite` e `@types/node` não são abertas
-   automaticamente. Elas exigem uma tarefa de migração planejada (no caso de
-   `vitest` e `@vitejs/plugin-react`, a migração coordenada do toolchain de
-   teste e build). `vite` anda junto com `vitest` e os plugins; `@types/node`
-   anda junto com a versão de Node do projeto.
+   `@vitejs/plugin-react`, `vite`, `@types/node`, `jsdom` e `@anthropic-ai/sdk`
+   não são abertas automaticamente. Elas exigem uma tarefa de migração
+   planejada (no caso de `vitest` e `@vitejs/plugin-react`, a migração
+   coordenada do toolchain de teste e build). `vite` anda junto com `vitest` e
+   os plugins; `@types/node` e `jsdom` andam junto com a versão de Node do
+   projeto; `@anthropic-ai/sdk` anda junto com a função `revisar-envios`
+   (`supabase/functions/revisar-envios/deno.json`).
 3. Uma migração de toolchain deve atualizar em conjunto o pacote principal,
    seus presets, parsers e plugins compatíveis.
 4. Nunca contornar `ERESOLVE` com `--force` ou `--legacy-peer-deps` para
