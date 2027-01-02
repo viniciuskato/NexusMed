@@ -150,7 +150,7 @@ describe('HIGIA-6 — campo de busca da lista de Questões: a mesma regra', () =
         onOpenCreateSimulado={vi.fn()}
       />,
     );
-    const campo = screen.getByPlaceholderText(/Buscar por tema, banca ou palavra/);
+    const campo = screen.getByPlaceholderText(/Buscar por banca ou palavra/);
     return (v: string) => fireEvent.change(campo, { target: { value: v } });
   }
 

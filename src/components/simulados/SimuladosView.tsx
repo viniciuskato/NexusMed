@@ -149,10 +149,12 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
         </div>
 
         {!semQuestoesDeResidencia && (
-          <button type="button" onClick={onOpenCreateModal} className={`${botaoPrincipal} flex-wrap max-[359px]:px-1 shrink-0`}>
-            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className={`min-w-0 ${quebra}`}>Criar Simulado Personalizado</span>
-          </button>
+          <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+            <button type="button" onClick={onOpenCreateModal} className={`${botaoPrincipal} flex-wrap max-[359px]:px-1`}>
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className={`min-w-0 ${quebra}`}>Criar Simulado Personalizado</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -244,7 +246,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
             <Award className="w-5 h-5 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
             <h2 className={`${bloco} ${textoSuave} min-w-0 ${quebra}`}>Histórico de Simulados Realizados</h2>
           </div>
-          <span className={`text-sm ${textoSuave}`}>{sessoes.length} provas arquivadas</span>
+          <span className={`text-sm ${textoSuave}`}>{sessoes.length === 1 ? '1 prova arquivada' : `${sessoes.length} provas arquivadas`}</span>
         </div>
 
         {sessoes.length === 0 ? (
@@ -283,7 +285,7 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                         <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>{minutes}m {seconds}s gastos</span>
                       </span>
-                      <span>{totalQ} questões</span>
+                      <span>{totalQ === 1 ? '1 questão' : `${totalQ} questões`}</span>
                     </div>
                   </div>
 

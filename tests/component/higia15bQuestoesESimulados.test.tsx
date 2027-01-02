@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { reguaDeEstilo } from '../helpers/reguaDeEstilo';
@@ -268,11 +268,11 @@ describe('HIGIA-15b — Questões continua inteira', () => {
     expect(screen.queryByRole('button', { name: 'Limpar Filtros' })).toBeNull();
   });
 
-  it('a frase é a nova, e o exemplo do campo de busca é o curto', async () => {
+  it('a frase é a nova, e o exemplo do campo promete só o que a busca lê (C1)', async () => {
     await questoes();
     expect(screen.getByText('Resolva questões de residência e veja a explicação depois de responder.')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/classificação de erros|distratores/);
-    expect(screen.getByPlaceholderText('Buscar por tema, banca ou palavra')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Buscar por banca ou palavra')).toBeTruthy();
   });
 
   it.each([
@@ -369,6 +369,23 @@ describe('HIGIA-15b — Simulados continua igual', () => {
       ['Simulado médio e difícil', 8, 16, false],
       ['Simulado de Correção de Erros', 5, 10, true],
     ]);
+  });
+
+  // C2 (regressão): "1 provas arquivadas" e "1 questões". Simulado sem questão de residência
+  // não entra no histórico, então a linha nunca mostra "0 questões".
+  it.each([
+    [0, '0 provas arquivadas', null],
+    [1, '1 prova arquivada', '1 questão'],
+    [2, '2 provas arquivadas', '2 questões'],
+  ])('histórico com %i: "%s" e, em cada linha, "%s"', async (quantos, arquivadas, naLinha) => {
+    const ids = Array.from({ length: quantos }, (_, i) => `q${i + 1}`);
+    h.historico = ids.map((_, i) => ({ ...sessao(`p${i}`, 80), questionIds: ids }));
+    await simulados({ questions: [questao('q1'), questao('q2')] });
+    expect(screen.getByText(/arquivada/).textContent).toBe(arquivadas);
+    const linhas = screen
+      .queryAllByRole('button', { name: 'Refazer' })
+      .map((refazer) => within(refazer.closest('.p-4') as HTMLElement).getByText(/quest/).textContent);
+    expect(linhas).toEqual(Array(quantos).fill(naLinha));
   });
 
   it('histórico: nota em três faixas e "Refazer" com id novo', async () => {

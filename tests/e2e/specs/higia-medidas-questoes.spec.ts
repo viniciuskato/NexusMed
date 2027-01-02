@@ -85,9 +85,22 @@ async function conferirLinhas(page: Page) {
   await expect(linhas).toHaveCount(2);
   if (largura >= 640) return;
   for (const linha of await linhas.all()) {
+    const nome = await linha.getAttribute('data-linha-de-filtro');
     const caixa = (await linha.boundingBox())!;
     expect(caixa.x).toBeGreaterThanOrEqual(0);
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura + 0.5);
+    // A linha rola por dentro (R3): sem isso o fim dela fica inalcançável.
+    await expect.soft(linha, `linha de ${nome}`).toHaveCSS('overflow-x', 'auto');
+    const ultimoAlcancado = await linha.evaluate((el) => {
+      const antes = el.scrollLeft;
+      el.scrollLeft = el.scrollWidth;
+      const botoes = el.querySelectorAll('button');
+      const botao = botoes[botoes.length - 1].getBoundingClientRect();
+      const dentro = el.getBoundingClientRect();
+      el.scrollLeft = antes;
+      return botao.left >= dentro.left - 1 && botao.right <= dentro.right + 1;
+    });
+    expect.soft(ultimoAlcancado, `último botão da linha de ${nome}`).toBe(true);
   }
 }
 
@@ -125,7 +138,7 @@ for (const viewport of [
         await conferirLinhas(page);
         if (viewport.width < 640) {
           // O exemplo do campo de busca cabe inteiro (em 320 e 375 saía cortado).
-          const sobra = await page.getByPlaceholder('Buscar por tema, banca ou palavra').evaluate((el) => {
+          const sobra = await page.getByPlaceholder('Buscar por banca ou palavra').evaluate((el) => {
             const campo = el as HTMLInputElement;
             const estilo = getComputedStyle(campo);
             const tinta = document.createElement('canvas').getContext('2d')!;

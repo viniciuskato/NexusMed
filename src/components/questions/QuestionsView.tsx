@@ -405,7 +405,7 @@ export const QuestionsView: React.FC<QuestionsViewProps> = ({
             <Search className="hidden sm:block w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="text"
-              placeholder="Buscar por tema, banca ou palavra"
+              placeholder="Buscar por banca ou palavra"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`${campo} max-sm:px-2.5 sm:pl-9`}
