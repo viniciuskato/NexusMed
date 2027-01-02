@@ -270,12 +270,12 @@ describe('HIGIA-6 — abrir uma questão mostra só ela (regressão)', () => {
     await abrirPelaBusca(GAMA);
     expect(cartoes()).toEqual([GAMA]);
 
-    const campo = screen.getByPlaceholderText(/Pesquisar por vinheta/);
+    const campo = screen.getByPlaceholderText(/Buscar por banca ou palavra/);
     fireEvent.change(campo, { target: { value: 'nada disso' } });
     expect(cartoes()).toEqual([]);
     await abrirPelaBusca(GAMA);
     expect(cartoes()).toEqual([GAMA]);
-    expect((screen.getByPlaceholderText(/Pesquisar por vinheta/) as HTMLInputElement).value).toBe('');
+    expect((screen.getByPlaceholderText(/Buscar por banca ou palavra/) as HTMLInputElement).value).toBe('');
 
     // Sem filtrar nada: continua nela.
     await abrirPelaBusca(GAMA);
