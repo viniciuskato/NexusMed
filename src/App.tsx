@@ -29,6 +29,7 @@ import {
 import { questionMatchesMaterialScope } from './utils/questionMaterials';
 import { esquecerRolagem } from './hooks/useScrollMemory';
 import { jaEntrouNestaAba, marcarEntradaNestaAba } from './utils/navEntrada';
+import type { SimuladoExitGuard } from './components/questions/SimuladoSession';
 import { MATERIAIS_NA_TELA } from './config/materiaisNaTela';
 
 registerSyncHandlers();
@@ -217,9 +218,19 @@ function AuthenticatedApp() {
     setAberturaDeQuestao(undefined);
   };
 
+  // HIGIA-7: com um simulado no meio na tela, a saída espera a resposta da janela; senão, sai direto.
+  const simuladoExitRef = useRef<SimuladoExitGuard>(null);
+  const sairDaTela = (sair: () => void) => {
+    if (!simuladoExitRef.current?.ask(sair)) sair();
+  };
+
   const handleSelectView = (view: string) => {
     // P6: quem não é admin não abre as telas de envio (menu escondido; isto cobre atalhos e links).
     if (VIEWS_DE_ENVIO.includes(view) && !canSendRef.current) return;
+    sairDaTela(() => abrirTela(view));
+  };
+
+  const abrirTela = (view: string) => {
     // O menu "Enviar material" abre sempre na aba Material; quem quer a aba Questões a pede depois
     // ("Como escrever questões"), com setModoDoEnvio('questoes') logo em seguida.
     // D-18 (QUEST-1): sem materiais na tela, o envio abre sempre em Questões.
@@ -417,10 +428,25 @@ function AuthenticatedApp() {
     }
   }, [activeView, navStateRestored]);
 
+  // "Sair" do simulado pelo voltar do navegador: a volta é refeita, agora sem perguntar.
+  const voltaConfirmadaRef = useRef(false);
   useEffect(() => {
     const onPopState = () => {
       const view = viewFromHash();
+      const confirmada = voltaConfirmadaRef.current;
+      voltaConfirmadaRef.current = false;
       if ((PERSISTED_VIEWS as readonly string[]).includes(view) && !(VIEWS_DE_ENVIO.includes(view) && !canSendRef.current)) {
+        // HIGIA-7: o navegador já trocou o endereço. Com um simulado no meio, a entrada dele é reposta e a
+        // janela pergunta; voltar com ela aberta a fecha.
+        const guarda = confirmada ? null : simuladoExitRef.current;
+        const voltar = () => {
+          voltaConfirmadaRef.current = true;
+          window.history.back();
+        };
+        if (guarda && (guarda.dismiss() || guarda.ask(voltar))) {
+          window.history.pushState(null, '', '#/simulado-session');
+          return;
+        }
         setActiveView(view);
       } else {
         // Entrada de sessão efêmera (via "avançar"): o estado dela não existe
@@ -431,6 +457,18 @@ function AuthenticatedApp() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  // HIGIA-7: toda saída do simulado recarrega os dados, para o caderno e o Início mostrarem os erros novos.
+  // A troca de conta não: a carga da conta nova é do useAppData.
+  const telaAnteriorRef = useRef({ view: activeView, userId: user?.id });
+  useEffect(() => {
+    const anterior = telaAnteriorRef.current;
+    telaAnteriorRef.current = { view: activeView, userId: user?.id };
+    if (anterior.view !== 'simulado-session' || activeView === 'simulado-session' || anterior.userId !== user?.id) return;
+    void refreshData();
+    // O material aberto pelo cartão volta ao mesmo simulado ("Retornar ao Simulado").
+    if (!VIEWS_DE_MATERIAL.includes(activeView)) setActiveSimuladoSelection(null);
+  }, [activeView, user?.id, refreshData]);
 
   // Dark Mode synchronization
   useEffect(() => {
@@ -717,6 +755,7 @@ function AuthenticatedApp() {
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onOpenFeedback={() => setIsFeedbackOpen(true)}
+        onBeforeLogout={sairDaTela}
       />
 
       {/* Main Workspace - Full Width with Centered Reading Layout */}
@@ -874,11 +913,8 @@ function AuthenticatedApp() {
               disciplines={disciplines}
               themes={themes}
               compendiums={compendiums}
-              onFinishSession={() => {
-                refreshData();
-                setActiveSimuladoSelection(null);
-                setActiveView('simulados');
-              }}
+              onFinishSession={setActiveView}
+              exitGuardRef={simuladoExitRef}
               onOpenCompendium={handleOpenCompendium}
             />
           )}
@@ -1001,7 +1037,7 @@ function AuthenticatedApp() {
           setIsSearchOpen(false);
         }}
         onNavigateToQuestion={(qid) => {
-          handleOpenQuestion(qid);
+          sairDaTela(() => handleOpenQuestion(qid));
           setIsSearchOpen(false);
         }}
       />
