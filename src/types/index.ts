@@ -268,12 +268,14 @@ export interface QuestionAnswerRecord {
 
 /**
  * Uma tentativa de resposta (PAINEL-2): o histórico inteiro, não só a última por questão.
- * Serve ao "acerto ao longo do tempo" do Início.
+ * Serve ao acerto do Início (primeira resposta e evolução no tempo) e à agenda dos erros.
  */
 export interface QuestionAttemptSummary {
   questionId: string;
   isCorrect: boolean;
   timestamp: string;
+  /** 'guess' é chute; ausente quando a resposta foi gravada sem estratégia. */
+  answerStrategy?: QuestionAnswerRecord['answerStrategy'];
 }
 
 // Gabarito de uma questão (quem está correta, explicação por alternativa),

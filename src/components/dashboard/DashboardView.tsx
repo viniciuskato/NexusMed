@@ -21,6 +21,7 @@ import { contagemDosErros } from '../../utils/errosDoCaderno';
 import { MinhaLeituraBloco } from './MinhaLeituraBloco';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { QuestoesDeResidenciaBloco } from './QuestoesDeResidenciaBloco';
+import { primeirasTentativas } from './painelDados';
 import { cardClass, primaryButtonClass, secondaryButtonClass, titleClass } from './painelEstilos';
 
 // PAINEL-2 (11/10/2026, D-14) — o Início: a única tela de entrada do app. Cinco
@@ -91,8 +92,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Resposta antiga a questão de fora da residência não entra em conta nenhuma.
   const respostasDeResidencia = useMemo(() => respostasDasQuestoes(respostas, questions), [respostas, questions]);
-  // A evolução semanal usa todas as tentativas; o resto, a última resposta de cada questão.
+  // A evolução semanal usa todas as tentativas; o acerto, a primeira resposta de cada questão.
   const tentativasDeResidencia = useMemo(() => tentativasDasQuestoes(tentativas, questions), [tentativas, questions]);
+  const primeirasDeResidencia = useMemo(() => primeirasTentativas(tentativasDeResidencia), [tentativasDeResidencia]);
   // "Erros para revisar": só os que ainda pedem fixação, a mesma conta das "Pendentes" do Caderno de Erros.
   const erros = useMemo(
     () =>
@@ -159,7 +161,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         esperando={esperando}
         disciplines={disciplines}
         questions={questions}
-        answers={respostasDeResidencia}
+        answers={primeirasDeResidencia}
         attempts={tentativasDeResidencia}
         onFazerQuestoes={() => onSelectView('questions')}
         onImportarQuestoes={onImportarQuestoes}
