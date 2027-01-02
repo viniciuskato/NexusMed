@@ -66,6 +66,9 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { usePersistedState } from '../../hooks/usePersistedState';
 import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
+import { CompletarQuestao, esquecerTextoGuardado, idsComTextoPorSalvar, motivoDaRecusa } from './CompletarQuestao';
+import { faltaParaPublicar, linhaDoQueFalta, problemaDaQuestao } from '../../utils/faltaNaQuestao';
+import { DEFAULT_GENERAL_COMMENTARY, DEFAULT_HIGH_YIELD_SUMMARY, DEFAULT_TAGS } from '../../utils/questionsImport';
 
 interface AdminProfileRow {
   id: string;
@@ -75,6 +78,19 @@ interface AdminProfileRow {
   status: 'active' | 'pending' | 'blocked';
   created_at: string;
 }
+
+// HIGIA-12b: a tela de completar não tem endereço; a entrada do histórico guarda qual questão está aberta.
+// `saiuPeloMenu`: a pessoa saiu da área com ela aberta; a entrada ficou para trás e é pulada na volta.
+const entradaDoHistorico = () =>
+  window.history.state as { completarQuestao?: string; saiuPeloMenu?: boolean } | null;
+const completandoNoHistorico = (): string | null =>
+  entradaDoHistorico()?.saiuPeloMenu ? null : (entradaDoHistorico()?.completarQuestao ?? null);
+
+// A mesma leitura do selo do card: sem status (dado local) é rascunho.
+const ehRascunho = (q: Question) => (q.publicationStatus ?? 'draft') === 'draft';
+
+const botaoDaLinha = 'min-h-11 px-3 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-colors cursor-pointer';
+const botaoDaLinhaNeutro = `${botaoDaLinha} border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-600 dark:text-stone-300`;
 
 interface AdminCMSViewProps {
   disciplines: Discipline[];
@@ -104,7 +120,36 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const abaSemFlashcards = (abaSalva as string) === 'flashcards' ? 'compendiums' : abaSalva;
   // D-18 (QUEST-1): sem materiais na tela, a aba de Conteúdos não existe; quem a tinha salva cai em Questões.
   const activeTab = !MATERIAIS_NA_TELA && abaSemFlashcards === 'compendiums' ? 'questions' : abaSemFlashcards;
-  useScrollMemory(`admin:${activeTab}`);
+  // HIGIA-12b: a questão aberta em "Completar questão". O voltar do navegador fecha (e o avançar reabre).
+  const [completandoId, setCompletandoId] = useState<string | null>(completandoNoHistorico);
+  const marcouSaidaRef = useRef(false);
+  useEffect(() => {
+    const pularSeSaiu = () => {
+      if (entradaDoHistorico()?.saiuPeloMenu) window.history.back();
+    };
+    const onPopState = () => {
+      setCompletandoId(completandoNoHistorico());
+      pularSeSaiu();
+    };
+    if (marcouSaidaRef.current) {
+      // Remontagem do próprio React (StrictMode): ninguém saiu.
+      marcouSaidaRef.current = false;
+      window.history.replaceState({ ...entradaDoHistorico(), saiuPeloMenu: undefined }, '');
+    } else {
+      pularSeSaiu();
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      // Desmontada ainda sobre a entrada da tela: foi o menu (o voltar troca a entrada antes).
+      const entrada = entradaDoHistorico();
+      if (!entrada?.completarQuestao) return;
+      window.history.replaceState({ ...entrada, saiuPeloMenu: true }, '');
+      marcouSaidaRef.current = true;
+    };
+  }, []);
+  // Chave própria com a tela aberta: a rolagem dela não pode virar a da lista.
+  useScrollMemory(completandoId ? `admin:completar:${completandoId}` : `admin:${activeTab}`);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [highlightedQuestionId, setHighlightedQuestionId] = useState<string | null>(null);
 
@@ -380,7 +425,16 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   // ── Question Form State ─────────────────────────────────────────
   const [isCreatingQuestion, setIsCreatingQuestion] = useState(false);
   const [newQDiscipline, setNewQDiscipline] = useState(disciplines[0]?.id || '');
-  const [newQTheme] = useState(themes[0]?.id || '');
+  const [newQTheme, setNewQTheme] = useState('');
+  const [erroDaNova, setErroDaNova] = useState<string | null>(null);
+  const [salvandoNova, setSalvandoNova] = useState(false);
+  const salvandoNovaRef = useRef(false);
+  // O mesmo id até dar certo: tentar de novo não cria uma segunda questão.
+  const novaQuestaoIdRef = useRef<string | null>(null);
+  // O tema é sempre um dos da disciplina mostrada; sem escolha, o primeiro dela.
+  const disciplinaDaNova = disciplines.some((d) => d.id === newQDiscipline) ? newQDiscipline : (disciplines[0]?.id ?? '');
+  const temasDaNova = themes.filter((t) => t.disciplineId === disciplinaDaNova);
+  const temaDaNova = temasDaNova.some((t) => t.id === newQTheme) ? newQTheme : (temasDaNova[0]?.id ?? '');
   const [newQInstitution, setNewQInstitution] = useState('USP-SP / ENARE');
   const [newQYear, setNewQYear] = useState(2025);
   const [newQDifficulty] = useState<'facil' | 'medio' | 'dificil'>('medio');
@@ -632,28 +686,53 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     }
   };
 
+  const [falhasDoLote, setFalhasDoLote] = useState<{ id: string; inicio: string; motivo: string }[]>([]);
+
+  // R4: só os rascunhos completos e sem texto por salvar neste aparelho.
+  const prontasParaPublicar = () => {
+    const porSalvar = idsComTextoPorSalvar();
+    return questions.filter(
+      (q) => ehRascunho(q) && !problemaDaQuestao(q.options) && faltaParaPublicar(q, themes).length === 0 && !porSalvar.has(q.id)
+    );
+  };
+
   const handlePublishAllDraftQuestions = async () => {
-    const drafts = questions.filter((q) => q.publicationStatus !== 'published');
-    if (drafts.length === 0) {
-      showToast('Nenhuma questão em rascunho.');
-      return;
-    }
-    if (!window.confirm(`Tentar publicar as ${drafts.length} questões em rascunho? Questões incompletas (sem 2 alternativas, sem explicação etc.) ficam de fora e são reportadas.`)) return;
+    const prontas = prontasParaPublicar();
+    if (prontas.length === 0) return;
+    const pergunta =
+      prontas.length === 1
+        ? 'Publicar 1 questão completa? Ela fica visível para os estudantes na hora.'
+        : `Publicar ${prontas.length} questões completas? Elas ficam visíveis para os estudantes na hora.`;
+    if (!window.confirm(pergunta)) return;
     setBulkPublishing(true);
+    setFalhasDoLote([]);
     let ok = 0;
-    const failures: string[] = [];
-    for (const q of drafts) {
+    const falhas: typeof falhasDoLote = [];
+    for (const q of prontas) {
       try {
         await questionsRepository.publishQuestion(q.id);
         ok++;
       } catch (err) {
-        failures.push(`${q.questionStem.slice(0, 40)}...: ${getErrorMessage(err)}`);
+        const inicio = q.questionStem.length > 60 ? `${q.questionStem.slice(0, 60)}…` : q.questionStem;
+        falhas.push({ id: q.id, inicio, motivo: motivoDaRecusa(err) });
       }
     }
     setBulkPublishing(false);
+    setFalhasDoLote(falhas);
     onRefreshData();
-    showToast(`${ok}/${drafts.length} questões publicadas.${failures.length > 0 ? ` ${failures.length} falharam (ver console).` : ''}`);
-    if (failures.length > 0) console.warn('Questões não publicadas:\n' + failures.join('\n'));
+    showToast(`${ok}/${prontas.length} questões publicadas.`);
+  };
+
+  // ── Completar questão (HIGIA-12b) ───────────────────────────────
+  const abrirCompletar = (id: string) => {
+    window.history.pushState({ completarQuestao: id }, '', window.location.href);
+    setFalhasDoLote([]);
+    setCompletandoId(id);
+  };
+  const fecharCompletar = () => {
+    // Sai também da entrada do histórico, para não sobrar um "voltar" sem efeito.
+    if (completandoNoHistorico()) window.history.back();
+    setCompletandoId(null);
   };
 
   const handleTogglePublishCompendium = async (id: string, title: string, currentStatus?: string) => {
@@ -674,33 +753,60 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   // ── Question Form Handlers ──────────────────────────────────────
   const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newQStem.trim()) return;
+    if (salvandoNovaRef.current || !newQStem.trim()) return;
+    setErroDaNova(null);
+    const options = [
+      { letter: 'A', text: optA.text, isCorrect: optA.isCorrect, explanation: optA.exp },
+      { letter: 'B', text: optB.text, isCorrect: optB.isCorrect, explanation: optB.exp },
+      { letter: 'C', text: optC.text, isCorrect: optC.isCorrect, explanation: optC.exp },
+      { letter: 'D', text: optD.text, isCorrect: optD.isCorrect, explanation: optD.exp },
+    ];
+    // Disciplina sem tema: o recado já está embaixo do campo.
+    if (!temaDaNova) return;
+    const year = Number(newQYear);
+    if (!Number.isInteger(year) || year < 1980 || year > 2100) {
+      setErroDaNova('O ano precisa ficar entre 1980 e 2100.');
+      return;
+    }
+    const vazia = options.find((o) => !o.text.trim());
+    if (vazia) {
+      setErroDaNova(`Escreva o texto da alternativa ${vazia.letter}.`);
+      return;
+    }
 
+    novaQuestaoIdRef.current ??= crypto.randomUUID();
     const question: Question = {
-      id: crypto.randomUUID(),
-      disciplineId: newQDiscipline,
-      themeId: newQTheme || themes.find((t) => t.disciplineId === newQDiscipline)?.id || 'cardio-fa',
+      id: novaQuestaoIdRef.current,
+      disciplineId: disciplinaDaNova,
+      themeId: temaDaNova,
       // Sem palpite de material (antes: o primeiro da disciplina). O vínculo
       // é escolhido depois, pelo botão "Vínculo" (43-B).
       compendiumRefId: '',
       cycle: 'internato_residencia',
       difficulty: newQDifficulty,
       institution: newQInstitution,
-      year: Number(newQYear),
+      year,
       clinicalVignette: newQVignette.trim(),
       questionStem: newQStem.trim(),
-      options: [
-        { letter: 'A', text: optA.text, isCorrect: optA.isCorrect, explanation: optA.exp },
-        { letter: 'B', text: optB.text, isCorrect: optB.isCorrect, explanation: optB.exp },
-        { letter: 'C', text: optC.text, isCorrect: optC.isCorrect, explanation: optC.exp },
-        { letter: 'D', text: optD.text, isCorrect: optD.isCorrect, explanation: optD.exp },
-      ],
-      generalCommentary: 'Comentário cadastrado via Painel Administrativo.',
-      highYieldSummary: newQHighYield.trim() || 'Conceito chave adicionado pelo autor.',
-      tags: ['Admin', 'CMS', 'Custom'],
+      options,
+      generalCommentary: DEFAULT_GENERAL_COMMENTARY,
+      highYieldSummary: newQHighYield.trim() || DEFAULT_HIGH_YIELD_SUMMARY,
+      tags: [...DEFAULT_TAGS],
+      publicationStatus: 'draft',
     };
 
-    await questionsRepository.saveCustomQuestion(question);
+    salvandoNovaRef.current = true;
+    setSalvandoNova(true);
+    try {
+      await questionsRepository.saveCustomQuestion(question);
+    } catch (err) {
+      setErroDaNova(`Não deu para salvar: ${motivoDaRecusa(err)}. O que você escreveu continua aqui.`);
+      return;
+    } finally {
+      salvandoNovaRef.current = false;
+      setSalvandoNova(false);
+    }
+    novaQuestaoIdRef.current = null;
     setIsCreatingQuestion(false);
     setShowQuestionPreview(false);
     onRefreshData();
@@ -710,6 +816,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   const handleDeleteQuestion = async (id: string) => {
     if (window.confirm('Excluir esta questão permanentemente?')) {
       await questionsRepository.deleteQuestion(id);
+      esquecerTextoGuardado(id);
       onRefreshData();
       showToast('Questão removida.');
     }
@@ -721,12 +828,17 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
         await questionsRepository.unpublishQuestion(id);
         showToast('Questão voltou para rascunho — estudantes não veem mais.');
       } else {
+        // Com texto por salvar, publicar seria publicar sem o que a pessoa escreveu.
+        if (idsComTextoPorSalvar().has(id)) {
+          abrirCompletar(id);
+          return;
+        }
         await questionsRepository.publishQuestion(id);
         showToast('Questão publicada — visível para estudantes agora.');
       }
       onRefreshData();
     } catch (err) {
-      showToast(`Não publicada: ${getErrorMessage(err)}`);
+      showToast(`Não publicada: ${motivoDaRecusa(err)}`);
     }
   };
 
@@ -814,15 +926,38 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     );
   });
 
+  const toast = toastMessage && (
+    <div className="fixed bottom-6 right-6 z-50 bg-slate-900 dark:bg-[#142038] text-white dark:text-slate-100 px-4 py-3 rounded-xl elev-2xl border border-slate-700 dark:border-[#243452] text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3">
+      <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+      <span>{toastMessage}</span>
+    </div>
+  );
+
+  if (completandoId) {
+    return (
+      <div className="max-w-6xl mx-auto">
+        <CompletarQuestao
+          key={completandoId}
+          questionId={completandoId}
+          disciplines={disciplines}
+          themes={themes}
+          onVoltar={fecharCompletar}
+          onPublicada={() => {
+            onRefreshData();
+            fecharCompletar();
+            showToast('Questão publicada — visível para estudantes agora.');
+          }}
+          onAlterada={() => void onRefreshData()}
+        />
+        {toast}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-20">
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 dark:bg-[#142038] text-white dark:text-slate-100 px-4 py-3 rounded-xl elev-2xl border border-slate-700 dark:border-[#243452] text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3">
-          <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {toast}
 
       {/* ── Page Banner / Header ───────────────────────────────────── */}
       <div className="bg-white dark:bg-[#0F172A] border border-stone-200 dark:border-[#243452] rounded-2xl p-6 sm:p-8 elev-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -1785,8 +1920,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       {/* ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'questions' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
+            <div className="min-w-0">
               <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">
                 Banco de Questões Cadastradas
               </h3>
@@ -1795,20 +1930,20 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handlePublishAllDraftQuestions}
-                disabled={bulkPublishing}
-                className="px-3.5 py-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                disabled={bulkPublishing || prontasParaPublicar().length === 0}
+                className="min-h-11 px-3.5 py-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
                 title="Publica as questões completas; o parecer do revisor de IA aconselha, não trava"
               >
                 <ShieldCheck className="w-4 h-4" />
-                <span>Publicar rascunhos ({questions.filter((q) => q.publicationStatus !== 'published').length})</span>
+                <span>Publicar rascunhos ({prontasParaPublicar().length})</span>
               </button>
 
               <button
                 onClick={() => setIsImportQuestionsOpen(true)}
-                className="px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 hover:dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-11 px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 hover:dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Cria rascunhos a partir de um lote de questões em arquivo (.md)"
               >
                 <FileUp className="w-4 h-4" />
@@ -1816,14 +1951,35 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               </button>
 
               <button
-                onClick={() => setIsCreatingQuestion(!isCreatingQuestion)}
-                className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold text-xs rounded-lg elev-xs transition-colors flex items-center gap-1.5"
+                onClick={() => {
+                  // Fechar é desistir desta questão, como "Cancelar": a próxima ganha outro id.
+                  if (isCreatingQuestion) {
+                    novaQuestaoIdRef.current = null;
+                    setErroDaNova(null);
+                    setShowQuestionPreview(false);
+                  }
+                  setIsCreatingQuestion(!isCreatingQuestion);
+                }}
+                className="min-h-11 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold text-xs rounded-lg elev-xs transition-colors flex items-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 <span>{isCreatingQuestion ? 'Fechar Formulário' : 'Nova Questão'}</span>
               </button>
             </div>
           </div>
+
+          {falhasDoLote.length > 0 && (
+            <div role="alert" className="p-4 rounded-xl border border-amber-600 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100 text-base space-y-2 wrap-anywhere">
+              <div className="font-bold">Não publicadas: {falhasDoLote.length}</div>
+              <ul className="space-y-1">
+                {falhasDoLote.map((f) => (
+                  <li key={f.id}>
+                    {f.inicio}: {f.motivo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {isImportQuestionsOpen && (
             <ImportQuestionsModal
@@ -1970,7 +2126,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                           </span>
                           {item.state.isCorrect && (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">
-                              GABARITO
+                              Certa
                             </span>
                           )}
                         </div>
@@ -1986,7 +2142,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   {newQHighYield.trim() && (
                     <div className="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-xs text-teal-950 dark:text-teal-200">
                       <span className="font-bold block mb-1 text-teal-900 dark:text-teal-300">
-                        Pérola High-Yield (Resumo Prático):
+                        Para lembrar
                       </span>
                       <p className="leading-relaxed font-medium">{parseInline(newQHighYield)}</p>
                     </div>
@@ -1994,12 +2150,15 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-disciplina-17">Disciplina</label>
                   <select id="admincmsview-disciplina-17"
-                    value={newQDiscipline}
-                    onChange={(e) => setNewQDiscipline(e.target.value)}
+                    value={disciplinaDaNova}
+                    onChange={(e) => {
+                      setNewQDiscipline(e.target.value);
+                      setNewQTheme('');
+                    }}
                     className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
                   >
                     {disciplines.map((d) => (
@@ -2008,6 +2167,26 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-tema-da-questao">Tema</label>
+                  <select id="admincmsview-tema-da-questao"
+                    value={temaDaNova}
+                    onChange={(e) => setNewQTheme(e.target.value)}
+                    className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                  >
+                    {temasDaNova.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  {temasDaNova.length === 0 && (
+                    <p className="mt-1 text-amber-800 dark:text-amber-300 font-semibold">
+                      Esta disciplina ainda não tem nenhum tema. Escolha outra para salvar.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -2117,7 +2296,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
               <div>
                 <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-perola-high-yield-resumo-para-22">
-                  Pérola High-Yield (Resumo para fixação rápida)
+                  Para lembrar
                 </label>
                 <input id="admincmsview-perola-high-yield-resumo-para-22"
                   type="text"
@@ -2128,23 +2307,32 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 />
               </div>
 
+              {erroDaNova && (
+                <div role="alert" className="p-3 rounded-lg border border-amber-600 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100 text-base">
+                  {erroDaNova}
+                </div>
+              )}
+
               <div className="pt-3 border-t border-stone-200 dark:border-[#243452] flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => {
+                    novaQuestaoIdRef.current = null;
+                    setErroDaNova(null);
                     setIsCreatingQuestion(false);
                     setShowQuestionPreview(false);
                   }}
-                  className="px-4 py-2 rounded-lg text-stone-600 dark:text-slate-400 hover:bg-stone-100 dark:hover:bg-[#1A2845] font-semibold"
+                  className="min-h-11 px-4 py-2 rounded-lg text-stone-600 dark:text-slate-400 hover:bg-stone-100 dark:hover:bg-[#1A2845] font-semibold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold elev-xs flex items-center gap-1.5"
+                  disabled={salvandoNova}
+                  className="min-h-11 px-6 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold elev-xs flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
-                  <span>Publicar Questão</span>
+                  <span>Salvar rascunho</span>
                 </button>
               </div>
             </form>
@@ -2152,7 +2340,11 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
           {/* List of existing questions */}
           <div className="bg-white dark:bg-[#0F172A] rounded-xl border border-stone-200 dark:border-[#243452] divide-y divide-stone-100 dark:divide-stone-800 overflow-hidden elev-xs">
-            {filteredQuestions.map((q) => (
+            {filteredQuestions.map((q) => {
+              const rascunho = ehRascunho(q);
+              const problema = rascunho ? problemaDaQuestao(q.options) : null;
+              const falta = rascunho && !problema ? faltaParaPublicar(q, themes) : [];
+              return (
               <div
                 key={q.id}
                 id={`admin-question-${q.id}`}
@@ -2185,6 +2377,13 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   ) : null}
                 </div>
                 <p className="text-stone-600 dark:text-slate-400 font-medium line-clamp-1">{q.questionStem}</p>
+                {(problema || falta.length > 0) && (
+                  <p className="rounded-lg bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100 px-3 py-2 text-base wrap-anywhere">
+                    {problema
+                      ? `Esta questão não pode ser completada aqui: ${problema}. Exclua e importe de novo.`
+                      : linhaDoQueFalta(falta)}
+                  </p>
+                )}
                 {/* D-18 (QUEST-1): o vínculo da questão com material só aparece com materiais na tela. */}
                 {MATERIAIS_NA_TELA && (
                   <p className="text-[11px] text-stone-500 dark:text-slate-400" data-testid={`admin-question-materials-${q.id}`}>
@@ -2205,9 +2404,44 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <div className="pt-2 border-t border-stone-100 dark:border-[#243452] flex flex-col gap-2">
                 <span className="text-stone-400 text-[11px]">{q.options.length} alternativas</span>
                 <div className="flex items-center flex-wrap gap-2">
+                  {rascunho && !problema && falta.length > 0 && (
+                    <button
+                      onClick={() => abrirCompletar(q.id)}
+                      className={`${botaoDaLinha} border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Completar</span>
+                    </button>
+                  )}
+                  {rascunho && !problema && falta.length === 0 && (
+                    <>
+                      <button
+                        onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
+                        className={`${botaoDaLinha} border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300`}
+                        title="Publicar (fica visível para estudantes)"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Publicar</span>
+                      </button>
+                      <button onClick={() => abrirCompletar(q.id)} className={botaoDaLinhaNeutro}>
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Editar</span>
+                      </button>
+                    </>
+                  )}
+                  {q.publicationStatus === 'published' && (
+                    <button
+                      onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
+                      className={botaoDaLinhaNeutro}
+                      title="Despublicar (volta a rascunho)"
+                    >
+                      <ShieldBan className="w-3.5 h-3.5" />
+                      <span>Despublicar</span>
+                    </button>
+                  )}
                   <button
                     onClick={(e) => openProvenance(e, { kind: 'question', id: q.id, title: q.questionStem.slice(0, 60) })}
-                    className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-600 dark:text-stone-300 font-semibold flex items-center gap-1 transition-colors"
+                    className={botaoDaLinhaNeutro}
                     title="Revisão/atestação editorial — obrigatória para publicar (23-B)"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -2218,7 +2452,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                       onClick={() =>
                         editingLinkQuestionId === q.id ? handleCancelQuestionLink() : handleOpenQuestionLink(q)
                       }
-                      className="px-2.5 py-1 rounded-lg border border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-600 dark:text-stone-300 font-semibold flex items-center gap-1 transition-colors"
+                      className={botaoDaLinhaNeutro}
                       title="Materiais que esta questão cobra, com seção opcional (não altera enunciado, alternativas, gabarito nem status, e vale também para questão publicada)"
                     >
                       <Link className="w-3.5 h-3.5" />
@@ -2226,25 +2460,10 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     </button>
                   )}
                   <button
-                    onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
-                    className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-colors ${
-                      q.publicationStatus === 'published'
-                        ? 'border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-600 dark:text-stone-300'
-                        : 'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300'
-                    }`}
-                    title={q.publicationStatus === 'published' ? 'Despublicar (volta a rascunho)' : 'Publicar (fica visível para estudantes)'}
-                  >
-                    {q.publicationStatus === 'published' ? (
-                      <ShieldBan className="w-3.5 h-3.5" />
-                    ) : (
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                    )}
-                    <span>{q.publicationStatus === 'published' ? 'Despublicar' : 'Publicar'}</span>
-                  </button>
-                  <button
                     onClick={() => handleDeleteQuestion(q.id)}
-                    className="p-1.5 rounded-lg text-stone-400 hover:text-rose-600 transition-colors"
+                    className="min-h-11 min-w-11 flex items-center justify-center rounded-lg border border-stone-200 dark:border-[#243452] text-stone-500 dark:text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
                     title="Excluir questão"
+                    aria-label="Excluir questão"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -2283,7 +2502,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 </div>
               )}
             </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
