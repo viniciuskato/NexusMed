@@ -2,6 +2,18 @@ import { createPortal } from 'react-dom';
 import React, { useEffect, useRef, useCallback } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { AmbiguousRecoveryEntry, resolveAmbiguousSubmitAsNew, resolveAmbiguousKeepLocalOnly } from '../../services/legacyRecovery';
+import {
+  botaoDeIcone,
+  botaoPrincipal,
+  botaoSecundario,
+  botaoSecundarioForma,
+  janela,
+  leitura,
+  quebra,
+  recuo,
+  textoSuave,
+  tituloJanela,
+} from './estilos';
 
 // ============================================================================
 // Diálogo de recuperação legada ambígua (Prompt 07-C, Problema 2).
@@ -88,14 +100,14 @@ export const LegacyRecoveryDialog: React.FC<LegacyRecoveryDialogProps> = ({ user
         aria-modal="true"
         aria-labelledby="legacy-recovery-title"
         tabIndex={-1}
-        className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[101] w-[min(28rem,calc(100vw-2rem))] bg-white dark:bg-[#0F172A] rounded-2xl border border-slate-200 dark:border-[#243452] elev-lg p-4 text-sm max-h-[calc(100dvh-2rem)] overflow-y-auto focus:outline-hidden"
+        className={`fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[101] w-[min(28rem,calc(100vw-min(2rem,10vw)))] bg-white dark:bg-[#0F172A] rounded-2xl border border-slate-200 dark:border-[#243452] elev-lg ${recuo} ${janela} ${quebra} focus:outline-hidden`}
       >
-        <div className="flex items-start justify-between mb-3 gap-2">
-          <div className="flex items-start gap-2">
-            <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <p id="legacy-recovery-title" className="font-bold text-slate-800 dark:text-slate-100">Progresso antigo para revisar</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+        <div className="flex flex-wrap items-start justify-between mb-3 gap-2">
+          <div className="flex flex-wrap items-start gap-2 min-w-0 flex-1 basis-48">
+            <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1 basis-32">
+              <p id="legacy-recovery-title" className={tituloJanela}>Progresso antigo para revisar</p>
+              <p className={`mt-0.5 ${leitura} ${textoSuave}`}>
                 Encontramos {items.length === 1 ? 'uma resposta' : `${items.length} respostas`} salva{items.length === 1 ? '' : 's'} só
                 neste dispositivo que não {items.length === 1 ? 'pôde' : 'puderam'} ser comparada{items.length === 1 ? '' : 's'} com
                 segurança ao seu histórico já sincronizado. Nada foi apagado — escolha o que fazer com cada uma.
@@ -106,7 +118,7 @@ export const LegacyRecoveryDialog: React.FC<LegacyRecoveryDialogProps> = ({ user
             type="button"
             onClick={handleClose}
             aria-label="Fechar"
-            className="w-9 h-9 shrink-0 flex items-center justify-center rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+            className={`ml-auto ${botaoDeIcone}`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -114,11 +126,11 @@ export const LegacyRecoveryDialog: React.FC<LegacyRecoveryDialogProps> = ({ user
 
         <ul className="space-y-3">
           {items.map((item) => (
-            <li key={item.questionId} className="rounded-xl border border-slate-200 dark:border-[#243452] p-3">
-              <p className="font-medium text-slate-700 dark:text-slate-200 text-sm line-clamp-2">
+            <li key={item.questionId} className="rounded-xl border border-slate-200 dark:border-[#243452] p-[min(0.75rem,3.75vw)]">
+              <p className={`font-medium text-slate-700 dark:text-slate-200 ${leitura}`}>
                 {item.questionStem ?? 'Uma questão do banco de questões'}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className={`mt-1 ${leitura} ${textoSuave}`}>
                 Sua resposta local: <span className="font-semibold">alternativa {item.local.selectedOption}</span>, em{' '}
                 {formatApproxDate(item.local.timestamp)}
               </p>
@@ -127,19 +139,19 @@ export const LegacyRecoveryDialog: React.FC<LegacyRecoveryDialogProps> = ({ user
                   type="button"
                   onClick={() => resolveAmbiguousSubmitAsNew(userId, item.questionId)}
                   title="Entra no seu histórico normalmente e pode afetar o caderno de erros"
-                  className="min-h-9 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold"
+                  className={botaoPrincipal}
                 >
                   Enviar como nova tentativa
                 </button>
                 <button
                   type="button"
                   onClick={() => resolveAmbiguousKeepLocalOnly(userId, item.questionId)}
-                  className="min-h-9 px-3 rounded-lg bg-slate-100 dark:bg-[#1A2845] text-slate-700 dark:text-slate-200 text-xs font-semibold"
+                  className={botaoSecundario}
                 >
                   Manter somente neste dispositivo
                 </button>
               </div>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
+              <p className={`mt-1.5 ${leitura} ${textoSuave}`}>
                 Enviar como nova tentativa entra no seu histórico e pode afetar o caderno de erros. Se preferir não decidir agora,
                 fechar esta janela mantém a pendência para depois — nada é perdido.
               </p>
@@ -151,7 +163,7 @@ export const LegacyRecoveryDialog: React.FC<LegacyRecoveryDialogProps> = ({ user
           <button
             type="button"
             onClick={handleClose}
-            className="min-h-9 px-3 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+            className={`${botaoSecundarioForma} border-transparent ${textoSuave} hover:text-slate-900 dark:hover:text-slate-100`}
           >
             Decidir depois
           </button>
