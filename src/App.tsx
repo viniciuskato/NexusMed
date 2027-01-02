@@ -357,9 +357,12 @@ function AuthenticatedApp() {
   // Só roda depois que os dados do usuário terminaram de carregar: a view é
   // validada contra a lista de permissão (e contra o papel real, no caso de
   // 'admin'). O estado é lido do StorageService, que já isola por UID.
-  // Espera os dados DESTE usuário terem vindo do servidor (`dataReady`).
+  // Espera os dados DESTE usuário terem vindo do servidor (`dataReady`) e o perfil DESTA conta lido
+  // como ativo (#171): o AuthContext troca o usuário antes de ler o perfil, e até lá o perfil é nulo,
+  // o da conta anterior ou o de reserva (pendente), que não decidem nada.
   useEffect(() => {
     if (!user?.id || dataLoading || !dataReady || navStateRestored) return;
+    if (profile?.uid !== user.id || profile.status !== 'active') return;
 
     // Link direto (#/questoes etc.) tem prioridade sobre a tela salva. Sem
     // link, quem RECARREGOU a página volta à tela salva (22-A); quem ABRIU o
@@ -378,10 +381,12 @@ function AuthenticatedApp() {
         ? savedView
         : VIEW_INICIAL;
 
-    setActiveView(restoredView);
+    // Quem já saiu do Início antes de a restauração rodar (a primeira carga dos dados falhou e a
+    // segunda deu certo) fica onde está.
+    if (activeView === VIEW_INICIAL) setActiveView(restoredView);
     marcarEntradaNestaAba(user.id);
     setNavStateRestored(true);
-  }, [user?.id, dataLoading, dataReady, navStateRestored, profile?.role, profile?.status]);
+  }, [user?.id, dataLoading, dataReady, navStateRestored, profile?.uid, profile?.role, profile?.status, activeView]);
 
   // Persistência só começa depois da restauração — gravar antes sobrescreveria
   // o valor salvo com o Início do estado inicial.
