@@ -158,7 +158,12 @@ test.describe('HIGIA-15b — 320×640', () => {
 
   test('a banca guardada fica à vista ao abrir, sem mover a página', async ({ page }, testInfo) => {
     await entrarEmQuestoes(page);
-    await page.getByRole('button', { name: 'AMRIGS', exact: true }).click();
+    await page.addStyleTag({ content: FORA_DA_CONTA });
+    const escolha = page.getByRole('button', { name: 'AMRIGS', exact: true });
+    await escolha.click();
+    await expect(escolha).toHaveAttribute('aria-pressed', 'true');
+    // Recarrega do topo: a rolagem que o clique fez não é o que se mede.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.reload();
     const banca = page.getByRole('button', { name: 'AMRIGS', exact: true });
     await expect(banca).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
@@ -175,28 +180,26 @@ test.describe('HIGIA-15b — 320×640', () => {
     await foto(page, testInfo, 'banca guardada');
   });
 
-  test('letra a 200%: sem sobra para o lado, sem corte e com o fim alcançável', async ({ page }, testInfo) => {
+  test('letra a 200%: a mesma medida e o fim alcançável', async ({ page }, testInfo) => {
     const dobrarLetra = () =>
       page.evaluate(() => {
         document.documentElement.style.fontSize = '32px';
       });
     const conferir = async (tela: string, raiz: string) => {
       await foto(page, testInfo, `${tela} 200%`);
-      const medida = await medirTela(page, raiz);
-      expect.soft(medida.sobraParaOLado, tela).toEqual([]);
-      expect.soft(medida.textosCortados, tela).toEqual([]);
+      expect.soft(await medirTela(page, raiz), tela).toEqual(TELA_SEM_ACUSACOES);
     };
 
     await entrarEmQuestoes(page);
     await dobrarLetra();
     expect(await semSobraNaPagina(page)).toBeLessThanOrEqual(0);
     await conferirLinhas(page);
-    const estilos = await page.addStyleTag({ content: `${FORA_DA_CONTA} ${LINHAS_QUEBRANDO}` });
+    await page.addStyleTag({ content: FORA_DA_CONTA });
+    const linhasQuebrando = await page.addStyleTag({ content: LINHAS_QUEBRANDO });
     await conferir('questões', '#questions-view');
-    await estilos.evaluate((el) => (el as Element).remove());
+    await linhasQuebrando.evaluate((el) => (el as Element).remove());
 
     await abrirSimulados(page);
-    await page.addStyleTag({ content: FORA_DA_CONTA });
     await conferir('simulados', '#simulados-view');
     expect(await alcancavelPorRolagem(page.getByRole('button', { name: 'Refazer' }))).toBe(true);
 
