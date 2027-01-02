@@ -68,6 +68,7 @@ import { useScrollMemory } from '../../hooks/useScrollMemory';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { CompletarQuestao, esquecerTextoGuardado, idsComTextoPorSalvar, motivoDaRecusa } from './CompletarQuestao';
 import { faltaParaPublicar, linhaDoQueFalta, problemaDaQuestao } from '../../utils/faltaNaQuestao';
+import { DEFAULT_GENERAL_COMMENTARY, DEFAULT_HIGH_YIELD_SUMMARY, DEFAULT_TAGS } from '../../utils/questionsImport';
 
 interface AdminProfileRow {
   id: string;
@@ -399,7 +400,16 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   // ── Question Form State ─────────────────────────────────────────
   const [isCreatingQuestion, setIsCreatingQuestion] = useState(false);
   const [newQDiscipline, setNewQDiscipline] = useState(disciplines[0]?.id || '');
-  const [newQTheme] = useState(themes[0]?.id || '');
+  const [newQTheme, setNewQTheme] = useState('');
+  const [erroDaNova, setErroDaNova] = useState<string | null>(null);
+  const [salvandoNova, setSalvandoNova] = useState(false);
+  const salvandoNovaRef = useRef(false);
+  // O mesmo id até dar certo: tentar de novo não cria uma segunda questão.
+  const novaQuestaoIdRef = useRef<string | null>(null);
+  // O tema é sempre um dos da disciplina mostrada; sem escolha, o primeiro dela.
+  const disciplinaDaNova = disciplines.some((d) => d.id === newQDiscipline) ? newQDiscipline : (disciplines[0]?.id ?? '');
+  const temasDaNova = themes.filter((t) => t.disciplineId === disciplinaDaNova);
+  const temaDaNova = temasDaNova.some((t) => t.id === newQTheme) ? newQTheme : (temasDaNova[0]?.id ?? '');
   const [newQInstitution, setNewQInstitution] = useState('USP-SP / ENARE');
   const [newQYear, setNewQYear] = useState(2025);
   const [newQDifficulty] = useState<'facil' | 'medio' | 'dificil'>('medio');
@@ -718,33 +728,60 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   // ── Question Form Handlers ──────────────────────────────────────
   const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newQStem.trim()) return;
+    if (salvandoNovaRef.current || !newQStem.trim()) return;
+    setErroDaNova(null);
+    const options = [
+      { letter: 'A', text: optA.text, isCorrect: optA.isCorrect, explanation: optA.exp },
+      { letter: 'B', text: optB.text, isCorrect: optB.isCorrect, explanation: optB.exp },
+      { letter: 'C', text: optC.text, isCorrect: optC.isCorrect, explanation: optC.exp },
+      { letter: 'D', text: optD.text, isCorrect: optD.isCorrect, explanation: optD.exp },
+    ];
+    // Disciplina sem tema: o recado já está embaixo do campo.
+    if (!temaDaNova) return;
+    const year = Number(newQYear);
+    if (!Number.isInteger(year) || year < 1980 || year > 2100) {
+      setErroDaNova('O ano precisa ficar entre 1980 e 2100.');
+      return;
+    }
+    const vazia = options.find((o) => !o.text.trim());
+    if (vazia) {
+      setErroDaNova(`Escreva o texto da alternativa ${vazia.letter}.`);
+      return;
+    }
 
+    novaQuestaoIdRef.current ??= crypto.randomUUID();
     const question: Question = {
-      id: crypto.randomUUID(),
-      disciplineId: newQDiscipline,
-      themeId: newQTheme || themes.find((t) => t.disciplineId === newQDiscipline)?.id || 'cardio-fa',
+      id: novaQuestaoIdRef.current,
+      disciplineId: disciplinaDaNova,
+      themeId: temaDaNova,
       // Sem palpite de material (antes: o primeiro da disciplina). O vínculo
       // é escolhido depois, pelo botão "Vínculo" (43-B).
       compendiumRefId: '',
       cycle: 'internato_residencia',
       difficulty: newQDifficulty,
       institution: newQInstitution,
-      year: Number(newQYear),
+      year,
       clinicalVignette: newQVignette.trim(),
       questionStem: newQStem.trim(),
-      options: [
-        { letter: 'A', text: optA.text, isCorrect: optA.isCorrect, explanation: optA.exp },
-        { letter: 'B', text: optB.text, isCorrect: optB.isCorrect, explanation: optB.exp },
-        { letter: 'C', text: optC.text, isCorrect: optC.isCorrect, explanation: optC.exp },
-        { letter: 'D', text: optD.text, isCorrect: optD.isCorrect, explanation: optD.exp },
-      ],
-      generalCommentary: 'Comentário cadastrado via Painel Administrativo.',
-      highYieldSummary: newQHighYield.trim() || 'Conceito chave adicionado pelo autor.',
-      tags: ['Admin', 'CMS', 'Custom'],
+      options,
+      generalCommentary: DEFAULT_GENERAL_COMMENTARY,
+      highYieldSummary: newQHighYield.trim() || DEFAULT_HIGH_YIELD_SUMMARY,
+      tags: [...DEFAULT_TAGS],
+      publicationStatus: 'draft',
     };
 
-    await questionsRepository.saveCustomQuestion(question);
+    salvandoNovaRef.current = true;
+    setSalvandoNova(true);
+    try {
+      await questionsRepository.saveCustomQuestion(question);
+    } catch (err) {
+      setErroDaNova(`Não deu para salvar: ${motivoDaRecusa(err)}. O que você escreveu continua aqui.`);
+      return;
+    } finally {
+      salvandoNovaRef.current = false;
+      setSalvandoNova(false);
+    }
+    novaQuestaoIdRef.current = null;
     setIsCreatingQuestion(false);
     setShowQuestionPreview(false);
     onRefreshData();
@@ -2056,7 +2093,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                           </span>
                           {item.state.isCorrect && (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">
-                              GABARITO
+                              Certa
                             </span>
                           )}
                         </div>
@@ -2072,7 +2109,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   {newQHighYield.trim() && (
                     <div className="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-xs text-teal-950 dark:text-teal-200">
                       <span className="font-bold block mb-1 text-teal-900 dark:text-teal-300">
-                        Pérola High-Yield (Resumo Prático):
+                        Para lembrar
                       </span>
                       <p className="leading-relaxed font-medium">{parseInline(newQHighYield)}</p>
                     </div>
@@ -2080,12 +2117,15 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-disciplina-17">Disciplina</label>
                   <select id="admincmsview-disciplina-17"
-                    value={newQDiscipline}
-                    onChange={(e) => setNewQDiscipline(e.target.value)}
+                    value={disciplinaDaNova}
+                    onChange={(e) => {
+                      setNewQDiscipline(e.target.value);
+                      setNewQTheme('');
+                    }}
                     className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
                   >
                     {disciplines.map((d) => (
@@ -2094,6 +2134,26 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-tema-da-questao">Tema</label>
+                  <select id="admincmsview-tema-da-questao"
+                    value={temaDaNova}
+                    onChange={(e) => setNewQTheme(e.target.value)}
+                    className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                  >
+                    {temasDaNova.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  {temasDaNova.length === 0 && (
+                    <p className="mt-1 text-amber-800 dark:text-amber-300 font-semibold">
+                      Esta disciplina ainda não tem nenhum tema. Escolha outra para salvar.
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -2203,7 +2263,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
               <div>
                 <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-perola-high-yield-resumo-para-22">
-                  Pérola High-Yield (Resumo para fixação rápida)
+                  Para lembrar
                 </label>
                 <input id="admincmsview-perola-high-yield-resumo-para-22"
                   type="text"
@@ -2214,10 +2274,18 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 />
               </div>
 
+              {erroDaNova && (
+                <div role="alert" className="p-3 rounded-lg border border-amber-600 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100 text-base">
+                  {erroDaNova}
+                </div>
+              )}
+
               <div className="pt-3 border-t border-stone-200 dark:border-[#243452] flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => {
+                    novaQuestaoIdRef.current = null;
+                    setErroDaNova(null);
                     setIsCreatingQuestion(false);
                     setShowQuestionPreview(false);
                   }}
@@ -2227,10 +2295,11 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold elev-xs flex items-center gap-1.5"
+                  disabled={salvandoNova}
+                  className="px-6 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold elev-xs flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
-                  <span>Publicar Questão</span>
+                  <span>Salvar rascunho</span>
                 </button>
               </div>
             </form>
