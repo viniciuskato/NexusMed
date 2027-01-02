@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
 import { HelpCircle, Upload } from 'lucide-react';
-import type { Discipline, Question, QuestionAnswerRecord, QuestionAttemptSummary } from '../../types';
+import type { Discipline, Question, QuestionAttemptSummary } from '../../types';
 import { TEXTO_SEM_QUESTOES_DE_RESIDENCIA } from '../../utils/questoesDeResidencia';
-import { acertoGeral, acertosPorBanca, acertosPorDisciplina, evolucaoSemanal } from './painelDados';
+import { acertoGeral, acertosPorBanca, acertosPorDisciplina, evolucaoSemanal, type RespostaContada } from './painelDados';
 import { cardClass, secondaryButtonClass, subtitleClass, titleClass } from './painelEstilos';
 
 // PAINEL-2 — "Questões de residência": o acerto geral, por disciplina, por
 // banca e ao longo das últimas 8 semanas. Gráficos só em CSS. Recebe só questões
-// de residência e as respostas a elas (AGENTS.md item 24).
+// de residência e as tentativas delas (AGENTS.md item 24).
 
 interface QuestoesDeResidenciaBlocoProps {
   /** Questões e respostas já vieram do servidor. */
@@ -16,8 +16,8 @@ interface QuestoesDeResidenciaBlocoProps {
   esperando: boolean;
   disciplines: Discipline[];
   questions: Question[];
-  /** A última resposta de cada questão: acerto geral, por disciplina e por banca. */
-  answers: Record<string, QuestionAnswerRecord>;
+  /** A primeira resposta de cada questão: acerto geral, por disciplina e por banca. */
+  answers: Record<string, RespostaContada>;
   /** Todas as tentativas (só de questões de residência): a evolução semanal. */
   attempts: QuestionAttemptSummary[];
   onFazerQuestoes: () => void;

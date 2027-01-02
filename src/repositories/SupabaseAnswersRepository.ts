@@ -100,14 +100,20 @@ export class SupabaseAnswersRepository implements AnswersRepository {
    */
   async getAttempts(): Promise<QuestionAttemptSummary[]> {
     const userId = getStorageUser();
-    const rows = await fetchAllRows<Pick<QuestionAttemptRow, 'question_id' | 'is_correct' | 'answered_at'>>((from, to) => {
-      const query = supabase.from('question_attempts').select('question_id, is_correct, answered_at');
+    type Linha = Pick<QuestionAttemptRow, 'question_id' | 'is_correct' | 'answered_at' | 'answer_strategy'>;
+    const rows = await fetchAllRows<Linha>((from, to) => {
+      const query = supabase.from('question_attempts').select('question_id, is_correct, answered_at, answer_strategy');
       return (userId ? query.eq('user_id', userId) : query)
         .order('answered_at', { ascending: false })
         .order('id', { ascending: false })
         .range(from, to);
     });
-    return rows.map((row) => ({ questionId: row.question_id, isCorrect: row.is_correct, timestamp: row.answered_at }));
+    return rows.map((row) => ({
+      questionId: row.question_id,
+      isCorrect: row.is_correct,
+      timestamp: row.answered_at,
+      answerStrategy: row.answer_strategy ?? undefined,
+    }));
   }
 
   async recordAnswer(record: QuestionAnswerRecord): Promise<QuestionAnswerSubmission> {

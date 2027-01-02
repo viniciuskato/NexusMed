@@ -9,11 +9,12 @@ import type { ErrorLogItem, Question, QuestionAnswerRecord } from '../../src/typ
 const TEXTO_VAZIO = 'Ainda não há questões de residência publicadas.';
 
 const getAnswers = vi.fn();
+const getAttempts = vi.fn();
 const getReadingProgress = vi.fn();
 const getErrorLogs = vi.fn();
 const getQuestionReview = vi.fn();
 vi.mock('../../src/repositories/AnswersRepository', () => ({
-  answersRepository: { getAnswers: () => getAnswers(), getAttempts: async () => [] },
+  answersRepository: { getAnswers: () => getAnswers(), getAttempts: () => getAttempts() },
 }));
 vi.mock('../../src/repositories/ReadingProgressRepository', () => ({
   readingProgressRepository: { getReadingProgress: () => getReadingProgress() },
@@ -89,6 +90,8 @@ const disciplinas = [{ id: 'cm', name: 'Clínica Médica' }] as never[];
 beforeEach(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo; // jsdom não implementa (useScrollMemory)
   getAnswers.mockReset().mockResolvedValue(respostasMistas);
+  // Uma tentativa por questão: o acerto do Início sai do histórico (HIGIA-9).
+  getAttempts.mockReset().mockResolvedValue(Object.values(respostasMistas));
   getReadingProgress.mockReset().mockResolvedValue({});
   getErrorLogs.mockReset().mockResolvedValue([erro('r2'), erro('e1'), erro('a1')]);
   getQuestionReview.mockReset().mockImplementation(async (id: string) => ({

@@ -35,6 +35,7 @@ class LocalStorageAnswersRepository implements AnswersRepository {
       questionId: a.questionId,
       isCorrect: a.isCorrect,
       timestamp: a.timestamp,
+      answerStrategy: a.answerStrategy,
     }));
   }
   async recordAnswer(record: QuestionAnswerRecord): Promise<QuestionAnswerSubmission> {
