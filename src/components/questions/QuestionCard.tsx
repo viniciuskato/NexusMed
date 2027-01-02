@@ -2,18 +2,14 @@ import { formatToAbntCitation } from '../../utils/bibliographicSources';
 import { onActivationKey } from '../../utils/keyboardActivation';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  CheckCircle2,
-  XCircle,
   BookOpen,
   Sparkles,
   Bookmark,
   AlertCircle,
-  Tag,
   EyeOff,
   ThumbsUp,
   ThumbsDown,
   ExternalLink,
-  Timer,
 } from 'lucide-react';
 import { Question, QuestionAnswerRecord, QuestionReviewResult, Discipline, Theme, QuestionReactionValue, Compendium } from '../../types';
 import { parseInline } from '../common/SafeMarkdown';
@@ -34,7 +30,8 @@ import { soQuestoesDeResidencia } from '../../utils/questoesDeResidencia';
 import { diaLocal } from '../../utils/diaLocal';
 import { textoDaDificuldade } from '../../utils/dificuldade';
 import { linhaDepoisDoAcerto, VOLTA_AMANHA } from '../../utils/revisaoDoDia';
-import { leitura } from '../common/estilos';
+import { selo as estiloDeSelo } from '../common/estilos';
+import { QuadroDoResultado } from './QuadroDoResultado';
 
 const CORRECTION_FAILED_MESSAGE = 'Não foi possível confirmar a resposta. Revise a alternativa e tente novamente.';
 const SEND_FAILED_MESSAGE = 'Não foi possível enviar a resposta agora. Tente novamente.';
@@ -45,6 +42,11 @@ const CLOSED_TEXT = {
   failed: 'Esta resposta não foi aceita pelo servidor e não contou.',
   pending: PENDING_TEXT,
 };
+/** O Enter de um campo de escolha, texto editável ou janela é deles, não da questão. */
+const emCampoOuJanela = (alvo: HTMLElement | null) =>
+  !!alvo && (alvo.isContentEditable || !!alvo.closest('select, [role="dialog"]'));
+/** E o de um botão ou link, deles (as alternativas tratam o próprio Enter). */
+const emBotaoOuLink = (alvo: HTMLElement | null) => !!alvo?.closest('button, a, [role="button"]');
 
 interface QuestionCardProps {
   question: Question;
@@ -578,9 +580,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       // Ctrl+C, Cmd+C e Alt+letra são do navegador, não da questão (HIGIA-4).
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
+      const target = e.target instanceof HTMLElement ? e.target : null;
       if (inStudySession) {
-        const target = e.target instanceof HTMLElement ? e.target : null;
-        if (target?.isContentEditable || target?.closest('select, [role="dialog"]')) return;
+        if (emCampoOuJanela(target)) return;
         const option = /^[1-9]$/.test(e.key)
           ? question.options[Number(e.key) - 1]
           : question.options.find((o) => o.letter === e.key.toUpperCase());
@@ -590,7 +592,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           // com o Enter que vem a seguir, que é para confirmar esta.
           if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
           handleSelectOption(option.letter);
-        } else if (e.key === 'Enter' && !e.repeat && !target?.closest('button, a, [role="button"]')) {
+        } else if (e.key === 'Enter' && !e.repeat && !emBotaoOuLink(target)) {
           e.preventDefault();
           void handleConfirmAnswer();
         }
@@ -606,6 +608,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
         e.preventDefault();
         handleSelectOption(key);
       } else if (e.key === 'Enter' && selectedOption && !isSubmitted && !isExamMode) {
+        // HIGIA-13: tecla presa não confirma, e o Enter de um botão ou janela de fora segue para eles.
+        if (e.repeat || emCampoOuJanela(target) || emBotaoOuLink(target)) return;
         e.preventDefault();
         handleConfirmAnswer();
       }
@@ -620,11 +624,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     // preso a um `selectedOption`/`question` obsoletos.
   }, [isClosed, isSubmitted, isAnswerSubmitting, isCorrectionPending, isHovered, inStudySession, selectedOption, isExamMode, question.options, handleConfirmAnswer, handleSelectOption]);
 
-  // Na sessão de estudos, Enter na alternativa já marcada confirma (a primeira
-  // vez marca, como em qualquer cartão). Tecla presa não confirma sozinha.
+  // Enter na alternativa já marcada confirma (a primeira vez marca), na sessão de
+  // estudos e no cartão avulso. Tecla presa não confirma sozinha.
   const handleOptionKeyDown = (e: React.KeyboardEvent<HTMLElement>, letter: string) => {
     if (isClosed) return;
-    const confirms = inStudySession && e.key === 'Enter' && e.target === e.currentTarget && selectedOption === letter;
+    const confirms = !isExamMode && e.key === 'Enter' && e.target === e.currentTarget && selectedOption === letter;
     if (confirms && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       e.stopPropagation();
@@ -664,12 +668,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   };
 
   const closedText = isClosed ? CLOSED_TEXT[studyStatus as keyof typeof CLOSED_TEXT] : undefined;
-  const isCorrect = isSubmitted && !!reviewResult?.isCorrect;
-  const isIncorrect = isSubmitted && !!reviewResult && !isCorrect;
   const reviewByLetter: Map<string, QuestionReviewResult['options'][number]> = new Map();
   for (const o of reviewResult?.options ?? []) {
     reviewByLetter.set(o.letter, o);
   }
+  // Acerto ou erro sai do gabarito de hoje (HIGIA-13): ele pode ter mudado depois da resposta. Só quando ele
+  // não traz a marcada vale o que foi gravado nela.
+  const markedReview = selectedOption ? reviewByLetter.get(selectedOption) : undefined;
+  const isCorrect = isSubmitted && !!(markedReview ?? reviewResult)?.isCorrect;
+  const keyChanged = !!markedReview && markedReview.isCorrect !== reviewResult?.isCorrect;
+  const showsMarks = isSubmitted && !isExamMode && !!reviewResult;
 
   return (
     // Hover apenas ativa atalhos de teclado opcionais (ver useEffect acima);
@@ -788,6 +796,17 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           const isSelected = selectedOption === opt.letter;
           const isEliminated = eliminatedOptions.includes(opt.letter);
           const reviewOpt = reviewByLetter.get(opt.letter);
+          const marca = !showsMarks
+            ? null
+            : isSelected
+              ? isCorrect
+                ? 'Sua resposta, certa'
+                : 'Sua resposta'
+              : !isCorrect && reviewOpt?.isCorrect
+                ? 'Certa'
+                : null;
+          // Depois de responder, a marcada e a certa não ficam riscadas nem esmaecidas.
+          const showsStrike = isEliminated && !(isSubmitted && (isSelected || reviewOpt?.isCorrect));
 
           let optBg = 'bg-slate-50/90 dark:bg-[#131F35] border-slate-300/80 dark:border-[#283C5A] hover:bg-white dark:hover:bg-[#182640] hover:border-teal-500/80 dark:hover:border-teal-400 text-slate-900 dark:text-slate-100 shadow-2xs hover:shadow-xs';
           let letterBg = 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300/80 dark:border-slate-700 font-bold shadow-2xs';
@@ -825,7 +844,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
               onKeyDown={(e) => handleOptionKeyDown(e, opt.letter)}
               className={`rounded-2xl border p-3.5 sm:p-4 @max-[10rem]:p-2 transition-all relative flex flex-col gap-2 ${
                 isClosed ? 'cursor-default' : 'cursor-pointer'
-              } ${optBg} ${isEliminated ? 'opacity-40 line-through' : ''}`}
+              } ${optBg} ${showsStrike ? 'opacity-40 line-through' : ''}`}
             >
               <div className="flex items-start justify-between gap-3 @max-[10rem]:flex-col @max-[10rem]:items-stretch">
                 <div className="flex items-start gap-3 flex-1 min-w-0 @max-[10rem]:flex-col">
@@ -835,6 +854,17 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                     {opt.letter}
                   </span>
                   <span className="min-w-0 max-w-full text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed pt-0.5">
+                    {marca && (
+                      <span
+                        className={`${estiloDeSelo} block uppercase tracking-wide ${
+                          marca === 'Sua resposta'
+                            ? 'text-rose-900 dark:text-rose-200'
+                            : 'text-emerald-900 dark:text-emerald-200'
+                        }`}
+                      >
+                        {marca}
+                      </span>
+                    )}
                     {parseInline(opt.text)}
                   </span>
                 </div>
@@ -851,32 +881,6 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                   </button>
                 )}
               </div>
-
-              {/* Individual Alternative Explanation (When Answered in Study Mode) */}
-              {isSubmitted && !isExamMode && reviewOpt && (
-                <div
-                  className={`mt-2 pt-2 border-t text-xs leading-relaxed ${
-                    reviewOpt.isCorrect
-                      ? 'border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 bg-emerald-100/40 dark:bg-emerald-950/40 p-2.5 rounded-xl'
-                      : 'border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-[#0B1220]/60 p-2.5 rounded-xl'
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 font-bold mb-1">
-                    {reviewOpt.isCorrect ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : (
-                      <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                    )}
-                    <span>{reviewOpt.isCorrect ? 'Por que está correta:' : 'Por que está incorreta (distrator):'}</span>
-                  </div>
-                  <p>{parseInline(reviewOpt.explanation)}</p>
-                  {opt.mechanismReference && (
-                    <p className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400 italic">
-                      Mecanismo: {parseInline(opt.mechanismReference)}
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
           );
         })}
@@ -908,17 +912,18 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       {!isExamMode && !isSubmitted && !isClosed && (
         <div className="@container pt-2">
           <div className="flex items-center justify-between @max-[10rem]:flex-col @max-[10rem]:items-stretch @max-[10rem]:gap-3">
-            <p className="text-xs text-slate-400 dark:text-slate-500">
-              {isCorrectionPending
-                ? PENDING_TEXT
-                : selectedOption
-                ? `Alternativa (${selectedOption}) selecionada.`
-                : 'Selecione uma alternativa para responder.'}
+            {/* Com a alternativa marcada o convite some, mas o lugar fica: o botão não pula. */}
+            <p
+              className={`text-xs text-slate-400 dark:text-slate-500 ${
+                selectedOption && !isCorrectionPending ? 'invisible' : ''
+              }`}
+            >
+              {isCorrectionPending ? PENDING_TEXT : 'Selecione uma alternativa para responder.'}
             </p>
             <button
               onClick={handleConfirmAnswer}
               disabled={!selectedOption || isAnswerSubmitting || isCorrectionPending || studySession?.isFinishing}
-              className={`px-6 @max-[10rem]:px-3 py-2.5 rounded-xl text-xs font-bold transition-all elev-xs ${
+              className={`ml-auto @max-[10rem]:ml-0 px-6 @max-[10rem]:px-3 py-2.5 rounded-xl text-xs font-bold transition-all elev-xs ${
                 selectedOption && !isAnswerSubmitting && !isCorrectionPending
                   ? 'bg-teal-700 hover:bg-teal-800 active:bg-teal-900 dark:bg-teal-600 dark:hover:bg-teal-500 text-white cursor-pointer shadow-sm active:scale-[0.99]'
                   : 'bg-slate-200/90 dark:bg-slate-800/80 text-slate-400 dark:text-slate-500 border border-slate-300/60 dark:border-slate-700/60 cursor-not-allowed'
@@ -932,58 +937,22 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
       {/* --- THE INTEGRATED ACTION BANNER (O DIFERENCIAL CONECTADO) --- */}
       {/* `reviewResult` na condição: sem o gabarito (carga falhou — ver o
-          `catch` de `applyAnswer`), `isCorrect`/`isIncorrect` são sempre
+          `catch` de `applyAnswer`), `isCorrect` é sempre
           `false` e o quadro vermelho de erro aparecia mesmo com resposta
           certa. Sem o gabarito, nada deste bloco aparece — o aviso de rede
           (ConnectionNotice acima) já avisa e tenta de novo (revisão do #93,
           item 4). */}
       {isSubmitted && !isExamMode && reviewResult && (
         <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
-          {/* Status summary */}
-          {isCorrect ? (
-            <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-950 dark:text-emerald-200 flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-              <div className="flex-1 space-y-1">
-                <span className="text-xs font-bold block text-emerald-900 dark:text-emerald-300 uppercase tracking-wider text-[11px]">
-                  Confirmação Clínica · Resposta Correta
-                </span>
-                <p className="text-xs leading-relaxed text-emerald-900/90 dark:text-emerald-200/90">
-                  {reviewResult && parseInline(reviewResult.generalCommentary)}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="p-4 rounded-2xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-950 dark:text-rose-200 flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-              <div className="flex-1 space-y-1.5">
-                <span className="text-xs font-bold block text-rose-900 dark:text-rose-300 uppercase tracking-wider text-[11px]">
-                  Mecanismo Negligenciado ou Distrator Identificado
-                </span>
-                <p className="text-xs leading-relaxed text-rose-900/90 dark:text-rose-200/90">
-                  {reviewResult && parseInline(reviewResult.generalCommentary)}
-                </p>
-                <div className="p-2.5 rounded-xl bg-rose-100/60 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-900 dark:text-rose-200">
-                  <strong>Ponto-chave negligenciado:</strong> {reviewResult && parseInline(reviewResult.highYieldSummary)}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {returnText && (
-            <p className={`flex items-start gap-2 ${leitura} font-semibold text-slate-700 dark:text-slate-200`} aria-live="polite">
-              <Timer className="w-5 h-5 shrink-0 mt-0.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-              <span className="min-w-0">{returnText}</span>
-            </p>
-          )}
-
-          {/* High-Yield Summary Pearl */}
-          <div className="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-xs text-teal-950 dark:text-teal-200">
-            <span className="font-bold block mb-1 flex items-center gap-1.5 text-teal-900 dark:text-teal-300">
-              <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-              Pérola High-Yield (Resumo Prático):
-            </span>
-            <p className="leading-relaxed font-medium text-teal-950/90 dark:text-teal-200/90">{reviewResult && parseInline(reviewResult.highYieldSummary)}</p>
-          </div>
+          <QuadroDoResultado
+            key={question.id}
+            opcoes={question.options}
+            review={reviewResult}
+            marcada={selectedOption}
+            acertou={isCorrect}
+            gabaritoMudou={keyChanged}
+            quandoVolta={returnText}
+          />
 
           {/* Fontes vinculadas a esta questão - Padronizadas em ABNT NBR 6023 com link clicável */}
           {reviewResult?.references && reviewResult.references.length > 0 && (
@@ -1112,16 +1081,6 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                   <span>Material da Biblioteca: Pendente de Associação</span>
                 </div>
               )}
-            </div>
-          )}
-
-          {/* Aviso automático de catalogação quando errou */}
-          {isIncorrect && (
-            <div className="p-3 rounded-xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/60 text-xs text-rose-900 dark:text-rose-200 flex items-center gap-2.5">
-              <Tag className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-              <span className="min-w-0">
-                Esta questão foi catalogada automaticamente no seu <strong>Caderno de Erros</strong>.
-              </span>
             </div>
           )}
         </div>

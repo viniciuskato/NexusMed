@@ -743,7 +743,7 @@ describe('HIGIA-11b — a revisão do dia', () => {
       const zero = (o: string) => {
         const n = [h.getAnswers, h.getQuestionReview, h.getMyReaction].map((f) => f.mock.calls.length);
         expect([o, ...n]).toEqual([o, 0, 0, 0]);
-        expect(document.body.textContent).not.toMatch(/Comentario|Lembrete|Nota da C|Sua resposta|Resposta Correta|chute de antes/);
+        expect(document.body.textContent).not.toMatch(/Comentario|Lembrete|Nota da C|Sua resposta|Resposta correta|Por que a sua|chute de antes/);
       };
       const zerar = () => [h.getAnswers, h.getQuestionReview, h.getMyReaction].forEach((f) => f.mockClear());
       zerar();
