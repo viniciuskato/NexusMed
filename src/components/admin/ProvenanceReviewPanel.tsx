@@ -289,8 +289,8 @@ export default function ProvenanceReviewPanel({
       <p className={`${bloco} text-teal-700 dark:text-teal-400 mb-2`}>
         {option.label}
       </p>
-      {/* Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
-      <div className="text-base leading-[1.7] text-stone-800 dark:text-slate-200 [&_:is(ul,ol,blockquote,code)]:text-base">
+      {/* Listas e código do SafeMarkdown em 16 px, marcador com contraste; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
+      <div className="text-base leading-[1.7] text-stone-800 dark:text-slate-200 [&_:is(ul,ol,blockquote,code)]:text-base [&_ul.list-none>li>span:first-child]:text-teal-700 dark:[&_ul.list-none>li>span:first-child]:text-teal-400">
         <SafeMarkdown content={option.content} />
       </div>
     </div>

@@ -173,7 +173,15 @@ async function percorrer(page: Page, testInfo: TestInfo, marca: string, letraDob
     ['Questões Comentadas', () => expect(page.getByText(INCOMPLETA)).toBeVisible()],
     ['Usuários', () => expect(page.getByText(pendente.email).first()).toBeVisible()],
     ['Feedback', () => expect(page.getByText('Gabarito de exemplo')).toBeVisible()],
-    ['Envios de questões', () => expect(page.locator('#admin-envios-lista')).toContainText('Lote fictício recusado')],
+    [
+      'Envios de questões',
+      async () => {
+        await expect(page.locator('#admin-envios-lista')).toContainText('Lote fictício recusado');
+        // Fechada, a revisão ainda tem caixa no Chromium e o medidor a contaria como coberta: mede aberta.
+        await page.locator('#admin-envios-lista summary', { hasText: 'Ver a revisão' }).click();
+        await expect(page.getByTestId('revisao-do-envio')).toBeVisible();
+      },
+    ],
     ['Erros reportados', () => expect(page.getByText('Texto fictício do erro apontado.')).toBeVisible()],
   ];
   for (const [nome, pronta] of abas) {
@@ -188,15 +196,15 @@ async function percorrer(page: Page, testInfo: TestInfo, marca: string, letraDob
     await quebrando.evaluate((el) => (el as Element).remove());
   }
 
-  // Envios: a confirmação de publicar e a revisão aberta.
+  // Envios: a confirmação de publicar.
   await page.locator('#admin-tab-envios').click();
   const esperando = page.locator('#admin-envios-lista li', { hasText: 'Lote fictício esperando' });
   await esperando.getByTestId('publicar-envio').click();
   await expect(esperando.getByTestId('confirmar-publicacao')).toBeVisible();
+  let quebrando = await page.addStyleTag({ content: ABAS_QUEBRANDO });
   await page.locator('#admin-envios-lista summary', { hasText: 'Ver a revisão' }).click();
   await expect(page.getByTestId('revisao-do-envio')).toBeVisible();
-  let quebrando = await page.addStyleTag({ content: ABAS_QUEBRANDO });
-  await conferir('envios abertos', TELA);
+  await conferir('envios confirmando', TELA);
   await quebrando.evaluate((el) => (el as Element).remove());
   await esperando.getByTestId('cancelar-publicar').click();
 

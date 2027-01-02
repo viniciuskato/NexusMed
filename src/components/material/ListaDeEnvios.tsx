@@ -82,8 +82,8 @@ export const TextoDaIA: React.FC<{ texto: string }> = ({ texto }) => (
           {bloco.conteudo}
         </pre>
       ) : (
-        // Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e).
-        <SafeMarkdown key={i} content={bloco.conteudo} className="text-base wrap-anywhere [&_:is(ul,ol,blockquote,code)]:text-base" />
+        // Listas e código do SafeMarkdown em 16 px, marcador com contraste; sai quando SafeMarkdown.tsx for medido (HIGIA-15e).
+        <SafeMarkdown key={i} content={bloco.conteudo} className="text-base wrap-anywhere [&_:is(ul,ol,blockquote,code)]:text-base [&_ul.list-none>li>span:first-child]:text-teal-700 dark:[&_ul.list-none>li>span:first-child]:text-teal-400" />
       ),
     )}
   </div>

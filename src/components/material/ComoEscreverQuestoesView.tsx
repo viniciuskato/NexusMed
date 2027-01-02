@@ -175,10 +175,10 @@ export const ComoEscreverQuestoesView: React.FC<ComoEscreverQuestoesViewProps> =
         <h2 id="como-escrever-questoes-padrao" className="text-xl font-bold text-slate-900 dark:text-slate-100">
           O padrão de questões
         </h2>
-        {/* Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
+        {/* Listas e código do SafeMarkdown em 16 px, marcador com contraste; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
         <div
           id="como-escrever-questoes-padrao-texto"
-          className={`${recuo} sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 [&_:is(ul,ol,blockquote,code)]:text-base`}
+          className={`${recuo} sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 [&_:is(ul,ol,blockquote,code)]:text-base [&_ul.list-none>li>span:first-child]:text-teal-700 dark:[&_ul.list-none>li>span:first-child]:text-teal-400`}
         >
           {blocosDoPadrao.map((bloco, i) =>
             bloco.tipo === 'codigo' ? (

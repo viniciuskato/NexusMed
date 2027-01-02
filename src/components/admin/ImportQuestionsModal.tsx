@@ -250,7 +250,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
+      className="fixed inset-0 z-[60] flex items-start justify-center p-3 sm:p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
       aria-hidden="false"
     >
       <div
@@ -259,7 +259,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
         aria-labelledby="import-questions-title"
         aria-modal="true"
         data-testid="import-questions-modal"
-        className={`w-full max-w-3xl my-4 sm:my-8 bg-white dark:bg-[#0F172A] rounded-3xl border-2 border-teal-500/50 dark:border-teal-500/60 ${recuo} sm:p-8 elev-md space-y-6 text-base ${quebra} animate-in fade-in`}
+        className={`w-full max-w-3xl my-4 sm:my-auto bg-white dark:bg-[#0F172A] rounded-3xl border-2 border-teal-500/50 dark:border-teal-500/60 ${recuo} sm:p-8 elev-md space-y-6 text-base ${quebra} animate-in fade-in`}
       >
         <div className="flex items-center justify-between gap-2 border-b border-stone-200 dark:border-[#243452] pb-3">
           <div className="flex min-w-0 items-center gap-2">
@@ -516,19 +516,19 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                         </span>
                       </p>
                       {blocked ? (
-                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800`}>
+                        <span className={`${selo} max-w-full px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800`}>
                           {preview.anulada ? 'Anulada' : 'Bloqueada'}
                         </span>
                       ) : !row.selecionada ? (
-                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-stone-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-stone-300 dark:border-slate-700`}>
+                        <span className={`${selo} max-w-full px-2 py-0.5 rounded-full bg-stone-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-stone-300 dark:border-slate-700`}>
                           Desmarcada
                         </span>
                       ) : isRowReady(row) ? (
-                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800`}>
+                        <span className={`${selo} max-w-full px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800`}>
                           Pronta
                         </span>
                       ) : (
-                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800`}>
+                        <span className={`${selo} max-w-full px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800`}>
                           Falta disciplina/tema
                         </span>
                       )}
@@ -638,8 +638,8 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
 
                     <details className="text-stone-700 dark:text-slate-300">
                       <summary className="min-h-11 py-2.5 cursor-pointer font-semibold">Ver enunciado e alternativas</summary>
-                      {/* Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
-                      <div className="mt-1.5 space-y-2 [&_:is(ul,ol,blockquote,code)]:text-base">
+                      {/* Listas e código do SafeMarkdown em 16 px, marcador com contraste; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
+                      <div className="mt-1.5 space-y-2 [&_:is(ul,ol,blockquote,code)]:text-base [&_ul.list-none>li>span:first-child]:text-teal-700 dark:[&_ul.list-none>li>span:first-child]:text-teal-400">
                         {preview.clinicalVignette && <SafeMarkdown content={preview.clinicalVignette} />}
                         {preview.questionStem && <SafeMarkdown content={preview.questionStem} />}
                         {preview.options.length > 0 && (

@@ -2042,7 +2042,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           {/* Top Control Bar — busca (mesmo padrão da aba de Conteúdos) + filtro de status */}
           <div className={`${cartao} ${recuo} elev-xs flex flex-wrap items-center justify-between gap-3`}>
             <div className="relative flex-1 min-w-[min(100%,16rem)] max-w-md">
-              <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={questionSearch}
@@ -2150,7 +2150,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                             : 'bg-slate-50/80 dark:bg-[#131F35] border-slate-200 dark:border-[#283C5A]'
                         }`}
                       >
-                        <div className="flex items-start gap-2.5">
+                        <div className="flex flex-wrap items-start gap-2.5">
                           <span
                             className={`w-7 h-7 rounded-lg font-bold text-sm flex items-center justify-center shrink-0 ${
                               item.state.isCorrect
@@ -2160,7 +2160,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                           >
                             {item.letter}
                           </span>
-                          <span className="text-slate-800 dark:text-slate-200 leading-relaxed pt-0.5 flex-1">
+                          <span className="min-w-0 text-slate-800 dark:text-slate-200 leading-relaxed pt-0.5 flex-1 basis-24">
                             {item.state.text.trim() ? (
                               parseInline(item.state.text)
                             ) : (
