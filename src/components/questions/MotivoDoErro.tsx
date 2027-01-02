@@ -90,10 +90,11 @@ export const PerguntaDoMotivo: React.FC<{ questionId: string; oculta: boolean }>
   const id = useId();
   if (oculta) return null;
   return (
-    <div className="space-y-2">
-      <p id={id} className="text-sm font-bold text-slate-900 dark:text-slate-100">
+    <div data-pergunta-do-motivo className="space-y-2">
+      {/* Nome do grupo, como os outros rótulos de controle: não é parágrafo de leitura. */}
+      <span id={id} className="block text-sm font-bold text-slate-900 dark:text-slate-100">
         Por que você errou? <span className={`font-medium ${textoSuave}`}>(opcional)</span>
-      </p>
+      </span>
       <BotoesDoMotivo questionId={questionId} valor={valor} onGravado={setValor} rotuladoPor={id} />
     </div>
   );

@@ -503,9 +503,9 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                   ))}
                 </div>
                 <div className="space-y-2">
-                  <p id="caderno-filtro-motivo" className={`${rotulo} text-slate-900 dark:text-slate-100`}>
+                  <span id="caderno-filtro-motivo" className={`block ${rotulo} text-slate-900 dark:text-slate-100`}>
                     Motivo
-                  </p>
+                  </span>
                   <div role="group" aria-labelledby="caderno-filtro-motivo" className="flex flex-wrap gap-2">
                     {FILTROS_DE_MOTIVO.map(({ valor, nome }) => (
                       <button
@@ -572,7 +572,7 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
                         )}
                       </button>
                       {estaAberto && entrada && (
-                        <div className="space-y-2 pb-4">
+                        <div data-motivo-do-erro className="space-y-2 pb-4">
                           <p id={`motivo-de-${question.id}`} className={`${leitura} font-semibold ${textoSuave}`}>
                             {linhaDoMotivo(entrada.informedReason)}
                           </p>
