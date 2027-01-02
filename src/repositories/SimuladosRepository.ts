@@ -2,7 +2,7 @@ import { SimuladoSessionData } from '../types';
 import { StorageService, getStorageUser } from '../services/storage';
 import { SupabaseSimuladosRepository } from './SupabaseSimuladosRepository';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
-import { enqueueAndTryTracked, getOps, subscribe } from '../services/syncQueue';
+import { enqueueAndTryTracked, failedForGood, getOps, subscribe } from '../services/syncQueue';
 import type { SyncErrorKind } from '../services/syncQueue';
 import { SimuladoSaveOpPayload } from '../services/syncHandlers';
 
@@ -80,7 +80,7 @@ class ResilientSimuladosRepository implements SimuladosRepository {
       if (result) {
         return { status: 'confirmed', clientOpId: op.id, result: result as SimuladoServerResult };
       }
-      if (op.state === 'failed') {
+      if (failedForGood(op)) {
         return { status: 'failed', clientOpId: op.id, errorKind: op.lastError?.kind ?? 'unknown' };
       }
       return { status: 'pending', clientOpId: op.id };
@@ -99,7 +99,7 @@ class ResilientSimuladosRepository implements SimuladosRepository {
         delivered = true;
         if (op.result) listener({ status: 'confirmed', result: op.result as SimuladoServerResult });
         else listener({ status: 'failed', errorKind: 'unknown' });
-      } else if (op?.state === 'failed') {
+      } else if (op && failedForGood(op)) {
         delivered = true;
         listener({ status: 'failed', errorKind: op.lastError?.kind ?? 'unknown' });
       }

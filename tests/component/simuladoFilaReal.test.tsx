@@ -75,6 +75,8 @@ const config = (isExamMode: boolean): SimuladoConfig => ({
 
 /** O que o servidor responde agora: aceita, ou o erro que devolve. */
 let serverError: unknown;
+/** Erro só da gravação do simulado: as tentativas passam. */
+let saveError: unknown;
 let attempts: { clientOpId: string; letter: string }[];
 let sessions: SimuladoSessionData[];
 let onLineSpy: ReturnType<typeof vi.spyOn>;
@@ -95,7 +97,7 @@ registerHandler('question_attempt', async (payload: { selectedOption: string }, 
   };
 });
 registerHandler('simulado_save', async (payload: { session: SimuladoSessionData }) => {
-  if (serverError) throw serverError;
+  if (serverError || saveError) throw serverError || saveError;
   sessions.push(payload.session);
   return { score: 50, correctCount: 1, totalCount: 2 };
 });
@@ -157,6 +159,7 @@ async function networkReturns() {
 beforeEach(() => {
   localStorage.clear();
   serverError = offline();
+  saveError = null;
   attempts = [];
   sessions = [];
   onLineSpy = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => !isOffline());
@@ -271,5 +274,29 @@ describe('HIGIA-4 — o que a fila ainda reenvia é pendente, não recusa', () =
     expect(attempts).toHaveLength(1);
     expect(sessions).toHaveLength(1);
     expect(sessions[0].answers.q1.clientOpId).toBe(attempts[0].clientOpId);
+  });
+
+  it.each([
+    ['no primeiro envio', false],
+    ['depois de pendente sem rede', true],
+  ])('G. gravação do simulado recusada por validação, %s: é falha final na tela', async (_name, startsOffline) => {
+    saveError = Object.assign(new Error('sessão de simulado não pertence ao usuário autenticado'), { code: 'P0001' });
+    if (!startsOffline) serverError = null;
+    await renderSession(true);
+    fireEvent.click(option('A'));
+    await finish();
+    if (startsOffline) {
+      expect(screen.getByText('Correção pendente')).toBeTruthy();
+      await networkReturns();
+    }
+
+    expect(getOps(UID).find((op) => op.category === 'simulado_save')).toMatchObject({
+      state: 'failed',
+      lastError: { kind: 'validation' },
+    });
+    expect(screen.getByText('Falha na correção')).toBeTruthy();
+    expect(screen.queryByText('Correção pendente')).toBeNull();
+    expect(attempts).toHaveLength(1);
+    expect(sessions).toHaveLength(0);
   });
 });
