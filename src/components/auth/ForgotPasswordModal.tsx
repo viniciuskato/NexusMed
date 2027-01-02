@@ -3,6 +3,20 @@ import { Mail, X, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { getOptionalErrorMessage } from '../../utils/errorMessage';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import {
+  botaoDeIcone,
+  botaoPrincipal,
+  botaoSecundario,
+  campo,
+  cartao,
+  janela,
+  leitura,
+  quebra,
+  recuoDoCartao,
+  rotulo,
+  textoSuave,
+  tituloJanela,
+} from '../common/estilos';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -53,33 +67,33 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
   return (
     <div
       id="forgot-password-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-[min(1rem,5vw)] bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
     >
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="forgot-password-title"
-        className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl elev-2xl p-6 relative"
+        className={`w-full max-w-md ${cartao} ${recuoDoCartao} ${janela} ${quebra} elev-2xl relative`}
       >
         {/* Close Button */}
         <button
           type="button"
           onClick={handleClose}
-          className="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          className={`absolute top-2 right-2 ${botaoDeIcone}`}
         >
           <X className="w-5 h-5" />
         </button>
 
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+        <div className="flex flex-wrap items-center gap-3 mb-4 pr-11">
+          <div className="w-10 h-10 shrink-0 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 flex items-center justify-center">
             <Mail className="w-5 h-5" />
           </div>
-          <div>
-            <h3 id="forgot-password-title" className="text-base font-bold font-serif-reading text-slate-900 dark:text-white">
+          <div className="min-w-0 flex-1 basis-32">
+            <h3 id="forgot-password-title" className={tituloJanela}>
               Recuperação de Senha
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className={`${leitura} ${textoSuave}`}>
               Redefina o acesso à sua conta Hígia
             </p>
           </div>
@@ -91,42 +105,42 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white mb-1">
+              <h4 className="text-base font-bold text-slate-900 dark:text-white mb-1">
                 E-mail de Recuperação Enviado!
               </h4>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className={`${leitura} text-slate-600 dark:text-slate-300`}>
                 Enviamos instruções detalhadas com o link para redefinição de senha para{' '}
-                <strong className="text-slate-900 dark:text-white font-mono">{email}</strong>.
+                <strong className="break-all text-slate-900 dark:text-white font-mono">{email}</strong>.
               </p>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-2">
+              <p className={`mt-2 ${leitura} ${textoSuave}`}>
                 Verifique também sua pasta de spam caso não visualize a mensagem na caixa principal em alguns minutos.
               </p>
             </div>
             <button
               type="button"
               onClick={handleClose}
-              className="w-full h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer transition-colors elev-xs"
+              className={`w-full ${botaoPrincipal} elev-xs`}
             >
               Concluir e Voltar ao Login
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className={`${leitura} text-slate-600 dark:text-slate-300`}>
               Informe o e-mail cadastrado na plataforma. Enviaremos um link exclusivo para você definir uma nova senha com total segurança.
             </p>
 
             {errorMsg && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-base flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                <span className="leading-relaxed">{errorMsg}</span>
+                <span data-leitura className="min-w-0 leading-relaxed">{errorMsg}</span>
               </div>
             )}
 
             <div>
               <label
                 htmlFor="reset-email-input"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                className={`block ${rotulo} text-slate-700 dark:text-slate-300 mb-1`}
               >
                 E-mail da sua conta
               </label>
@@ -137,25 +151,25 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seu.email@faculdade.edu.br"
-                className="w-full h-11 px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
+                className={campo}
               />
             </div>
 
-            <div className="flex gap-2.5 pt-2">
+            <div className="flex flex-wrap gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={handleClose}
-                className="flex-1 h-11 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className={`flex-1 whitespace-nowrap ${botaoSecundario}`}
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex-1 h-11 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all elev-xs cursor-pointer disabled:opacity-60"
+                className={`flex-1 basis-32 ${botaoPrincipal} elev-xs active:scale-[0.99]`}
               >
                 <span>{isSubmitting ? 'Enviando link...' : 'Enviar Link'}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </div>
           </form>

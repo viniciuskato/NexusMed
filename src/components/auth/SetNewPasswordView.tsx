@@ -2,6 +2,18 @@ import React, { useState } from 'react';
 import { KeyRound, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { getOptionalErrorMessage } from '../../utils/errorMessage';
+import {
+  botaoDeLink,
+  botaoPrincipal,
+  campo,
+  cartao,
+  leitura,
+  quebra,
+  recuoDoCartao,
+  rotulo,
+  textoSuave,
+  tituloTela,
+} from '../common/estilos';
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -39,19 +51,16 @@ export const SetNewPasswordView: React.FC = () => {
     }
   };
 
-  const inputClass =
-    'w-full h-11 px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all';
-
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 sm:p-6 transition-colors">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 elev-xl p-6 sm:p-8 space-y-5">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+    <div className={`min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-[min(1rem,5vw)] sm:p-6 transition-colors ${quebra}`}>
+      <div className={`w-full max-w-md ${cartao} ${recuoDoCartao} elev-xl space-y-5`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="w-11 h-11 shrink-0 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-600 dark:text-teal-400 flex items-center justify-center">
             <KeyRound className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-white">Definir senha nova</h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Escolha a senha que você vai usar para entrar.</p>
+          <div className="min-w-0 flex-1 basis-32">
+            <h1 className={tituloTela}>Definir senha nova</h1>
+            <p className={`${leitura} ${textoSuave}`}>Escolha a senha que você vai usar para entrar.</p>
           </div>
         </div>
 
@@ -61,13 +70,13 @@ export const SetNewPasswordView: React.FC = () => {
               <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">Senha atualizada</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Da próxima vez, entre com a senha nova.</p>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Senha atualizada</h2>
+              <p className={`mt-1 ${leitura} text-slate-600 dark:text-slate-300`}>Da próxima vez, entre com a senha nova.</p>
             </div>
             <button
               type="button"
               onClick={finishPasswordRecovery}
-              className="w-full h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+              className={`w-full ${botaoPrincipal}`}
             >
               Continuar
             </button>
@@ -77,14 +86,14 @@ export const SetNewPasswordView: React.FC = () => {
             {errorMsg && (
               <div
                 role="alert"
-                className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2"
+                className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-base flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-                <span className="leading-relaxed">{errorMsg}</span>
+                <span data-leitura className="min-w-0 leading-relaxed">{errorMsg}</span>
               </div>
             )}
             <div>
-              <label htmlFor="new-password-input" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="new-password-input" className={`block ${rotulo} text-slate-700 dark:text-slate-300 mb-1`}>
                 Nova senha
               </label>
               <input
@@ -93,11 +102,11 @@ export const SetNewPasswordView: React.FC = () => {
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
+                className={campo}
               />
             </div>
             <div>
-              <label htmlFor="confirm-password-input" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              <label htmlFor="confirm-password-input" className={`block ${rotulo} text-slate-700 dark:text-slate-300 mb-1`}>
                 Confirmar nova senha
               </label>
               <input
@@ -106,21 +115,21 @@ export const SetNewPasswordView: React.FC = () => {
                 autoComplete="new-password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className={inputClass}
+                className={campo}
               />
             </div>
             <button
               id="btn-set-password"
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-11 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60"
+              className={`w-full ${botaoPrincipal}`}
             >
               {isSubmitting ? 'Salvando...' : 'Salvar senha nova'}
             </button>
             <button
               type="button"
               onClick={() => void logout()}
-              className="w-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              className={`w-full ${botaoDeLink}`}
             >
               Sair sem trocar a senha
             </button>

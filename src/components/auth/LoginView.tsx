@@ -18,6 +18,20 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { Logo } from '../common/Logo';
+import {
+  bloco,
+  botaoDeIcone,
+  botaoDeLink,
+  botaoPrincipal,
+  botaoSecundario,
+  campo,
+  leitura,
+  quebra,
+  rotulo,
+  selo,
+  textoSuave,
+  tituloTela,
+} from '../common/estilos';
 
 export const LoginView: React.FC = () => {
   const {
@@ -127,19 +141,19 @@ export const LoginView: React.FC = () => {
   return (
     <div
       id="login-view"
-      className="min-h-screen flex flex-col md:flex-row bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors"
+      className={`min-h-screen flex flex-col md:flex-row bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors ${quebra}`}
     >
       {/* Coluna Esquerda: Apresentação Editorial e Valor Acadêmico */}
-      <div className="md:w-1/2 lg:w-7/12 p-8 md:p-14 lg:p-18 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 backdrop-blur-sm">
+      <div className="md:w-1/2 lg:w-7/12 p-[min(1rem,5vw)] sm:p-8 md:p-14 lg:p-18 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40 backdrop-blur-sm">
         <div>
           {/* Logo e Nome */}
-          <div className="flex items-center gap-3 mb-10">
-            <Logo className="w-12 h-12 rounded-xl elev-md shadow-teal-700/20" />
-            <div>
+          <div className="flex flex-wrap items-center gap-3 mb-10">
+            <Logo className="w-12 h-12 shrink-0 rounded-xl elev-md shadow-teal-700/20" />
+            <div className="min-w-0 flex-1 basis-32">
               <span className="text-2xl font-bold font-serif-reading tracking-tight text-slate-900 dark:text-white">
                 Hígia
               </span>
-              <span className="block text-xs uppercase font-semibold tracking-wider text-teal-700 dark:text-teal-400">
+              <span className={`block ${bloco} text-teal-700 dark:text-teal-400`}>
                 Área Médica & Fisiopatologia
               </span>
             </div>
@@ -147,38 +161,38 @@ export const LoginView: React.FC = () => {
 
           {/* Headline Editorial */}
           <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/80 text-teal-800 dark:text-teal-300 text-xs font-semibold mb-6">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/80 text-teal-800 dark:text-teal-300 ${selo} mb-6`}>
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Base Teórica & Prática para Residência Médica</span>
             </div>
 
             <h1 className="text-3xl lg:text-4xl font-serif-reading font-bold text-slate-900 dark:text-white leading-tight mb-4">
               Aprofundamento clínico com rigor fisiopatológico e questões de residência.
             </h1>
-            <p className="text-base text-slate-600 dark:text-slate-300 leading-relaxed mb-8">
+            <p className={`${leitura} text-slate-600 dark:text-slate-300 mb-8`}>
               Uma plataforma integrada de ensino médico que une compêndios editoriais aprofundados
               e banco de questões comentadas alternativa por alternativa.
             </p>
           </div>
 
           {/* Pilares da Plataforma */}
-          <div className="grid sm:grid-cols-2 gap-4 max-w-xl">
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 elev-xs">
-              <div className="flex items-center gap-2.5 text-teal-700 dark:text-teal-400 font-semibold text-sm mb-1.5">
+          <div className="grid sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-4 max-w-xl">
+            <div className="p-[min(1rem,5vw)] rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 elev-xs">
+              <div className={`flex items-center gap-2.5 text-teal-700 dark:text-teal-400 ${rotulo} mb-1.5`}>
                 <BookOpen className="w-4 h-4" />
                 <span>Compêndios & Atlas</span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-normal">
+              <p className={`${leitura} ${textoSuave}`}>
                 Mecanismos moleculares, pérolas clínicas, controvérsias e condutas baseadas em evidências.
               </p>
             </div>
 
-            <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 elev-xs">
-              <div className="flex items-center gap-2.5 text-teal-700 dark:text-teal-400 font-semibold text-sm mb-1.5">
+            <div className="p-[min(1rem,5vw)] rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 elev-xs">
+              <div className={`flex items-center gap-2.5 text-teal-700 dark:text-teal-400 ${rotulo} mb-1.5`}>
                 <HelpCircle className="w-4 h-4" />
                 <span>Questões & Caderno</span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-normal">
+              <p className={`${leitura} ${textoSuave}`}>
                 Comentários detalhados, categorização de causas de erro e ancoragem direta na teoria.
               </p>
             </div>
@@ -186,24 +200,24 @@ export const LoginView: React.FC = () => {
         </div>
 
         {/* Rodapé institucional */}
-        <div className="mt-10 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span>Ambiente acadêmico para estudantes e residentes de Medicina</span>
-          <span className="flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+        <div className={`mt-10 pt-6 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 ${textoSuave}`}>
+          <span data-leitura className={leitura}>Ambiente acadêmico para estudantes e residentes de Medicina</span>
+          <span className={`flex items-center gap-1 ${rotulo}`}>
+            <ShieldCheck className="w-3.5 h-3.5 text-teal-700 dark:text-teal-400" />
             Acesso Seguro
           </span>
         </div>
       </div>
 
       {/* Coluna Direita: Painel de Autenticação */}
-      <div className="md:w-1/2 lg:w-5/12 p-6 sm:p-10 lg:p-14 flex flex-col items-center justify-center bg-slate-50/50 dark:bg-slate-950 overflow-y-auto">
+      <div className="md:w-1/2 lg:w-5/12 p-[min(1rem,5vw)] sm:p-10 lg:p-14 flex flex-col items-center justify-center bg-slate-50/50 dark:bg-slate-950 overflow-y-auto">
         <div className="w-full max-w-md my-auto">
           {/* Header do Formulário */}
           <div className="text-center mb-6">
-            <h2 className="text-2xl font-serif-reading font-bold text-slate-900 dark:text-white mb-2">
+            <h2 className={`${tituloTela} mb-2`}>
               {authMode === 'login' ? 'Acesse sua conta' : 'Crie sua conta de estudante'}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+            <p className={`${leitura} ${textoSuave}`}>
               {authMode === 'login'
                 ? 'Entre para sincronizar seu plano de estudos, simulados e revisões diárias.'
                 : 'Cadastre-se para iniciar seus estudos com questões de residência e materiais baseados em evidências.'}
@@ -211,31 +225,31 @@ export const LoginView: React.FC = () => {
           </div>
 
           {/* Abas Alternadoras: Entrar vs. Cadastre-se */}
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-200/70 dark:bg-slate-800/70 rounded-xl mb-6 text-xs font-semibold">
+          <div className={`flex flex-wrap gap-1 p-1 bg-slate-200/70 dark:bg-slate-800/70 rounded-2xl mb-6 ${rotulo}`}>
             <button
               type="button"
               id="tab-login-mode"
               onClick={() => handleTabSwitch('login')}
-              className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 min-h-11 px-3 rounded-xl whitespace-nowrap flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 authMode === 'login'
                   ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white elev-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <LogIn className="w-4 h-4 shrink-0" />
               <span>Entrar</span>
             </button>
             <button
               type="button"
               id="tab-register-mode"
               onClick={() => handleTabSwitch('register')}
-              className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`flex-1 min-h-11 px-3 rounded-xl whitespace-nowrap flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 authMode === 'register'
                   ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white elev-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-4 h-4 shrink-0" />
               <span>Cadastre-se</span>
             </button>
           </div>
@@ -244,11 +258,11 @@ export const LoginView: React.FC = () => {
           {activeError && (
             <div
               id="auth-error-banner"
-              className="mb-5 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-xs flex items-start gap-2.5 animate-in fade-in"
+              className="mb-5 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 text-base flex items-start gap-2.5 animate-in fade-in"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-              <div className="flex-1 leading-relaxed">
-                <span>{activeError}</span>
+              <div className="flex-1 min-w-0 leading-relaxed">
+                <span data-leitura>{activeError}</span>
               </div>
             </div>
           )}
@@ -257,13 +271,13 @@ export const LoginView: React.FC = () => {
           {!isConfigured && (
             <div
               id="auth-not-configured-notice"
-              className="mb-5 p-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200 text-xs"
+              className="mb-5 p-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200"
             >
-              <div className="flex items-center gap-1.5 font-semibold mb-1">
-                <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <div className={`flex items-center gap-1.5 ${rotulo} mb-1`}>
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-teal-700 dark:text-teal-400" />
                 <span>Modo Local / Demonstração Ativo</span>
               </div>
-              <p className="leading-relaxed text-teal-800 dark:text-teal-300">
+              <p className={`${leitura} text-teal-800 dark:text-teal-300`}>
                 O aplicativo está pronto para uso offline/local com todas as matérias e questões comentadas carregadas. Você pode clicar no botão rápido abaixo ou entrar com qualquer e-mail.
               </p>
             </div>
@@ -276,12 +290,12 @@ export const LoginView: React.FC = () => {
               <div>
                 <label
                   htmlFor="register-name-input"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  className={`block ${rotulo} text-slate-700 dark:text-slate-300 mb-1`}
                 >
                   Nome Completo
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
                     <User className="w-4 h-4" />
                   </div>
                   <input
@@ -291,7 +305,7 @@ export const LoginView: React.FC = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Dra. Ana Silva ou Carlos Souza"
-                    className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
+                    className={`${campo} pl-10`}
                   />
                 </div>
               </div>
@@ -301,12 +315,12 @@ export const LoginView: React.FC = () => {
             <div>
               <label
                 htmlFor="auth-email-input"
-                className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                className={`block ${rotulo} text-slate-700 dark:text-slate-300 mb-1`}
               >
                 E-mail
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
                   <Mail className="w-4 h-4" />
                 </div>
                 <input
@@ -316,17 +330,17 @@ export const LoginView: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="seu.email@faculdade.edu.br"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
+                  className={`${campo} pl-10`}
                 />
               </div>
             </div>
 
             {/* Campo Senha */}
             <div>
-              <div className="flex items-center justify-between mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 mb-1">
                 <label
                   htmlFor="auth-password-input"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  className={`block ${rotulo} text-slate-700 dark:text-slate-300`}
                 >
                   Senha
                 </label>
@@ -334,14 +348,14 @@ export const LoginView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setIsForgotModalOpen(true)}
-                    className="text-[11px] font-medium text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+                    className={botaoDeLink}
                   >
                     Esqueci minha senha
                   </button>
                 )}
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
@@ -352,12 +366,12 @@ export const LoginView: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Mínimo de 6 caracteres"
-                  className="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
+                  className={`${campo} pl-10 pr-12`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  className={`absolute inset-y-0 right-0 ${botaoDeIcone}`}
                   aria-label={showPassword ? 'Ocultar senha' : 'Exibir senha'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -370,12 +384,12 @@ export const LoginView: React.FC = () => {
               <div>
                 <label
                   htmlFor="register-confirm-password-input"
-                  className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                  className={`block ${rotulo} text-slate-700 dark:text-slate-300 mb-1`}
                 >
                   Confirmar Senha
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 dark:text-slate-400">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -386,18 +400,18 @@ export const LoginView: React.FC = () => {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repita a mesma senha"
-                    className="w-full h-11 pl-10 pr-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 transition-all"
+                    className={`${campo} pl-10 pr-12`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    className={`absolute inset-y-0 right-0 ${botaoDeIcone}`}
                     aria-label={showConfirmPassword ? 'Ocultar senha' : 'Exibir senha'}
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                <p className={`mt-1.5 ${leitura} ${textoSuave}`}>
                   Um e-mail de confirmação será enviado para você validar sua conta antes do primeiro acesso.
                 </p>
               </div>
@@ -408,7 +422,7 @@ export const LoginView: React.FC = () => {
               id="btn-auth-submit"
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-11 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.99] text-white text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer elev-md shadow-teal-700/20 transition-all disabled:opacity-60 disabled:cursor-not-allowed mt-2"
+              className={`w-full mt-2 ${botaoPrincipal} elev-md shadow-teal-700/20 active:scale-[0.99]`}
             >
               <span>
                 {isSubmitting
@@ -419,7 +433,7 @@ export const LoginView: React.FC = () => {
                   ? 'Acessar Plataforma'
                   : 'Criar Conta de Estudante'}
               </span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
 
             {/* Acesso rápido em modo demonstração — em desenvolvimento/preview do AI Studio
@@ -442,9 +456,9 @@ export const LoginView: React.FC = () => {
                     setIsSubmitting(false);
                   }
                 }}
-                className="w-full h-10 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer border border-slate-300 dark:border-slate-700 transition-all mt-2"
+                className={`w-full mt-2 ${botaoSecundario}`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <Sparkles className="w-4 h-4 shrink-0 text-amber-500" />
                 <span>Acesso Rápido de Demonstração (1-Clique)</span>
               </button>
             )}
@@ -455,8 +469,8 @@ export const LoginView: React.FC = () => {
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-slate-200 dark:border-slate-800" />
             </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="px-3 bg-slate-50/50 dark:bg-slate-950 text-slate-400 dark:text-slate-500 text-[11px] uppercase tracking-wider font-semibold">
+            <div className="relative flex justify-center text-center">
+              <span className={`px-3 bg-slate-50 dark:bg-slate-950 ${bloco} ${textoSuave}`}>
                 ou continue com
               </span>
             </div>
@@ -469,7 +483,7 @@ export const LoginView: React.FC = () => {
               type="button"
               disabled={isSubmitting}
               onClick={handleGoogleLogin}
-              className="w-full h-11 px-5 rounded-xl border flex items-center justify-center gap-3 text-xs font-semibold transition-all elev-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:border-slate-400 active:scale-[0.99] cursor-pointer"
+              className={`w-full ${botaoSecundario} elev-xs active:scale-[0.99]`}
             >
               {/* Ícone Oficial do Google */}
               <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
@@ -492,17 +506,17 @@ export const LoginView: React.FC = () => {
               </svg>
               <span>{isSubmitting ? 'Conectando ao Google...' : 'Entrar com Google'}</span>
             </button>
-            <p className="mt-2 text-[11px] text-center text-slate-400 dark:text-slate-500 leading-tight">
+            <p className={`mt-2 text-center ${leitura} ${textoSuave}`}>
               Em janelas embutidas (preview), a autenticação do Google abrirá em uma nova janela para conformidade com as regras de segurança.
             </p>
           </div>
 
           {/* Informações sobre Papel & Privacidade */}
           <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 text-center space-y-1.5">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className={`${leitura} ${textoSuave}`}>
               Novas contas iniciam no perfil <strong className="text-slate-700 dark:text-slate-300">Estudante</strong>.
             </p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            <p className={`${leitura} ${textoSuave}`}>
               Autenticação gerenciada pelo Supabase Auth, com senhas armazenadas como hash (nunca em texto plano) e tráfego protegido por HTTPS/TLS.
             </p>
           </div>
