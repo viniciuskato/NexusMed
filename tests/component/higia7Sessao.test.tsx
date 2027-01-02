@@ -72,7 +72,7 @@ const { SimuladoSession } = await import('../../src/components/questions/Simulad
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const SEM_RESPOSTA = 'Você não respondeu esta questão. O gabarito aparece quando você a responder em Questões.';
-const NAO_CORRIGIDA = 'Esta resposta ainda não foi corrigida. Use “Tentar novamente” no indicador de sincronização.';
+const NAO_CORRIGIDA = 'Esta resposta não foi aceita pelo servidor e não contou.';
 const PENDENTE = 'Resposta guardada. Aguardando o servidor confirmar o gabarito.';
 const AVISO_DO_CARTAO = /Resposta correta! Excelente|Resposta incorreta\. Questão catalogada/;
 

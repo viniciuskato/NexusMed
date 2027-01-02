@@ -59,6 +59,8 @@ export interface SyncOp<TPayload = unknown> {
   nextRetryAt?: string;
   lastError?: { kind: SyncErrorKind; message: string };
   result?: unknown; // último resultado bem-sucedido do servidor (para UI otimista convergir)
+  /** "Dispensar aviso" (HIGIA-16b). Sozinha não esconde nada: ver `dispensada`. */
+  recusaDispensada?: true;
 }
 
 export interface SyncQueueSummary {
@@ -69,6 +71,17 @@ export interface SyncQueueSummary {
   failedNeedsSupport: number;
   synced: number;
   status: 'synced' | 'pending' | 'syncing' | 'error';
+  /**
+   * O que o indicador mostra (HIGIA-16b): as falhas sem as respostas
+   * dispensadas, e quantas recusadas ele ainda pode dispensar. Os campos de
+   * cima contam tudo o que não foi enviado.
+   */
+  aviso?: {
+    failed: number;
+    failedNeedsSupport: number;
+    recusadas: number;
+    status: 'synced' | 'pending' | 'syncing' | 'error';
+  };
 }
 
 // O payload vem da fila persistida (JSON), sem tipo em tempo de execução;
@@ -920,6 +933,27 @@ export async function retryAllFailed(userId: string): Promise<{ needsLogin: bool
   return { needsLogin: !signedIn && loadQueue(userId).some(needsLogin) };
 }
 
+/** Resposta que o servidor recusou de vez: a única falha que o aviso deixa dispensar (HIGIA-16b). */
+function respostaRecusada(op: SyncOp): boolean {
+  return op.category === 'question_attempt' && failedForGood(op);
+}
+
+/** Tem a marca e continua recusada: se voltou a pendente ou falha por sessão ou rede, o aviso a mostra. */
+function dispensada(op: SyncOp): boolean {
+  return !!op.recusaDispensada && respostaRecusada(op);
+}
+
+/** "Dispensar aviso": marca as respostas recusadas de agora. Não apaga nem envia nada (HIGIA-16b). */
+export function dispensarRecusadas(userId: string): void {
+  saveQueue(userId, loadQueue(userId).map((op) => (respostaRecusada(op) ? { ...op, recusaDispensada: true } : op)));
+}
+
+function statusDaFila(syncing: number, failed: number, pending: number): SyncQueueSummary['status'] {
+  if (syncing > 0) return 'syncing';
+  if (failed > 0) return 'error';
+  return pending > 0 ? 'pending' : 'synced';
+}
+
 export function getSummary(userId: string | null): SyncQueueSummary {
   if (!userId) return { pending: 0, syncing: 0, failed: 0, failedNeedsLogin: false, failedNeedsSupport: 0, synced: 0, status: 'synced' };
   const ops = loadQueue(userId);
@@ -929,11 +963,16 @@ export function getSummary(userId: string | null): SyncQueueSummary {
   const failedNeedsLogin = ops.some(needsLogin);
   const failedNeedsSupport = ops.filter(needsSupport).length;
   const synced = ops.filter((o) => o.state === 'synced').length;
-  let status: SyncQueueSummary['status'] = 'synced';
-  if (syncing > 0) status = 'syncing';
-  else if (failed > 0) status = 'error';
-  else if (pending > 0) status = 'pending';
-  return { pending, syncing, failed, failedNeedsLogin, failedNeedsSupport, synced, status };
+  const status = statusDaFila(syncing, failed, pending);
+  const dispensadas = ops.filter(dispensada);
+  const avisadas = failed - dispensadas.length;
+  const aviso = {
+    failed: avisadas,
+    failedNeedsSupport: failedNeedsSupport - dispensadas.filter(needsSupport).length,
+    recusadas: ops.filter((o) => respostaRecusada(o) && !o.recusaDispensada).length,
+    status: statusDaFila(syncing, avisadas, pending),
+  };
+  return { pending, syncing, failed, failedNeedsLogin, failedNeedsSupport, synced, status, aviso };
 }
 
 export function getOps(userId: string): SyncOp[] {
