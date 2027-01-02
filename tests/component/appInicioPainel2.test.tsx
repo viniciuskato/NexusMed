@@ -297,7 +297,7 @@ describe('PAINEL-2 — "Hoje" e "Meu desempenho" não existem mais', () => {
     authState.role = 'admin';
     render(<App />);
     await inicio();
-    expect(nomes('Navegação Principal')).toEqual(['Início', 'Biblioteca', 'Questões', 'CMS']);
+    expect(nomes('Navegação Principal')).toEqual(['Início', 'Biblioteca', 'Questões', 'Gerenciar']);
   });
 
   it('o menu marca a tela atual, e o logotipo volta para o Início', async () => {
