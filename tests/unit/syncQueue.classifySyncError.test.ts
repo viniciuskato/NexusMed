@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { classifySyncError } from '../../src/services/syncQueue';
+import { classifySyncError, failedForGood } from '../../src/services/syncQueue';
+import type { SyncErrorKind, SyncOp, SyncOpState } from '../../src/services/syncQueue';
 
 // Testa só a lógica pura de classificação de erro — nenhum acesso a rede,
 // Supabase ou localStorage. Prova o contrato que decide a política de
@@ -64,5 +65,29 @@ describe('classifySyncError', () => {
     // 'validation' só porque o texto humano da mensagem contém palavras
     // parecidas com as regras de validação.
     expect(classifySyncError({ code: 'SYNC_CONFLICT', message: 'inválido para merge' })).toBe('conflict');
+  });
+});
+
+describe('failedForGood (HIGIA-4, #159) — a fila ainda reenvia sozinha?', () => {
+  const op = (state: SyncOpState, kind?: SyncErrorKind) =>
+    ({ state, lastError: kind && { kind, message: '' } }) as SyncOp;
+
+  it.each<[SyncErrorKind, boolean]>([
+    ['network', false],
+    ['unknown', false],
+    ['crypto_unavailable', false],
+    ['auth', false],
+    ['permission', true],
+    ['validation', true],
+    ['schema', true],
+    ['conflict', true],
+  ])('falha de %s: definitiva = %s', (kind, expected) => {
+    expect(failedForGood(op('failed', kind))).toBe(expected);
+  });
+
+  it('o que não falhou nunca é definitivo, mesmo com o erro da tentativa anterior', () => {
+    for (const state of ['pending', 'syncing', 'synced'] as const) {
+      expect(failedForGood(op(state, 'validation'))).toBe(false);
+    }
   });
 });
