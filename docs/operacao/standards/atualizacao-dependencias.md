@@ -9,15 +9,18 @@ mudanças automáticas de alto risco.
 ## Política
 
 1. Atualizações `minor` e `patch` continuam sendo propostas pelo Dependabot,
-   mensalmente, um PR aberto por vez, e só entram com CI verde.
+   mensalmente, um PR aberto por vez em cada entrada (npm e GitHub Actions), e
+   só entram com CI verde. A exceção é o `@anthropic-ai/sdk` (item 2).
 2. Majors de `eslint`, `@eslint/js`, `typescript`, `vitest`,
-   `@vitejs/plugin-react`, `vite`, `@types/node`, `jsdom` e `@anthropic-ai/sdk`
-   não são abertas automaticamente. Elas exigem uma tarefa de migração
-   planejada (no caso de `vitest` e `@vitejs/plugin-react`, a migração
-   coordenada do toolchain de teste e build). `vite` anda junto com `vitest` e
-   os plugins; `@types/node` e `jsdom` andam junto com a versão de Node do
-   projeto; `@anthropic-ai/sdk` anda junto com a função `revisar-envios`
-   (`supabase/functions/revisar-envios/deno.json`).
+   `@vitejs/plugin-react`, `vite`, `@types/node` e `jsdom` não são abertas
+   automaticamente. Elas exigem uma tarefa de migração planejada (no caso de
+   `vitest` e `@vitejs/plugin-react`, a migração coordenada do toolchain de
+   teste e build). `vite` anda junto com `vitest` e os plugins; `@types/node` e
+   `jsdom` andam junto com a versão de Node do projeto. O `@anthropic-ai/sdk`
+   não tem atualização de rotina pelo Dependabot, em nível nenhum: ela é feita
+   à mão, junto com a função `revisar-envios`
+   (`supabase/functions/revisar-envios/deno.json`). Um pedido de segurança
+   dele, se vier, é tratado como os outros.
 3. Uma migração de toolchain deve atualizar em conjunto o pacote principal,
    seus presets, parsers e plugins compatíveis.
 4. Nunca contornar `ERESOLVE` com `--force` ou `--legacy-peer-deps` para
