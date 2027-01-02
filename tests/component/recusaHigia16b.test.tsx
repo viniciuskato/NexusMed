@@ -265,6 +265,26 @@ describe('HIGIA-16b — o aviso da resposta recusada', () => {
     expect(guardadas()).toHaveLength(1);
   });
 
+  it('C2. recusada junto de falha de sessão: rótulo de login, mais a frase e o botão', async () => {
+    const app = await abrir();
+    await recusar(app, 'q1');
+    servidor.erroRpc = { q2: SESSAO };
+    app.sq.enqueue(servidor.uid, 'question_attempt', resposta('q2'));
+    await passar(100);
+    await mostrar(app);
+    await tocar('Faça login novamente para sincronizar');
+
+    expect(tem(FRASE_1)).toBe(true);
+    expect(tem('2 item(ns) com falha')).toBe(true);
+    await tocar('Dispensar aviso');
+
+    expect(botao('Faça login novamente para sincronizar')).not.toBeNull();
+    expect(tem('1 item(ns) com falha')).toBe(true);
+    expect(tem(/não foi aceita|não foram aceitas/)).toBe(false);
+    expect(botao('Dispensar aviso')).toBeNull();
+    expect(guardadas().map((op) => op.recusaDispensada)).toEqual([true, undefined]);
+  });
+
   it('2. duas recusadas e uma anotação em conflito: só as respostas são dispensadas', async () => {
     servidor.anotacao = 'conflito';
     const app = await abrir();
@@ -481,7 +501,7 @@ function question(id: string): Question {
 }
 const questoes = [question('q1'), question('q2'), question('q3')];
 
-async function simulado(isExamMode: boolean) {
+async function simulado(isExamMode: boolean, lista = questoes) {
   const app = await abrir();
   const config: SimuladoConfig = {
     id: `sim-${servidor.uid}`,
@@ -491,7 +511,7 @@ async function simulado(isExamMode: boolean) {
     difficulties: [],
     cycles: [],
     onlyMistakes: false,
-    questionCount: 3,
+    questionCount: lista.length,
     timeLimitMinutes: 30,
     isExamMode,
   };
@@ -500,7 +520,7 @@ async function simulado(isExamMode: boolean) {
       <app.SyncStatusIndicator />
       <app.SimuladoSession
         config={config}
-        questions={questoes}
+        questions={lista}
         disciplines={[]}
         themes={[]}
         onFinishSession={vi.fn()}
@@ -538,10 +558,12 @@ async function redeVolta() {
   window.dispatchEvent(new Event('online'));
   await passar(500);
 }
-const notaNaTela = (porcento: string, certas: number) => {
+const notaNaTela = (porcento: string, certas: number, total = 3) => {
   expect(tem(porcento)).toBe(true);
-  expect(tem(`Você acertou ${certas} de 3 questões`)).toBe(true);
+  expect(tem(`Você acertou ${certas} de ${total} questões`)).toBe(true);
 };
+/** A frase do que não contou, como está no quadro. */
+const fraseDaNota = () => screen.queryByText(/como acerto\.$/)?.textContent ?? null;
 
 describe('HIGIA-16b — o que não contou, na nota', () => {
   it('6a (regressão, NexusMed#169). Modo Prova com q1 retirada do ar: a nota diz que 1 não contou', async () => {
@@ -730,5 +752,106 @@ describe('HIGIA-16b — o que não contou, na nota', () => {
     expect(tem('Falha na correção')).toBe(true);
     expect(tem(CURTA)).toBe(true);
     expect(tem(INTEIRA)).toBe(false);
+  });
+
+  // A fila guarda só as 30 últimas aceitas: com mais do que isso, quem só olha
+  // na chegada da nota já não acha as primeiras.
+  const muitas = Array.from({ length: 40 }, (_, i) => question(`q${i + 1}`));
+  /** q6, q7 e q8 erradas; as outras certas. */
+  const letras = muitas.map((_, i) => (i >= 5 && i < 8 ? 'B' : 'A'));
+  const emTodas = (erro: unknown) => Object.fromEntries(muitas.map((q) => [q.id, erro]));
+
+  /** As 40 recusadas com a nota ainda na espera: as questões seguem no ar. */
+  async function quarentaRecusadas(isExamMode: boolean) {
+    const rede = vi.spyOn(navigator, 'onLine', 'get');
+    rede.mockReturnValue(isExamMode); // Modo Estudos sem rede: confirmar não espera o servidor
+    servidor.erroRpc = emTodas(isExamMode ? NEGADO : REDE);
+    await simulado(isExamMode, muitas);
+    await responder(isExamMode, letras, 100);
+    // 25 s: a sessão falhou há pouco e ainda espera o próximo envio quando o reenvio sai.
+    await terminar(isExamMode ? 25_000 : 500);
+    if (!isExamMode) {
+      rede.mockReturnValue(true);
+      servidor.erroRpc = emTodas(NEGADO);
+      window.dispatchEvent(new Event('online'));
+      await passar(1_000);
+    }
+    expect(tem('Falha na correção')).toBe(true);
+  }
+  async function reenviarTudo() {
+    servidor.erroRpc = {};
+    await tocar(COM_FALHA);
+    await tocar('Tentar novamente');
+    await passar(1_000);
+    window.dispatchEvent(new Event('online')); // a sessão estava na espera do reenvio
+    await passar(1_000);
+  }
+
+  it.each([
+    ['Prova', true],
+    ['Estudos', false],
+  ])(
+    'C1. Modo %s: 40 recusadas aceitas no reenvio antes da nota, nenhuma segue como não contada',
+    async (_nome, isExamMode) => {
+      await quarentaRecusadas(isExamMode);
+      await reenviarTudo();
+
+      notaNaTela('92.5%', 37, 40);
+      expect(servidor.aceitas.size).toBe(40);
+      expect(fraseDaNota()).toBeNull();
+      expect(tem('As 3 erradas foram para o caderno de erros.')).toBe(true);
+      for (const n of [1, 40]) {
+        await irPara(n);
+        expect(tem(NA_QUESTAO)).toBe(false);
+        expect(cartao().textContent).toContain(`Gabarito de q${n}`);
+      }
+    },
+    60_000
+  );
+
+  it.each([
+    ['Prova', true],
+    ['Estudos', false],
+  ])(
+    'C1. Modo %s: 35 aceitas e 5 recusadas de novo, a frase diz 5',
+    async (_nome, isExamMode) => {
+      await quarentaRecusadas(isExamMode);
+      for (const q of muitas.slice(0, 5)) servidor.retiradas.add(q.id);
+      await reenviarTudo();
+
+      notaNaTela('80%', 32, 40);
+      expect(servidor.aceitas.size).toBe(35);
+      expect(fraseDaNota()).toBe('5 respostas não foram aceitas pelo servidor e não contaram como acerto.');
+      expect(tem('As 3 erradas foram para o caderno de erros.')).toBe(true);
+      await irPara(1);
+      expect(tem(NA_QUESTAO)).toBe(true);
+      await irPara(40);
+      expect(cartao().textContent).toContain('Gabarito de q40');
+    },
+    60_000
+  );
+
+  it.each([
+    ['Prova', true],
+    ['Estudos', false],
+  ])('C1. Modo %s: aceita depois da nota continua dita como não contada', async (_nome, isExamMode) => {
+    servidor.retiradas.add('q1');
+    if (!isExamMode) servidor.erroRpc = { q1: REDE };
+    await simulado(isExamMode);
+    await responder(isExamMode, ['A', 'A', 'A'], isExamMode ? 500 : 25_000);
+    await terminar(isExamMode ? 500 : 25_000);
+    if (!isExamMode) await redeVolta();
+    expect(fraseDaNota()).toBe(NOTA_1);
+
+    servidor.retiradas.clear();
+    await tocar(COM_FALHA);
+    await tocar('Tentar novamente');
+    await passar(1_000);
+
+    expect(guardadas().filter((op) => op.state !== 'synced')).toEqual([]);
+    notaNaTela('66.67%', 2);
+    expect(fraseDaNota()).toBe(NOTA_1);
+    await irPara(1);
+    expect(tem(NA_QUESTAO)).toBe(true);
   });
 });

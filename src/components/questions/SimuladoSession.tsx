@@ -13,6 +13,8 @@ import { simuladosRepository } from '../../repositories/SimuladosRepository';
 import type { SimuladoServerResult } from '../../repositories/SimuladosRepository';
 import { getStorageUser } from '../../services/storage';
 import { useSyncQueueStatus } from '../../hooks/useSyncQueueStatus';
+import { getOps, subscribe } from '../../services/syncQueue';
+import { mapQuestionReviewPayload } from '../../repositories/questionReviewMapper';
 import { QuestionCard } from './QuestionCard';
 import { SairDoSimuladoDialog } from './SairDoSimuladoDialog';
 
@@ -243,6 +245,38 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     if (!sessionBuiltRef.current) saveStudyDraft(config.id, questionId, answer);
   }, [config.id]);
 
+  // Recusada que a fila reenvia e o servidor aceita antes da nota entra nela,
+  // então deixa de ser recusada (HIGIA-16b). É conferida no próprio aviso da
+  // fila, porque ela guarda só as últimas aceitas.
+  const noteArrivedRef = useRef(false);
+  const refusalsWatchRef = useRef<(() => void) | null>(null);
+  const stopWatchingRefusals = useCallback(() => {
+    refusalsWatchRef.current?.();
+    refusalsWatchRef.current = null;
+  }, []);
+  const dropAcceptedRefusals = useCallback((userId: string) => {
+    const ops = getOps(userId);
+    for (const [questionId, opId] of failedQuestionCorrectionsRef.current) {
+      const op = ops.find((candidate) => candidate.id === opId);
+      if (op?.state !== 'synced' || !op.result) continue;
+      failedQuestionCorrectionsRef.current.delete(questionId);
+      const review = mapQuestionReviewPayload(op.result as Parameters<typeof mapQuestionReviewPayload>[0]);
+      const studied = studyAnswersRef.current[questionId];
+      if (studied) {
+        updateStudyAnswer(questionId, { ...studied, status: 'confirmed', review });
+      } else {
+        setFailedReviews((previous) => ({ ...previous, [questionId]: false }));
+        setReviewResults((previous) => ({ ...previous, [questionId]: review }));
+      }
+    }
+    if (failedQuestionCorrectionsRef.current.size === 0) stopWatchingRefusals();
+  }, [updateStudyAnswer, stopWatchingRefusals]);
+  const watchRefusals = useCallback(() => {
+    const userId = getStorageUser();
+    if (!userId || !mountedRef.current || noteArrivedRef.current || refusalsWatchRef.current) return;
+    refusalsWatchRef.current = subscribe(userId, () => dropAcceptedRefusals(userId));
+  }, [dropAcceptedRefusals]);
+
   const watchStudyCorrection = useCallback((questionId: string, opId: string) => {
     const unsubscribe = answersRepository.subscribeToCorrection(opId, (outcome) => {
       const answer = studyAnswersRef.current[questionId];
@@ -253,12 +287,13 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         updateStudyAnswer(questionId, { ...answer, status: 'failed' });
         failedQuestionCorrectionsRef.current.set(questionId, opId);
         setSessionResults(withFailedCorrection);
+        watchRefusals();
       } else {
         updateStudyAnswer(questionId, { option: answer.option, status: 'refused' });
       }
     });
     correctionUnsubscribesRef.current.push(unsubscribe);
-  }, [updateStudyAnswer]);
+  }, [updateStudyAnswer, watchRefusals]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -270,8 +305,9 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       mountedRef.current = false;
       for (const unsubscribe of correctionUnsubscribesRef.current) unsubscribe();
       correctionUnsubscribesRef.current = [];
+      stopWatchingRefusals();
     };
-  }, [watchStudyCorrection]);
+  }, [watchStudyCorrection, stopWatchingRefusals]);
 
   const selectStudyOption = useCallback((questionId: string, letter: string) => {
     const status = studyAnswersRef.current[questionId]?.status ?? 'open';
@@ -320,30 +356,11 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     setReviewResults((previous) => ({ ...previous, [question.id]: review }));
   }, []);
 
-  // Recusada que a fila reenviou e o servidor aceitou antes de dar a nota: entrou
-  // nela, então deixa de ser recusada (HIGIA-16b). O que for aceito depois da
-  // nota não entrou, e a recusa continua dita.
-  const dropAcceptedRefusals = useCallback(() => {
-    for (const [questionId, opId] of failedQuestionCorrectionsRef.current) {
-      const unsubscribe = answersRepository.subscribeToCorrection(opId, (outcome) => {
-        if (outcome.status !== 'confirmed') return;
-        failedQuestionCorrectionsRef.current.delete(questionId);
-        const studied = studyAnswersRef.current[questionId];
-        if (studied) {
-          updateStudyAnswer(questionId, { ...studied, status: 'confirmed', review: outcome.review });
-        } else {
-          setFailedReviews((previous) => ({ ...previous, [questionId]: false }));
-          setReviewResults((previous) => ({ ...previous, [questionId]: outcome.review }));
-        }
-      });
-      // A fila entrega na hora o que já tem; daqui não se espera mais nada.
-      unsubscribe();
-    }
-  }, [updateStudyAnswer]);
-
   const applySimulationResult = useCallback((result: SimuladoServerResult, totalTimeSpent: number) => {
     clearDraftAnswers(config.id);
-    dropAcceptedRefusals();
+    // Daqui em diante, o que o servidor aceitar não entrou nesta nota.
+    noteArrivedRef.current = true;
+    stopWatchingRefusals();
     setSessionResults({
       correctCount: result.correctCount,
       totalCount: result.totalCount,
@@ -358,7 +375,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         // Decorativo; não interfere na confirmação do servidor.
       }
     }
-  }, [config.id, dropAcceptedRefusals]);
+  }, [config.id, stopWatchingRefusals]);
 
   // Timer: só faz contagem regressiva se for Modo Prova; se for Modo Estudos,
   // conta tempo decorrido sem limite. O cronômetro só conta: quem finaliza a
@@ -520,6 +537,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
             failedQuestionCorrectionsRef.current.set(answeredQuestion.id, submission.clientOpId);
             setFailedReviews((previous) => ({ ...previous, [answeredQuestion.id]: true }));
             setSessionResults(withFailedCorrection);
+            watchRefusals();
           }
         });
         correctionUnsubscribesRef.current.push(unsubscribe);
@@ -567,7 +585,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       correctionUnsubscribesRef.current.push(unsubscribe);
     }
   
-  }, [config, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult]);
+  }, [config, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult, watchRefusals]);
 
   const handleFinishExam = useCallback(async () => {
     if (isFinished || finishingRef.current) return;
@@ -585,6 +603,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       // A sessão não foi gravada: recusa que chegou nesse meio-tempo volta a
       // ser recusa comum, e a questão pode ser confirmada de novo.
       sessionBuiltRef.current = false;
+      stopWatchingRefusals();
       // Modo Prova: finalizar de novo envia respostas novas, e o que houve com
       // as desta vez não vale para elas.
       if (config.isExamMode) {
@@ -611,7 +630,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       // Aberta durante a gravação: o que ela perguntava acabou de se resolver.
       changeExitRequest(null);
     }
-  }, [isFinished, finishExam, updateStudyAnswer, changeExitRequest, config.isExamMode]);
+  }, [isFinished, finishExam, updateStudyAnswer, changeExitRequest, config.isExamMode, stopWatchingRefusals]);
 
   // Fim do tempo no Modo Prova (45-A, AUD-17): a finalização roda aqui, com o
   // estado do render atual. Antes, o cronômetro chamava a versão do primeiro
