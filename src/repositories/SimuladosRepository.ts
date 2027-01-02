@@ -2,13 +2,14 @@ import { SimuladoSessionData } from '../types';
 import { StorageService, getStorageUser } from '../services/storage';
 import { SupabaseSimuladosRepository } from './SupabaseSimuladosRepository';
 import { isSupabaseConfigured } from '../lib/supabaseClient';
-import { enqueueAndTryTracked, failedForGood, getOps, subscribe } from '../services/syncQueue';
+import { enqueue, enqueueAndTryTracked, failedForGood, getOps, subscribe } from '../services/syncQueue';
 import type { SyncErrorKind } from '../services/syncQueue';
 import { SimuladoSaveOpPayload } from '../services/syncHandlers';
 
 export interface SimuladosRepository {
   getSimulados(): Promise<SimuladoSessionData[]>;
-  saveSimuladoSession(session: SimuladoSessionData): Promise<SimuladoSaveOutcome>;
+  /** `owner` é a conta de quem respondeu; sem ele, vale a conta ativa. */
+  saveSimuladoSession(session: SimuladoSessionData, owner?: string): Promise<SimuladoSaveOutcome>;
   /**
    * Avisa a recusa uma vez e continua ouvindo, porque o reenvio pode ser aceito
    * (HIGIA-16c); termina no aceite ou ao cancelar. A primeira entrega pode vir
@@ -64,7 +65,7 @@ class ResilientSimuladosRepository implements SimuladosRepository {
     return this.supa.getSimulados();
   }
 
-  async saveSimuladoSession(session: SimuladoSessionData): Promise<SimuladoSaveOutcome> {
+  async saveSimuladoSession(session: SimuladoSessionData, owner?: string): Promise<SimuladoSaveOutcome> {
     // Grava local primeiro (nunca perde o resultado do simulado). Envio ao
     // Supabase passa pela fila e por uma RPC transacional
     // (`save_simulado_session`, migration sync_reliability_categorias_3_a_7)
@@ -77,8 +78,14 @@ class ResilientSimuladosRepository implements SimuladosRepository {
     // payload sempre chega ao mesmo estado final (substituição total, não um
     // evento incremental) — não precisa de client_op_id para correção.
     if (!isSupabaseConfigured) return this.local.saveSimuladoSession(session);
-    StorageService.saveSimuladoSession(session);
     const userId = getStorageUser();
+    // Com outra conta ou nenhuma (HIGIA-17), a nota só vai para a fila de quem
+    // respondeu: sem esperar e sem cópia local, que o handler faz ao enviar.
+    if (owner && owner !== userId) {
+      const payload: SimuladoSaveOpPayload = { session };
+      return { status: 'pending', clientOpId: enqueue(owner, 'simulado_save', payload).id };
+    }
+    StorageService.saveSimuladoSession(session);
     if (userId) {
       const payload: SimuladoSaveOpPayload = { session };
       const { op, result } = await enqueueAndTryTracked(userId, 'simulado_save', payload);
