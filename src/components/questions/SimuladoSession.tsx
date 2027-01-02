@@ -43,14 +43,15 @@ import { SairDoSimuladoDialog } from './SairDoSimuladoDialog';
 // são recuperadas.
 // ============================================================================
 
-function draftKey(simuladoId: string): string | null {
-  const uid = getStorageUser();
-  if (!uid) return null;
-  return `synapse_${uid}_simulado_draft_${simuladoId}`;
+// `owner` é a conta de quem abriu a sessão: com outra ativa ou nenhuma, o
+// rascunho não é lido, gravado nem apagado (HIGIA-17).
+function draftKey(simuladoId: string, owner: string | null): string | null {
+  if (!owner || getStorageUser() !== owner) return null;
+  return `synapse_${owner}_simulado_draft_${simuladoId}`;
 }
 
-function loadDraftAnswers(simuladoId: string): Record<string, string> {
-  const key = draftKey(simuladoId);
+function loadDraftAnswers(simuladoId: string, owner: string | null): Record<string, string> {
+  const key = draftKey(simuladoId, owner);
   if (!key) return {};
   try {
     const raw = localStorage.getItem(key);
@@ -60,8 +61,8 @@ function loadDraftAnswers(simuladoId: string): Record<string, string> {
   }
 }
 
-function saveDraftAnswers(simuladoId: string, answers: Record<string, unknown>): void {
-  const key = draftKey(simuladoId);
+function saveDraftAnswers(simuladoId: string, owner: string | null, answers: Record<string, unknown>): void {
+  const key = draftKey(simuladoId, owner);
   if (!key) return;
   try {
     localStorage.setItem(key, JSON.stringify(answers));
@@ -71,8 +72,8 @@ function saveDraftAnswers(simuladoId: string, answers: Record<string, unknown>):
   }
 }
 
-function clearDraftAnswers(simuladoId: string): void {
-  const key = draftKey(simuladoId);
+function clearDraftAnswers(simuladoId: string, owner: string | null): void {
+  const key = draftKey(simuladoId, owner);
   if (!key) return;
   try {
     localStorage.removeItem(key);
@@ -113,8 +114,8 @@ function countsAsAnswered(answer: StudyAnswer | undefined): boolean {
 }
 
 /** Só volta do rascunho a resposta com a sua tentativa; a letra solta (rascunho antigo) não foi confirmada. */
-function loadStudyDraft(simuladoId: string): Record<string, StudyAnswer> {
-  const stored = Object.entries((loadDraftAnswers(simuladoId) ?? {}) as Record<string, unknown>) as [string, StudyAnswer | null][];
+function loadStudyDraft(simuladoId: string, owner: string | null): Record<string, StudyAnswer> {
+  const stored = Object.entries((loadDraftAnswers(simuladoId, owner) ?? {}) as Record<string, unknown>) as [string, StudyAnswer | null][];
   return Object.fromEntries(
     stored.filter((entry): entry is [string, StudyAnswer] => {
       const answer = entry[1];
@@ -123,12 +124,12 @@ function loadStudyDraft(simuladoId: string): Record<string, StudyAnswer> {
   );
 }
 
-function saveStudyDraft(simuladoId: string, questionId: string, answer: StudyAnswer): void {
-  const draft = { ...(loadDraftAnswers(simuladoId) as Record<string, unknown>) };
+function saveStudyDraft(simuladoId: string, owner: string | null, questionId: string, answer: StudyAnswer): void {
+  const draft = { ...(loadDraftAnswers(simuladoId, owner) as Record<string, unknown>) };
   if (answer.status === 'pending' || answer.status === 'confirmed') draft[questionId] = answer;
   else if (questionId in draft) delete draft[questionId];
   else return;
-  saveDraftAnswers(simuladoId, draft);
+  saveDraftAnswers(simuladoId, owner, draft);
 }
 
 /**
@@ -199,12 +200,14 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   onSavedAfterExit,
 }) => {
   const [currentIdx, setCurrentIdx] = useState(0);
+  // Dono da sessão: a conta do aparelho quando a tela abre (HIGIA-17).
+  const [owner] = useState(getStorageUser);
   // Respostas do Modo Prova; as do Modo Estudos ficam em `studyAnswers`.
   const [answers, setAnswers] = useState<Record<string, string>>(() =>
-    config.isExamMode ? loadDraftAnswers(config.id) : {}
+    config.isExamMode ? loadDraftAnswers(config.id, owner) : {}
   );
   const [studyAnswers, setStudyAnswers] = useState<Record<string, StudyAnswer>>(() =>
-    config.isExamMode ? {} : loadStudyDraft(config.id)
+    config.isExamMode ? {} : loadStudyDraft(config.id, owner)
   );
   // Cópia sempre atual: o envio, a correção e o fim da sessão chegam depois do
   // render que os criou e não podem ler um estado velho.
@@ -251,8 +254,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     studyAnswersRef.current = { ...studyAnswersRef.current, [questionId]: answer };
     setStudyAnswers(studyAnswersRef.current);
     // Depois de montada a sessão, o rascunho fica como estava até ser apagado.
-    if (!sessionBuiltRef.current) saveStudyDraft(config.id, questionId, answer);
-  }, [config.id]);
+    if (!sessionBuiltRef.current) saveStudyDraft(config.id, owner, questionId, answer);
+  }, [config.id, owner]);
 
   // Recusada que a fila reenvia e o servidor aceita antes da nota entra nela,
   // então deixa de ser recusada (HIGIA-16b). É conferida no próprio aviso da
@@ -339,6 +342,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const confirmStudyAnswer = useCallback((questionId: string) => {
     const answer = studyAnswersRef.current[questionId];
     if (finishingRef.current || (answer?.status !== 'open' && answer?.status !== 'refused')) return;
+    // Conta já trocada: nada é enfileirado (HIGIA-17).
+    if (getStorageUser() !== owner) return;
     const { option } = answer;
     updateStudyAnswer(questionId, { option, status: 'sending' });
 
@@ -370,7 +375,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       }
     };
     studySendsRef.current.set(questionId, send());
-  }, [config.id, updateStudyAnswer, watchStudyCorrection]);
+  }, [config.id, owner, updateStudyAnswer, watchStudyCorrection]);
 
   const applyQuestionCorrection = useCallback((question: Question, review: QuestionReviewResult) => {
     if (appliedQuestionCorrectionsRef.current.has(question.id)) return;
@@ -379,7 +384,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   }, []);
 
   const applySimulationResult = useCallback((result: SimuladoServerResult, totalTimeSpent: number) => {
-    clearDraftAnswers(config.id);
+    clearDraftAnswers(config.id, owner);
     // Última leitura: o que outra aba gravou na fila não avisa esta.
     const userId = getStorageUser();
     if (userId) dropAcceptedRefusals(userId);
@@ -400,7 +405,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         // Decorativo; não interfere na confirmação do servidor.
       }
     }
-  }, [config.id, dropAcceptedRefusals, stopWatchingRefusals]);
+  }, [config.id, owner, dropAcceptedRefusals, stopWatchingRefusals]);
 
   // Timer: só faz contagem regressiva se for Modo Prova; se for Modo Estudos,
   // conta tempo decorrido sem limite. O cronômetro só conta: quem finaliza a
@@ -428,11 +433,11 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       if (!currentQ) return;
       setAnswers((prev) => {
         const next = { ...prev, [currentQ.id]: letter };
-        saveDraftAnswers(config.id, next);
+        saveDraftAnswers(config.id, owner, next);
         return next;
       });
     },
-    [isFinished, questions, currentIdx, config.id]
+    [isFinished, questions, currentIdx, config.id, owner]
   );
 
   // Atalhos de teclado durante o simulado: setas nos dois modos; letra e número
@@ -490,8 +495,6 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const finishExam = useCallback(async () => {
     // Defesa (RESID-1): sessão sem questão nunca é gravada. O App já não abre uma assim.
     if (questions.length === 0) return;
-    // A gravação pode terminar depois de a pessoa sair, e até em outra conta (HIGIA-16c).
-    const userId = getStorageUser();
     const totalTimeSpent = config.isExamMode
       ? config.timeLimitMinutes * 60 - secondsRemaining
       : elapsedStudySeconds;
@@ -583,17 +586,21 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       totalTimeSeconds: totalTimeSpent,
     };
 
-    const saved = await simuladosRepository.saveSimuladoSession(sessionData);
+    // Conta trocada e a fila do dono vazia: os dados dele foram apagados do
+    // aparelho, e a nota não nasce (HIGIA-17).
+    if (owner && getStorageUser() !== owner && getOps(owner).length === 0) return;
+    const saved = await simuladosRepository.saveSimuladoSession(sessionData, owner ?? undefined);
+    // A gravação pode terminar depois de a pessoa sair, e até em outra conta (HIGIA-16c).
     if (!mountedRef.current) {
       // A pessoa saiu em "Gravando…" (HIGIA-16c): não há tela a atualizar, só quem
       // recarrega os dados quando a nota existir, se a conta ainda for a mesma.
       const noteConfirmed = () => {
-        if (getStorageUser() !== userId) return;
-        clearDraftAnswers(config.id);
+        if (getStorageUser() !== owner) return;
+        clearDraftAnswers(config.id, owner);
         onSavedAfterExit?.();
       };
       if (saved.status === 'confirmed') noteConfirmed();
-      else if (getStorageUser() === userId) {
+      else if (getStorageUser() === owner) {
         // Sem cancelar aqui: a assinatura termina sozinha no aceite.
         simuladosRepository.subscribeToResult(saved.clientOpId, (outcome) => {
           if (outcome.status === 'confirmed') noteConfirmed();
@@ -626,10 +633,11 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       correctionUnsubscribesRef.current.push(unsubscribe);
     }
   
-  }, [config, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult, watchRefusals, onSavedAfterExit]);
+  }, [config, owner, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult, watchRefusals, onSavedAfterExit]);
 
   const handleFinishExam = useCallback(async () => {
-    if (isFinished || finishingRef.current) return;
+    // Conta já trocada: nada é enfileirado e o rascunho do dono fica (HIGIA-17).
+    if (isFinished || finishingRef.current || getStorageUser() !== owner) return;
     finishingRef.current = true;
     // O tempo acabou com a janela aberta: ela fecha sozinha e a prova segue para a nota.
     if (exitRequestRef.current) {
@@ -671,7 +679,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       // Aberta durante a gravação: o que ela perguntava acabou de se resolver.
       changeExitRequest(null);
     }
-  }, [isFinished, finishExam, updateStudyAnswer, changeExitRequest, config.isExamMode, stopWatchingRefusals]);
+  }, [isFinished, owner, finishExam, updateStudyAnswer, changeExitRequest, config.isExamMode, stopWatchingRefusals]);
 
   // Fim do tempo no Modo Prova (45-A, AUD-17): a finalização roda aqui, com o
   // estado do render atual. Antes, o cronômetro chamava a versão do primeiro
