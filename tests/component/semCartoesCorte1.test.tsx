@@ -100,7 +100,7 @@ describe('CORTE-1 — dock do celular', () => {
     render(<MobileBottomNav activeView="dashboard" onSelectView={vi.fn()} />);
     expect(
       within(screen.getByRole('navigation', { name: 'Navegação Principal' })).getAllByRole('button').map((b) => b.textContent?.trim())
-    ).toEqual(['Início', 'Questões', 'CMS']);
+    ).toEqual(['Início', 'Questões', 'Gerenciar']);
   });
 });
 

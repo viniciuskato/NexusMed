@@ -87,7 +87,7 @@ describe('QUEST-1 — dock do celular', () => {
       within(screen.getByRole('navigation', { name: 'Navegação Principal' }))
         .getAllByRole('button')
         .map((b) => b.textContent?.trim()),
-    ).toEqual(['Início', 'Questões', 'CMS']);
+    ).toEqual(['Início', 'Questões', 'Gerenciar']);
   });
 
   it('não mostra "Retomar leitura", mesmo com uma leitura guardada', () => {

@@ -70,7 +70,7 @@ const { ForgotPasswordModal } = await import('../../src/components/auth/ForgotPa
 const { AwaitingApprovalView } = await import('../../src/components/auth/AwaitingApprovalView');
 const { BlockedAccountView } = await import('../../src/components/auth/BlockedAccountView');
 const { AppErrorBoundary } = await import('../../src/components/AppErrorBoundary');
-const { ClinicalPomodoroWidget } = await import('../../src/components/common/ClinicalPomodoroWidget');
+const { MobileBottomNav } = await import('../../src/components/navigation/MobileBottomNav');
 
 beforeEach(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
@@ -185,8 +185,8 @@ describe('HIGIA-10a — nome e rosto da Hígia', () => {
 
   it('os ciclos do Pomodoro já guardados no aparelho continuam depois da troca de nome', async () => {
     window.localStorage.setItem('nexusmed_pomodoro_cycles', '3');
-    render(<ClinicalPomodoroWidget />);
-    fireEvent.click(screen.getByTitle('Abrir Plantão de Foco Clínico (Pomodoro)'));
-    await waitFor(() => expect(document.body.textContent).toContain('3 blocos concluídos hoje'));
+    render(<MobileBottomNav activeView="dashboard" onSelectView={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Pomodoro' }));
+    await waitFor(() => expect(document.body.textContent).toContain('3 blocos concluídos'));
   });
 });
