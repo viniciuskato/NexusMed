@@ -15,6 +15,20 @@ import { simuladosRepository } from '../../repositories/SimuladosRepository';
 import { useServerLoad } from '../../hooks/useServerLoad';
 import { ConnectionNotice } from '../common/ConnectionNotice';
 import { sessoesDeResidencia, TEXTO_SEM_QUESTOES_DE_RESIDENCIA } from '../../utils/questoesDeResidencia';
+import {
+  bloco,
+  botaoPrincipal,
+  botaoSecundario,
+  cartao,
+  leitura,
+  quebra,
+  recuo,
+  recuoDoCartao,
+  rotulo,
+  selo,
+  textoSuave,
+  tituloTela,
+} from '../common/estilos';
 
 interface SimuladosViewProps {
   disciplines: Discipline[];
@@ -31,6 +45,14 @@ interface SimuladosViewProps {
   onStartCustomSimulado: (config: SimuladoConfig) => void;
   onUpdate: () => void;
 }
+
+// Os três simulados prontos: cartão do Início que é um botão inteiro.
+const pronto = `${cartao} ${recuoDoCartao} w-full min-w-0 min-h-11 text-left elev-sm hover:border-teal-600 dark:hover:border-teal-400 transition-colors cursor-pointer flex flex-col justify-between group`;
+const iconeDoPronto =
+  'p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60';
+const nomeDoPronto = `block ${leitura} ${quebra} font-bold text-slate-900 dark:text-slate-100 group-hover:text-teal-700 dark:group-hover:text-teal-300 transition-colors`;
+const textoDoPronto = `block mt-1 ${leitura} ${quebra} ${textoSuave}`;
+const acaoDoPronto = `mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 ${rotulo} text-teal-700 dark:text-teal-400`;
 
 export const SimuladosView: React.FC<SimuladosViewProps> = ({
   disciplines,
@@ -107,50 +129,37 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div id="simulados-view" className="space-y-6">
       <ConnectionNotice status={loadStatus} />
       {aviso && (
         <div
           id="simulados-aviso"
           role="alert"
-          className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold"
+          className={`${recuo} ${leitura} ${quebra} rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-semibold`}
         >
           {aviso}
         </div>
       )}
       {/* View Header */}
-      <div className="bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 rounded-3xl p-6 sm:p-8 text-white elev-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="max-w-2xl space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-semibold border border-blue-400/30">
-            <Timer className="w-3.5 h-3.5" />
-            <span>Simulador de Provas & Cronometria Real</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Simulados Customizados e Treino de Prova
-          </h1>
-          <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-            Escolha as disciplinas, o tempo e a quantidade de questões.
-          </p>
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="max-w-2xl space-y-1 min-w-0">
+          <p className={`${bloco} ${textoSuave} ${quebra}`}>Simulador de Provas & Cronometria Real</p>
+          <h1 className={`${tituloTela} ${quebra}`}>Simulados Customizados e Treino de Prova</h1>
+          <p className={`${leitura} ${textoSuave}`}>Escolha as disciplinas, o tempo e a quantidade de questões.</p>
         </div>
 
         {!semQuestoesDeResidencia && (
-          <button
-            onClick={onOpenCreateModal}
-            className="px-6 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs elev-lg shadow-teal-500/20 transition-all flex items-center justify-center gap-2 shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Criar Simulado Personalizado</span>
+          <button type="button" onClick={onOpenCreateModal} className={`${botaoPrincipal} flex-wrap max-[359px]:px-1 shrink-0`}>
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className={`min-w-0 ${quebra}`}>Criar Simulado Personalizado</span>
           </button>
         )}
       </div>
 
       {semQuestoesDeResidencia && (
-        <div
-          id="simulados-sem-residencia"
-          className="bg-white dark:bg-[#0F172A] rounded-3xl border border-slate-200/90 dark:border-[#243452] p-10 text-center space-y-2 elev-xs"
-        >
-          <Timer className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" aria-hidden="true" />
-          <p role="status" className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+        <div id="simulados-sem-residencia" className={`${cartao} ${recuo} py-10 text-center space-y-2`}>
+          <Timer className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500" aria-hidden="true" />
+          <p role="status" className={`${leitura} font-semibold text-slate-800 dark:text-slate-200`}>
             {TEXTO_SEM_QUESTOES_DE_RESIDENCIA}
           </p>
         </div>
@@ -160,80 +169,68 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
       {!semQuestoesDeResidencia && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Preset 1 */}
-        <button
-          type="button"
-          onClick={() => handleQuickPreset('express')}
-          className="w-full text-left p-5 rounded-3xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] hover:border-teal-400/60 dark:hover:border-teal-500/60 hover:elev-md transition-all cursor-pointer flex flex-col justify-between group"
-        >
+        <button type="button" onClick={() => handleQuickPreset('express')} className={pronto}>
           <span className="block">
-            <span className="flex items-center justify-between mb-3">
-              <span className="p-2 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60">
-                <Zap className="w-5 h-5" />
+            <span className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span className={iconeDoPronto}>
+                <Zap className="w-5 h-5" aria-hidden="true" />
               </span>
-              <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">10 minutos</span>
+              <span className={`${rotulo} ${textoSuave}`}>10 minutos</span>
             </span>
-            <span className="block font-bold text-slate-900 dark:text-slate-100 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors text-sm">
+            <span className={nomeDoPronto}>
               Simulado Express Misto
             </span>
-            <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+            <span data-leitura className={textoDoPronto}>
               5 questões rápidas de múltiplas especialidades para treinar no intervalo do plantão.
             </span>
           </span>
-          <span className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-teal-600 dark:text-teal-400">
+          <span className={acaoDoPronto}>
             <span>Iniciar Agora</span>
-            <Play className="w-3.5 h-3.5 fill-teal-600 dark:fill-teal-400" />
+            <Play className="w-4 h-4 shrink-0 fill-teal-700 dark:fill-teal-400" aria-hidden="true" />
           </span>
         </button>
 
         {/* Preset 2 */}
-        <button
-          type="button"
-          onClick={() => handleQuickPreset('medioDificil')}
-          className="w-full text-left p-5 rounded-3xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] hover:border-blue-400/60 dark:hover:border-blue-500/60 hover:elev-md transition-all cursor-pointer flex flex-col justify-between group"
-        >
+        <button type="button" onClick={() => handleQuickPreset('medioDificil')} className={pronto}>
           <span className="block">
-            <span className="flex items-center justify-between mb-3">
-              <span className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
-                <Target className="w-5 h-5" />
+            <span className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span className={iconeDoPronto}>
+                <Target className="w-5 h-5" aria-hidden="true" />
               </span>
-              <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">16 minutos</span>
+              <span className={`${rotulo} ${textoSuave}`}>16 minutos</span>
             </span>
-            <span className="block font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors text-sm">
+            <span className={nomeDoPronto}>
               Simulado médio e difícil
             </span>
-            <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+            <span data-leitura className={textoDoPronto}>
               Até 8 questões médias e difíceis{deQuais}, de qualquer banca, do ciclo de internato e residência.
             </span>
           </span>
-          <span className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-blue-600 dark:text-blue-400">
+          <span className={acaoDoPronto}>
             <span>Iniciar Agora</span>
-            <Play className="w-3.5 h-3.5 fill-blue-600 dark:fill-blue-400" />
+            <Play className="w-4 h-4 shrink-0 fill-teal-700 dark:fill-teal-400" aria-hidden="true" />
           </span>
         </button>
 
         {/* Preset 3 */}
-        <button
-          type="button"
-          onClick={() => handleQuickPreset('mistakes')}
-          className="w-full text-left p-5 rounded-3xl bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#243452] hover:border-rose-400/60 dark:hover:border-rose-500/60 hover:elev-md transition-all cursor-pointer flex flex-col justify-between group"
-        >
+        <button type="button" onClick={() => handleQuickPreset('mistakes')} className={pronto}>
           <span className="block">
-            <span className="flex items-center justify-between mb-3">
-              <span className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/60 dark:border-rose-800/60">
-                <RotateCcw className="w-5 h-5" />
+            <span className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span className={iconeDoPronto}>
+                <RotateCcw className="w-5 h-5" aria-hidden="true" />
               </span>
-              <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">Modo Estudo</span>
+              <span className={`${rotulo} ${textoSuave}`}>Modo Estudo</span>
             </span>
-            <span className="block font-bold text-slate-900 dark:text-slate-100 group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors text-sm">
+            <span className={nomeDoPronto}>
               Simulado de Erros Recentes
             </span>
-            <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+            <span data-leitura className={textoDoPronto}>
               Foque exclusivamente nos tópicos em que você errou anteriormente para fechar lacunas.
             </span>
           </span>
-          <span className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-rose-600 dark:text-rose-400">
+          <span className={acaoDoPronto}>
             <span>Iniciar Agora</span>
-            <Play className="w-3.5 h-3.5 fill-rose-600 dark:fill-rose-400" />
+            <Play className="w-4 h-4 shrink-0 fill-teal-700 dark:fill-teal-400" aria-hidden="true" />
           </span>
         </button>
       </div>
@@ -241,20 +238,20 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
 
       {/* History of Completed Exams */}
       {historicoPronto && (
-      <div className="bg-white dark:bg-[#0F172A] rounded-3xl border border-slate-200/90 dark:border-[#243452] p-6 elev-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Histórico de Simulados Realizados</h2>
+      <div className={`${cartao} ${recuoDoCartao} elev-sm space-y-4`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Award className="w-5 h-5 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+            <h2 className={`${bloco} ${textoSuave} min-w-0 ${quebra}`}>Histórico de Simulados Realizados</h2>
           </div>
-          <span className="text-xs text-slate-400 dark:text-slate-500">{sessoes.length} provas arquivadas</span>
+          <span className={`text-sm ${textoSuave}`}>{sessoes.length} provas arquivadas</span>
         </div>
 
         {sessoes.length === 0 ? (
-          <div className="py-8 text-center text-slate-400 dark:text-slate-500 text-xs space-y-1">
-            <Timer className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
-            <p className="font-semibold text-slate-600 dark:text-slate-400">Nenhum simulado finalizado ainda.</p>
-            <p>Selecione um preset acima ou configure seu simulado para ver seu histórico de pontuação.</p>
+          <div className={`py-8 text-center space-y-1 ${textoSuave}`}>
+            <Timer className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500" aria-hidden="true" />
+            <p className={`${leitura} font-semibold`}>Nenhum simulado finalizado ainda.</p>
+            <p className={leitura}>Selecione um preset acima ou configure seu simulado para ver seu histórico de pontuação.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -265,43 +262,43 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
               return (
                 <div
                   key={session.id}
-                  className="p-4 rounded-2xl bg-slate-50/70 dark:bg-[#142038]/70 border border-slate-200/80 dark:border-[#243452] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                  className="p-4 max-sm:p-[min(1rem,5vw)] rounded-2xl bg-slate-50 dark:bg-[#142038] border border-slate-200 dark:border-[#243452] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`font-bold text-base ${quebra} text-slate-900 dark:text-slate-100`}>
                         {session.config.name}
                       </span>
-                      <span className="text-[10px] px-2 py-0.5 rounded-md bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#243452] font-semibold text-slate-600 dark:text-slate-300">
+                      <span className={`${selo} px-2 py-0.5 rounded-md bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#243452] text-slate-700 dark:text-slate-300`}>
                         {session.config.isExamMode ? 'Modo Prova' : 'Modo Estudo'}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <div className={`flex flex-wrap items-center gap-3 mt-1.5 text-sm ${textoSuave}`}>
                       <span className="flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5" />
+                        <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>{new Date(session.startedAt).toLocaleDateString('pt-BR')}</span>
                       </span>
                       <span className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" />
+                        <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>{minutes}m {seconds}s gastos</span>
                       </span>
                       <span>{totalQ} questões</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase font-bold block">
+                  <div className="flex flex-wrap items-center gap-4 min-w-0">
+                    <div className="sm:text-right min-w-0">
+                      <span className={`${bloco} ${textoSuave} ${quebra} block`}>
                         Aproveitamento
                       </span>
                       <span
-                        className={`text-base font-extrabold ${
+                        className={`text-lg font-extrabold ${
                           score >= 70
-                            ? 'text-emerald-600 dark:text-emerald-400'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : score >= 50
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-rose-600 dark:text-rose-400'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-rose-700 dark:text-rose-400'
                         }`}
                       >
                         {score}%
@@ -309,11 +306,12 @@ export const SimuladosView: React.FC<SimuladosViewProps> = ({
                     </div>
 
                     <button
+                      type="button"
                       // Id novo (HIGIA-7): com o do simulado terminado, o servidor recusa a gravação.
                       onClick={() => onStartCustomSimulado({ ...session.config, id: crypto.randomUUID() })}
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-[#243452] hover:bg-slate-100 dark:hover:bg-[#1A2845] text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5 elev-xs cursor-pointer"
+                      className={botaoSecundario}
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
+                      <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>Refazer</span>
                     </button>
                   </div>
