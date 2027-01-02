@@ -176,6 +176,22 @@ describe('HIGIA-11b — quando ela volta', () => {
   });
 });
 
+describe('HIGIA-11b — a dificuldade no cartão', () => {
+  const depoisDaBanca = () => screen.getByText(/^USP/).nextElementSibling;
+
+  it('C4. "medio" aparece como "Médio"', async () => {
+    cartao({ question: { ...questao, difficulty: 'medio' } });
+    await assentar();
+    expect(depoisDaBanca()?.textContent).toBe('Médio');
+  });
+
+  it.each([[''], [undefined]])('C4. sem valor (%j), não há rótulo', async (difficulty) => {
+    cartao({ question: { ...questao, difficulty } as unknown as Question });
+    await assentar();
+    expect(depoisDaBanca()).toBeNull();
+  });
+});
+
 describe('HIGIA-11b — o cartão que saiu da tela não faz mais nada', () => {
   it.each([['correção na hora', 'confirmed'], ['correção pendente', 'pending']])('sai durante o envio, %s: sem assinatura, confete nem aviso', async (_n, status) => {
     let chegar = (_v: unknown) => {};

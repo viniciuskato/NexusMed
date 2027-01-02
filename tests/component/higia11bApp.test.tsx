@@ -920,6 +920,97 @@ describe('HIGIA-11b — a revisão do dia', () => {
   });
 });
 
+describe('HIGIA-11b — a meia-noite com o app à vista, e o voltar do navegador', () => {
+  /** 23:59 de 10/01; o relógio anda junto com o de verdade até `virarODia`. */
+  const as2359 = () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      now: new Date('2027-01-11T02:59:00.000Z'),
+      shouldAdvanceTime: true,
+    });
+  };
+  const virarODia = async () => {
+    await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)));
+    expect(new Date().getDate()).toBe(11);
+  };
+
+  it('C2. o número do Início e os rótulos do caderno viram sozinhos, sem reler nada', async () => {
+    dadosD();
+    as2359();
+    await abrirInicio();
+    expect(noInicio()).toBe('3 erros para revisar hoje');
+    await virarODia();
+    expect(noInicio()).toBe('5 erros para revisar hoje');
+    cleanup();
+
+    as2359();
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/');
+    await abrirCaderno();
+    expect(linhasDeHoje()).toHaveLength(3);
+    expect(linhas()).toContain('Pediatria Em 2 dias Enunciado E');
+    const leituras = h.getAttempts.mock.calls.length;
+    await virarODia();
+    expect(limpo(secaoDeHoje())).toContain('5 questões');
+    expect(linhas()).toContain('Ginecologia Hoje Enunciado G');
+    expect(linhas()).toContain('Pediatria Amanhã Enunciado E');
+    expect(h.getAttempts.mock.calls.length).toBe(leituras);
+  });
+
+  it('C2b. no meio da revisão, virar o dia não troca a lista nem a questão na tela', async () => {
+    dadosD();
+    as2359();
+    await abrirCaderno();
+    await comecar();
+    await responder(true);
+    await avancar();
+    clicar(alternativa('D'));
+    await virarODia();
+    expect([questaoNaTela(), contagem()]).toEqual(['C', 'Questão 2 de 3']);
+    expect(alternativa('D').getAttribute('aria-pressed')).toBe('true');
+    await responder(true);
+    await avancar();
+    expect([questaoNaTela(), contagem()]).toEqual(['B', 'Questão 3 de 3']);
+  });
+
+  it('C3. voltar do navegador no meio da revisão leva ao caderno, no topo, de uma vez', async () => {
+    dadosD();
+    await abrirCaderno();
+    const quadros = () =>
+      act(async () => {
+        for (let i = 0; i < 5; i++) await new Promise((r) => requestAnimationFrame(() => r(null)));
+      });
+    const rolagem = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(700);
+    await quadros();
+    fireEvent.scroll(window);
+    await quadros();
+    await comecar();
+    await responder(true);
+    await avancar();
+    expect(contagem()).toBe('Questão 2 de 3');
+    scrollTo.mockClear();
+    const voltar = () =>
+      act(async () => {
+        const chegou = new Promise((r) => window.addEventListener('popstate', r, { once: true }));
+        window.history.back();
+        await chegou;
+        await new Promise((r) => setTimeout(r, 30));
+      });
+    await voltar();
+    await tituloDoCaderno();
+    await quadros();
+    expect(tem('Revisão de hoje')).toBe(false);
+    expect(window.location.hash).toBe('#/errors');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    expect(linhasDeHoje()).toHaveLength(2);
+    // A revisão não ficou no caminho: o voltar seguinte já sai do caderno.
+    await voltar();
+    await screen.findByRole('heading', { name: 'Início', level: 1 });
+    rolagem.mockRestore();
+  });
+});
+
 describe('HIGIA-11b — em Questões', () => {
   it('8. a linha usa o que o servidor tem na hora da resposta, não o que a tela leu ao abrir', async () => {
     h.questions = [questao('W', 'Cardiologia')];

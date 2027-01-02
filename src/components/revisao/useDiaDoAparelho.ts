@@ -1,13 +1,28 @@
 import { useEffect, useState } from 'react';
 import { diaLocal } from '../../utils/diaLocal';
 
-/** O dia de hoje (AAAA-MM-DD). Com a tela aberta de um dia para o outro, muda quando a pessoa volta a ela. */
+const ateAMeiaNoite = (agora: Date) =>
+  new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + 1).getTime() - agora.getTime();
+
+/** O dia de hoje (AAAA-MM-DD). Com a tela aberta, vira à meia-noite do aparelho ou quando a pessoa volta a ela. */
 export function useDiaDoAparelho(): string {
   const [dia, setDia] = useState(() => diaLocal(new Date()));
   useEffect(() => {
-    const conferir = () => setDia(diaLocal(new Date()));
+    let cronometro: ReturnType<typeof setTimeout>;
+    const marcar = () => {
+      clearTimeout(cronometro);
+      cronometro = setTimeout(conferir, ateAMeiaNoite(new Date()));
+    };
+    const conferir = () => {
+      setDia(diaLocal(new Date()));
+      marcar();
+    };
+    marcar();
     document.addEventListener('visibilitychange', conferir);
-    return () => document.removeEventListener('visibilitychange', conferir);
+    return () => {
+      clearTimeout(cronometro);
+      document.removeEventListener('visibilitychange', conferir);
+    };
   }, []);
   return dia;
 }

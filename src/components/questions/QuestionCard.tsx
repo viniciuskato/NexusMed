@@ -32,6 +32,7 @@ import { LoadStatus, loadStatusOf } from '../../services/connectivity';
 import { useAutoRetry } from '../../hooks/useAutoRetry';
 import { soQuestoesDeResidencia } from '../../utils/questoesDeResidencia';
 import { diaLocal } from '../../utils/diaLocal';
+import { textoDaDificuldade } from '../../utils/dificuldade';
 import { linhaDepoisDoAcerto, VOLTA_AMANHA } from '../../utils/revisaoDoDia';
 import { leitura } from '../common/estilos';
 
@@ -710,9 +711,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             {question.institution}
             {question.year > 0 ? ` (${question.year})` : ''}
           </span>
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase">
-            {question.difficulty}
-          </span>
+          {question.difficulty && (
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase">
+              {textoDaDificuldade(question.difficulty)}
+            </span>
+          )}
           {selo && <SeloDaQuestao selo={selo} />}
 
           {/* Vínculo com material da biblioteca */}
