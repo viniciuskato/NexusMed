@@ -34,9 +34,10 @@ updates:
       # jsdom anda com o Node do projeto.
       - dependency-name: jsdom
         update-types: ["version-update:semver-major"]
-      # O SDK anda com a função revisar-envios: nenhuma versão é proposta,
-      # atualiza-se à mão.
+      # O SDK anda com a função revisar-envios: nenhuma atualização de rotina
+      # (é feita à mão). De propósito, as de segurança não são ignoradas.
       - dependency-name: "@anthropic-ai/sdk"
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
     groups:
       # minor/patch agrupados por tipo; majors não ignoradas ficam fora dos
       # grupos e chegam em PRs individuais.

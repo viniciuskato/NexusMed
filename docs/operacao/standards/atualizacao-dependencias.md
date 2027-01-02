@@ -17,9 +17,10 @@ mudanças automáticas de alto risco.
    `vitest` e `@vitejs/plugin-react`, a migração coordenada do toolchain de
    teste e build). `vite` anda junto com `vitest` e os plugins; `@types/node` e
    `jsdom` andam junto com a versão de Node do projeto. O `@anthropic-ai/sdk`
-   não é proposto pelo Dependabot em versão nenhuma: é atualizado à mão, junto
-   com a função `revisar-envios`
-   (`supabase/functions/revisar-envios/deno.json`).
+   não tem atualização de rotina pelo Dependabot, em nível nenhum: ela é feita
+   à mão, junto com a função `revisar-envios`
+   (`supabase/functions/revisar-envios/deno.json`). Um pedido de segurança
+   dele, se vier, é tratado como os outros.
 3. Uma migração de toolchain deve atualizar em conjunto o pacote principal,
    seus presets, parsers e plugins compatíveis.
 4. Nunca contornar `ERESOLVE` com `--force` ou `--legacy-peer-deps` para
