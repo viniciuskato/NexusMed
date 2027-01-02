@@ -15,6 +15,17 @@ import { contentProvenanceRepository } from '../../repositories/ContentProvenanc
 import { getErrorMessage } from '../../utils/errorMessage';
 import SourceSelector from './SourceSelector';
 import { SafeMarkdown } from '../common/SafeMarkdown';
+import {
+  bloco,
+  botaoDeIcone,
+  botaoDeLink,
+  botaoSecundarioForma,
+  campo,
+  quebra,
+  recuo,
+  selo,
+  textoSuave,
+} from '../common/estilos';
 
 const EVIDENCE_RELATION_LABEL: Record<EvidenceRelation, string> = {
   supports: 'Sustenta',
@@ -51,11 +62,16 @@ const STATUS_LABEL: Record<ProvenanceStatus, string> = {
 };
 
 const STATUS_CLASS: Record<ProvenanceStatus, string> = {
-  legacy_unmapped: 'bg-stone-100 dark:bg-[#1A2845] text-stone-600 dark:text-slate-300',
-  em_revisao: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
-  aprovado_para_esta_versao: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300',
-  aprovacao_desatualizada: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300',
+  legacy_unmapped: 'bg-stone-100 dark:bg-[#1A2845] text-stone-700 dark:text-slate-300',
+  em_revisao: 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300',
+  aprovado_para_esta_versao: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300',
+  aprovacao_desatualizada: 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300',
 };
+
+const botaoCheio = `${botaoSecundarioForma} border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`;
+// Selo dentro de item de lista: em maiúsculas, como rótulo de bloco (12 px).
+const seloDeLista = `${bloco} px-2 py-0.5 rounded`;
+const seloNeutro = `${seloDeLista} bg-stone-100 dark:bg-[#1A2845] text-stone-700 dark:text-slate-300`;
 
 const CLAIM_KIND_LABEL: Record<ClaimKind, string> = {
   source_claim: 'Afirmação de fonte',
@@ -265,16 +281,16 @@ export default function ProvenanceReviewPanel({
     });
   };
 
-  // Mesma tipografia de leitura do compêndio real (CompendiumReader.tsx:
-  // título da seção + `text-[17px] leading-[1.7]`) — o preview aqui existe
-  // pra decidir um claim comparando com o texto real, então precisa se
-  // parecer com o texto real, não com um campo de formulário.
+  // Tipografia de leitura, perto da do compêndio real (CompendiumReader.tsx): o
+  // preview aqui existe pra decidir um claim comparando com o texto real, então
+  // precisa se parecer com o texto real, não com um campo de formulário.
   const renderContentPreview = (option: ProvenanceContentOption) => (
-    <div className="rounded-lg border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0F172A] p-4 max-h-80 overflow-y-auto">
-      <div className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400 mb-2">
+    <div className={`rounded-xl border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0F172A] ${recuo} max-h-80 overflow-y-auto`}>
+      <div className={`${bloco} text-teal-700 dark:text-teal-400 mb-2`}>
         {option.label}
       </div>
-      <div className="text-[17px] leading-[1.7] text-stone-800 dark:text-slate-200">
+      {/* Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
+      <div className="text-base leading-[1.7] text-stone-800 dark:text-slate-200 [&_:is(ul,ol,blockquote,code)]:text-base">
         <SafeMarkdown content={option.content} />
       </div>
     </div>
@@ -340,16 +356,16 @@ export default function ProvenanceReviewPanel({
       ref={panelRef}
       tabIndex={-1}
       data-provenance-status={status ?? undefined}
-      className="bg-white dark:bg-[#0F172A] rounded-2xl border-2 border-teal-500/50 dark:border-teal-500/60 p-6 sm:p-8 elev-md space-y-5 text-xs animate-in fade-in focus:outline-none"
+      className={`bg-white dark:bg-[#0F172A] rounded-3xl border-2 border-teal-500/50 dark:border-teal-500/60 ${recuo} sm:p-8 elev-md space-y-5 text-base ${quebra} animate-in fade-in focus:outline-none`}
     >
-      <div className="flex items-center justify-between border-b border-stone-200 dark:border-[#243452] pb-3">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-          <h3 className="font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
+      <div className="flex items-center justify-between gap-2 border-b border-stone-200 dark:border-[#243452] pb-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <ShieldCheck className="w-5 h-5 shrink-0 text-teal-700 dark:text-teal-400" />
+          <h3 className="min-w-0 font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
             Revisão editorial — {title}
           </h3>
           {status && (
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${STATUS_CLASS[status]}`}>
+            <span className={`px-2 py-0.5 rounded-full ${selo} ${STATUS_CLASS[status]}`}>
               {STATUS_LABEL[status]}
             </span>
           )}
@@ -358,19 +374,19 @@ export default function ProvenanceReviewPanel({
           type="button"
           id="provenance-review-close"
           onClick={onClose}
-          className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-slate-200 hover:bg-stone-100 dark:hover:bg-[#142038] cursor-pointer"
+          className={botaoDeIcone}
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
       {toast && (
-        <div className="px-3 py-2 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 font-semibold">
+        <div className="px-3 py-2 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-300 font-semibold">
           {toast}
         </div>
       )}
 
-      <p className="text-stone-500 dark:text-slate-400">
+      <p className={textoSuave}>
         Aprovação editorial de conteúdo — não é assinatura digital qualificada. A identidade do autor/revisor vem do
         login autenticado (nunca de texto digitado aqui). Publicar exige pelo menos um claim decidido e a revisão
         atestada como aprovada — isso vale mesmo quando o conteúdo já está correto: é um registro de decisão
@@ -378,7 +394,7 @@ export default function ProvenanceReviewPanel({
       </p>
 
       {loading ? (
-        <p className="text-stone-500 dark:text-slate-400">Carregando…</p>
+        <p className={textoSuave}>Carregando…</p>
       ) : (
         <>
           {!revisionId || revisionAttested ? (
@@ -386,17 +402,17 @@ export default function ProvenanceReviewPanel({
               type="button"
               onClick={handleCreateRevision}
               disabled={busy}
-              className="px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 hover:dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-xs font-bold transition-all flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className={`${botaoSecundarioForma} border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300`}
             >
-              <FileCheck2 className="w-4 h-4" />
+              <FileCheck2 className="w-4 h-4 shrink-0" />
               <span>{revisionId ? 'Criar nova revisão (conteúdo atual)' : 'Criar primeira revisão'}</span>
             </button>
           ) : (
             <>
-              <div className="rounded-lg border border-stone-200 dark:border-[#243452] p-4 space-y-3">
+              <div className={`rounded-2xl border border-stone-200 dark:border-[#243452] ${recuo} space-y-3`}>
                 <h4 className="font-bold text-stone-700 dark:text-slate-300">Claims desta revisão</h4>
                 {claims.length === 0 ? (
-                  <p className="text-stone-500 dark:text-slate-400">
+                  <p className={textoSuave}>
                     Nenhum claim registrado ainda. Adicione ao menos um antes de conseguir atestar — um claim de
                     síntese por seção já basta quando o conteúdo está correto, não precisa achar um problema para
                     registrar.
@@ -404,20 +420,18 @@ export default function ProvenanceReviewPanel({
                 ) : (
                   <ul className="space-y-3">
                     {claims.map((c) => (
-                      <li key={c.id} className="rounded-lg border border-stone-200 dark:border-[#243452] p-3 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-stone-800 dark:text-slate-200">{c.claimText}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-[#1A2845] text-stone-500 dark:text-slate-400 shrink-0">
-                            {CLAIM_KIND_LABEL[c.claimKind]}
-                          </span>
+                      <li key={c.id} className="rounded-xl border border-stone-200 dark:border-[#243452] p-3 space-y-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="min-w-0 flex-1 basis-40 font-semibold text-stone-800 dark:text-slate-200">{c.claimText}</span>
+                          <p className={seloNeutro}>{CLAIM_KIND_LABEL[c.claimKind]}</p>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[10px] text-stone-400 font-mono-code">{c.contentLocator}</span>
+                          <span className={`min-w-0 font-mono-code ${textoSuave}`}>{c.contentLocator}</span>
                           {contentByLocator.has(c.contentLocator) && (
                             <button
                               type="button"
                               onClick={() => toggleContentPreview(c.contentLocator)}
-                              className="text-[10px] text-teal-600 dark:text-teal-400 underline cursor-pointer"
+                              className={`${botaoDeLink} underline`}
                             >
                               {expandedLocators.has(c.contentLocator) ? 'Ocultar conteúdo' : 'Ver conteúdo'}
                             </button>
@@ -427,19 +441,19 @@ export default function ProvenanceReviewPanel({
                           contentByLocator.has(c.contentLocator) &&
                           renderContentPreview(contentByLocator.get(c.contentLocator)!)}
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-stone-500 dark:text-slate-400">Decisão: {c.decision}</span>
+                          <span className={textoSuave}>Decisão: {c.decision}</span>
                           {c.requiresSource && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
+                            <p className={`${seloDeLista} bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300`}>
                               exige fonte
-                            </span>
+                            </p>
                           )}
                         </div>
-                        <div className="flex gap-1.5 flex-wrap">
+                        <div className="flex gap-2 flex-wrap">
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecideClaim(c.id, 'aprovado')}
-                            className="px-2 py-1 rounded border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer disabled:opacity-50"
+                            className={`${botaoSecundarioForma} border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300`}
                           >
                             Aprovar
                           </button>
@@ -447,7 +461,7 @@ export default function ProvenanceReviewPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecideClaim(c.id, 'requer_correcao_ou_fonte')}
-                            className="px-2 py-1 rounded border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-semibold cursor-pointer disabled:opacity-50"
+                            className={`${botaoSecundarioForma} border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300`}
                           >
                             Requer correção/fonte
                           </button>
@@ -455,7 +469,7 @@ export default function ProvenanceReviewPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecideClaim(c.id, 'inferencia_aceita')}
-                            className="px-2 py-1 rounded border border-sky-200 dark:border-sky-900 text-sky-700 dark:text-sky-300 font-semibold cursor-pointer disabled:opacity-50"
+                            className={`${botaoSecundarioForma} border-sky-200 dark:border-sky-900 text-sky-800 dark:text-sky-300`}
                           >
                             Inferência aceita
                           </button>
@@ -467,20 +481,18 @@ export default function ProvenanceReviewPanel({
                               return (
                                 <li
                                   key={cs.id}
-                                  className="flex items-center gap-1.5 flex-wrap px-2 py-1 rounded bg-stone-50 dark:bg-[#0B1424] border border-stone-200 dark:border-[#243452]"
+                                  className="flex items-center gap-1.5 flex-wrap px-2 py-2 rounded-xl bg-stone-50 dark:bg-[#0B1424] border border-stone-200 dark:border-[#243452]"
                                 >
-                                  <Link2 className="w-3 h-3 text-teal-600 dark:text-teal-400 shrink-0" />
-                                  <span className="font-semibold text-stone-700 dark:text-slate-300 truncate">
+                                  <Link2 className="w-4 h-4 text-teal-700 dark:text-teal-400 shrink-0" />
+                                  <span className="min-w-0 font-semibold text-stone-700 dark:text-slate-300">
                                     {src?.citationText ?? cs.sourceId}
                                   </span>
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-[#142038] text-stone-500 dark:text-slate-400">
-                                    {EVIDENCE_RELATION_LABEL[cs.evidenceRelation]}
-                                  </span>
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-[#142038] text-stone-500 dark:text-slate-400">
-                                    {CONSULTATION_BASIS_LABEL[cs.consultationBasis]}
-                                  </span>
+                                  <p className="flex flex-wrap gap-1.5 uppercase">
+                                    <span className={seloNeutro}>{EVIDENCE_RELATION_LABEL[cs.evidenceRelation]}</span>
+                                    <span className={seloNeutro}>{CONSULTATION_BASIS_LABEL[cs.consultationBasis]}</span>
+                                  </p>
                                   {cs.sourceLocator && (
-                                    <span className="text-[10px] text-stone-400 font-mono-code">{cs.sourceLocator}</span>
+                                    <span className={`font-mono-code ${textoSuave}`}>{cs.sourceLocator}</span>
                                   )}
                                 </li>
                               );
@@ -489,7 +501,7 @@ export default function ProvenanceReviewPanel({
                         )}
 
                         {!revisionAttested && (
-                          <div className="space-y-1.5 pt-1 border-t border-stone-100 dark:border-[#243452]">
+                          <div className="space-y-2 pt-2 border-t border-stone-100 dark:border-[#243452]">
                             <SourceSelector
                               id={`source-selector-${c.id}`}
                               selected={getLinkForm(c.id).source}
@@ -497,12 +509,12 @@ export default function ProvenanceReviewPanel({
                               onClear={() => setLinkForm(c.id, { source: null })}
                               disabled={busy}
                             />
-                            <div className="grid grid-cols-2 gap-1.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                               <select
                                 id={`evidence-relation-${c.id}`}
                                 value={getLinkForm(c.id).evidenceRelation}
                                 onChange={(e) => setLinkForm(c.id, { evidenceRelation: e.target.value as EvidenceRelation })}
-                                className="px-2 py-1 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                                className={campo}
                               >
                                 <option value="supports">Sustenta</option>
                                 <option value="contextualizes">Contextualiza</option>
@@ -512,25 +524,25 @@ export default function ProvenanceReviewPanel({
                                 id={`consultation-basis-${c.id}`}
                                 value={getLinkForm(c.id).consultationBasis}
                                 onChange={(e) => setLinkForm(c.id, { consultationBasis: e.target.value as ConsultationBasis })}
-                                className="px-2 py-1 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                                className={campo}
                               >
                                 <option value="directly_consulted">Consultada diretamente</option>
                                 <option value="indirectly_reported">Reportada indiretamente</option>
                               </select>
                             </div>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
                               <input
                                 type="text"
                                 value={getLinkForm(c.id).sourceLocator}
                                 onChange={(e) => setLinkForm(c.id, { sourceLocator: e.target.value })}
                                 placeholder="Localização dentro da fonte (opcional, ex.: p. 12, tabela 3)"
-                                className="flex-1 px-2 py-1 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                                className={`${campo} flex-1 min-w-0 basis-48`}
                               />
                               <button
                                 type="button"
                                 disabled={busy || !getLinkForm(c.id).source}
                                 onClick={() => handleAddSource(c.id)}
-                                className="px-2 py-1 rounded bg-teal-700 hover:bg-teal-800 text-white font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                                className={botaoCheio}
                               >
                                 Vincular fonte
                               </button>
@@ -543,15 +555,15 @@ export default function ProvenanceReviewPanel({
                 )}
 
                 <form onSubmit={handleAddClaim} className="pt-2 border-t border-stone-200 dark:border-[#243452] space-y-2">
-                  <div className="flex items-center gap-1.5">
-                    <Plus className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                  <div className="flex items-center gap-2">
+                    <Plus className="w-4 h-4 text-teal-700 dark:text-teal-400" />
                     <span className="font-bold text-stone-700 dark:text-slate-300">Adicionar claim</span>
                   </div>
                   {contentOptions && contentOptions.length > 0 && (
                     <select
                       value={selectedContentOption}
                       onChange={(e) => handleSelectContentOption(e.target.value)}
-                      className="w-full px-2 py-1.5 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                      className={campo}
                     >
                       <option value="">Selecionar seção/trecho (preenche texto e localização abaixo)</option>
                       {contentOptions.map((o) => (
@@ -569,13 +581,13 @@ export default function ProvenanceReviewPanel({
                     onChange={(e) => setClaimText(e.target.value)}
                     placeholder="Texto do claim"
                     rows={2}
-                    className="w-full px-2 py-1.5 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                    className={`${campo} py-3`}
                   />
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <select
                       value={claimKind}
                       onChange={(e) => setClaimKind(e.target.value as ClaimKind)}
-                      className="px-2 py-1.5 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                      className={campo}
                     >
                       <option value="source_claim">Afirmação de fonte</option>
                       <option value="synthesized_claim">Síntese</option>
@@ -586,32 +598,33 @@ export default function ProvenanceReviewPanel({
                       value={claimLocator}
                       onChange={(e) => setClaimLocator(e.target.value)}
                       placeholder="Localização estável (ex.: section:...:paragraph:1)"
-                      className="px-2 py-1.5 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                      className={campo}
                     />
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <select
                       value={claimRisk}
                       onChange={(e) => setClaimRisk(e.target.value as RiskCategory | '')}
-                      className="px-2 py-1.5 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100"
+                      className={campo}
                     >
                       <option value="">Categoria de risco (opcional)</option>
                       <option value="alto">Alto</option>
                       <option value="medio">Médio</option>
                       <option value="baixo">Baixo</option>
                     </select>
-                    <label className="flex items-center gap-1.5 text-stone-600 dark:text-slate-300">
+                    <label className="flex min-h-11 items-center gap-2 text-stone-700 dark:text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={claimRequiresSource}
                         onChange={(e) => setClaimRequiresSource(e.target.checked)}
+                        className="w-5 h-5 shrink-0 accent-[#0f766e]"
                       />
                       Exige fonte
                     </label>
                     <button
                       type="submit"
                       disabled={busy || !claimText.trim() || !claimLocator.trim()}
-                      className="ml-auto px-3 py-1.5 rounded bg-teal-700 hover:bg-teal-800 text-white font-bold cursor-pointer disabled:opacity-50"
+                      className={`ml-auto ${botaoCheio}`}
                     >
                       Adicionar
                     </button>
@@ -619,12 +632,12 @@ export default function ProvenanceReviewPanel({
                 </form>
               </div>
 
-              <div className="flex items-center gap-2 pt-2 border-t border-stone-200 dark:border-[#243452]">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-200 dark:border-[#243452]">
                 <button
                   type="button"
                   disabled={busy || claims.length === 0}
                   onClick={() => handleAttest('aprovado')}
-                  className="px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className={`${botaoSecundarioForma} border-emerald-700 bg-emerald-700 hover:bg-emerald-800 text-white`}
                 >
                   Atestar — Aprovar revisão
                 </button>
@@ -632,7 +645,7 @@ export default function ProvenanceReviewPanel({
                   type="button"
                   disabled={busy || claims.length === 0}
                   onClick={() => handleAttest('rejeitado')}
-                  className="px-3.5 py-2 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className={`${botaoSecundarioForma} border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300`}
                 >
                   Atestar — Rejeitar
                 </button>

@@ -69,6 +69,25 @@ import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
 import { CompletarQuestao, esquecerTextoGuardado, idsComTextoPorSalvar, motivoDaRecusa } from './CompletarQuestao';
 import { faltaParaPublicar, linhaDoQueFalta, problemaDaQuestao } from '../../utils/faltaNaQuestao';
 import { DEFAULT_GENERAL_COMMENTARY, DEFAULT_HIGH_YIELD_SUMMARY, DEFAULT_TAGS } from '../../utils/questionsImport';
+import { textoDaDificuldade } from '../../utils/dificuldade';
+import {
+  bloco,
+  botaoDeIcone,
+  botaoDeLink,
+  botaoPrincipal,
+  botaoSecundario,
+  botaoSecundarioForma,
+  campo,
+  cartao,
+  leitura,
+  quebra,
+  recuo,
+  recuoDoCartao,
+  rotulo,
+  selo,
+  textoSuave,
+  tituloTela,
+} from '../common/estilos';
 
 interface AdminProfileRow {
   id: string;
@@ -89,7 +108,37 @@ const completandoNoHistorico = (): string | null =>
 // A mesma leitura do selo do card: sem status (dado local) é rascunho.
 const ehRascunho = (q: Question) => (q.publicationStatus ?? 'draft') === 'draft';
 
-const botaoDaLinha = 'min-h-11 px-3 py-1 rounded-lg border font-semibold flex items-center gap-1 transition-colors cursor-pointer';
+// HIGIA-15d: cores dos botões e selos, sobre as formas da 15a.
+const tomVerde =
+  'border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300';
+const tomVermelho =
+  'border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-800 dark:text-rose-300';
+const tomAzulEsverdeado =
+  'border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300';
+const seloVerde =
+  'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900';
+const seloAmbar =
+  'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900';
+const seloVermelho =
+  'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-900';
+const seloCinza =
+  'bg-stone-100 dark:bg-[#142038] text-stone-700 dark:text-slate-300 border-stone-200 dark:border-[#243452]';
+
+const botaoCheio = `${botaoSecundarioForma} border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`;
+
+/** Escolha de um grupo (filtro): a ligada fica cheia. */
+const opcao = (ligada: boolean) => (ligada ? botaoCheio : botaoSecundario);
+
+/** Aba da tela, com o mesmo desenho de antes; no escuro, o verde que dá contraste com branco. */
+const aba = (aberta: boolean) =>
+  `${botaoSecundarioForma} shrink-0 max-w-full ${
+    aberta
+      ? 'border-slate-900 dark:border-[#0f766e] bg-slate-900 dark:bg-[#0f766e] text-white elev-xs'
+      : 'border-transparent bg-stone-100 dark:bg-[#142038] text-stone-700 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
+  }`;
+
+// Daqui até o fim das constantes: só o "Vínculo" da questão (materiais, fora da tela).
+const botaoDaLinha = 'min-h-11 px-3 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer';
 const botaoDaLinhaNeutro = `${botaoDaLinha} border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-600 dark:text-stone-300`;
 
 interface AdminCMSViewProps {
@@ -298,6 +347,16 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
   const [feedbackFilter, setFeedbackFilter] = useState<'todos' | 'pendentes' | 'resolvidos'>('todos');
   const feedbackPendingCount = feedbackList.filter((f) => f.status !== 'resolvido').length;
+
+  // HIGIA-15d (R3): no celular as abas são uma linha que rola; a aberta fica à vista, sem mexer a página.
+  const abasRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const y = window.scrollY;
+    abasRef.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' });
+  }, [activeTab, completandoId, pendingCount, feedbackPendingCount, questions.length]);
 
   // ── Compendium State ───────────────────────────────────────────
   const [isCompendiumFormOpen, setIsCompendiumFormOpen] = useState(false);
@@ -927,8 +986,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   });
 
   const toast = toastMessage && (
-    <div className="fixed bottom-6 right-6 z-50 bg-slate-900 dark:bg-[#142038] text-white dark:text-slate-100 px-4 py-3 rounded-xl elev-2xl border border-slate-700 dark:border-[#243452] text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-3">
-      <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+    <div className="fixed bottom-6 right-6 z-50 max-w-[calc(100vw-3rem)] wrap-anywhere bg-slate-900 dark:bg-[#142038] text-white dark:text-slate-100 px-4 py-3 rounded-xl elev-2xl border border-slate-700 dark:border-[#243452] text-base font-semibold flex items-center gap-2 animate-in slide-in-from-bottom-5">
+      <Sparkles className="w-4 h-4 shrink-0 text-amber-400 dark:text-teal-400" />
       <span>{toastMessage}</span>
     </div>
   );
@@ -955,41 +1014,44 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
   }
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-20">
+    <div id="gerenciar-questoes" className={`space-y-6 max-w-6xl mx-auto pb-20 ${quebra}`}>
       {/* Toast Notification */}
       {toast}
 
       {/* ── Page Banner / Header ───────────────────────────────────── */}
-      <div className="bg-white dark:bg-[#0F172A] border border-stone-200 dark:border-[#243452] rounded-2xl p-6 sm:p-8 elev-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 text-xs font-bold border border-teal-200 dark:border-teal-800/60 font-mono-code">
-            <Database className="w-3.5 h-3.5" />
-            <span>Painel Curatorial & CMS Editorial</span>
+      <div className={`${cartao} ${recuoDoCartao} elev-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4`}>
+        <div className={`space-y-1.5 min-w-0 ${quebra}`}>
+          <div className={`${selo} inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 font-mono-code`}>
+            <Database className="w-3.5 h-3.5 shrink-0" />
+            <span>Gerenciar questões</span>
           </div>
-          <h1 className="font-serif-reading text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-slate-100">
-            Gestão de Conteúdo Médico
-          </h1>
-          <p className="text-stone-600 dark:text-slate-400 text-xs sm:text-sm">
+          <h1 className={tituloTela}>Gestão de Conteúdo Médico</h1>
+          <p className={`${leitura} ${textoSuave}`}>
             Crie e gerencie conteúdos de área, mecanismos fisiopatológicos e questões comentadas.
           </p>
         </div>
 
         <button
           onClick={handleResetData}
-          className="px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-[#142038] hover:bg-rose-50 hover:dark:bg-rose-950/40 text-stone-700 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 border border-stone-200 dark:border-[#243452] text-xs font-semibold transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
+          className={`${botaoSecundarioForma} max-w-full border-slate-300 dark:border-[#243452] bg-stone-100 dark:bg-[#142038] text-stone-700 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-800 dark:hover:text-rose-300`}
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          <RotateCcw className="w-4 h-4 shrink-0" />
           <span>Restaurar Base Padrão</span>
         </button>
       </div>
 
       {/* ── Navigation Tabs ────────────────────────────────────────── */}
-      <div className="flex items-center gap-2 border-b border-stone-200 dark:border-[#243452] pb-3 text-xs font-bold overflow-x-auto no-scrollbar">
+      <div
+        ref={abasRef}
+        data-linha-de-abas
+        className="flex items-center gap-2 border-b border-stone-200 dark:border-[#243452] pb-3 overflow-x-auto no-scrollbar"
+      >
         {/* D-18 (QUEST-1): a aba de materiais só existe com materiais na tela. */}
         {MATERIAIS_NA_TELA && (
           <button
             onClick={() => setActiveTab('compendiums')}
-            className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
+            aria-current={activeTab === 'compendiums' ? 'true' : undefined}
+            className={`text-xs font-bold px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
               activeTab === 'compendiums'
                 ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
                 : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
@@ -1002,11 +1064,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
         <button
           onClick={() => setActiveTab('questions')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            activeTab === 'questions'
-              ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
-              : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
-          }`}
+          aria-current={activeTab === 'questions' ? 'true' : undefined}
+          className={aba(activeTab === 'questions')}
         >
           <HelpCircle className="w-4 h-4" />
           <span>Questões Comentadas ({questions.length})</span>
@@ -1014,11 +1073,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
         <button
           onClick={() => setActiveTab('users')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            activeTab === 'users'
-              ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
-              : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
-          }`}
+          aria-current={activeTab === 'users' ? 'true' : undefined}
+          className={aba(activeTab === 'users')}
         >
           <Users className="w-4 h-4" />
           <span>Usuários{pendingCount > 0 ? ` (${pendingCount} pendente${pendingCount > 1 ? 's' : ''})` : ''}</span>
@@ -1026,11 +1082,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
         <button
           onClick={() => setActiveTab('feedback')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            activeTab === 'feedback'
-              ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
-              : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
-          }`}
+          aria-current={activeTab === 'feedback' ? 'true' : undefined}
+          className={aba(activeTab === 'feedback')}
         >
           <MessageSquareWarning className="w-4 h-4" />
           <span>Feedback{feedbackPendingCount > 0 ? ` (${feedbackPendingCount} pendente${feedbackPendingCount > 1 ? 's' : ''})` : ''}</span>
@@ -1039,11 +1092,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
         <button
           id="admin-tab-envios"
           onClick={() => setActiveTab('envios')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            activeTab === 'envios'
-              ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
-              : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
-          }`}
+          aria-current={activeTab === 'envios' ? 'true' : undefined}
+          className={aba(activeTab === 'envios')}
         >
           <Inbox className="w-4 h-4" />
           <span>{MATERIAIS_NA_TELA ? 'Envios (material e questões)' : 'Envios de questões'}</span>
@@ -1052,11 +1102,8 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
         <button
           id="admin-tab-erros"
           onClick={() => setActiveTab('erros')}
-          className={`px-4 py-2.5 rounded-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            activeTab === 'erros'
-              ? 'bg-slate-900 text-white dark:bg-teal-600 dark:text-white elev-xs font-bold'
-              : 'bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-300 hover:bg-stone-200 dark:hover:bg-[#1A2845]'
-          }`}
+          aria-current={activeTab === 'erros' ? 'true' : undefined}
+          className={aba(activeTab === 'erros')}
         >
           <Flag className="w-4 h-4" />
           <span>Erros reportados</span>
@@ -1920,12 +1967,12 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       {/* ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'questions' && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
-            <div className="min-w-0">
-              <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">
+          <div className={`${cartao} ${recuo} elev-xs flex flex-wrap items-center justify-between gap-3`}>
+            <div className={`min-w-0 ${quebra}`}>
+              <h3 className="font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
                 Banco de Questões Cadastradas
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-slate-400">
+              <p className={`${leitura} ${textoSuave}`}>
                 {questions.length} questões com explicações por alternativa vinculadas aos conteúdos
               </p>
             </div>
@@ -1934,19 +1981,19 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <button
                 onClick={handlePublishAllDraftQuestions}
                 disabled={bulkPublishing || prontasParaPublicar().length === 0}
-                className="min-h-11 px-3.5 py-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+                className={`${botaoSecundarioForma} ${tomVerde}`}
                 title="Publica as questões completas; o parecer do revisor de IA aconselha, não trava"
               >
-                <ShieldCheck className="w-4 h-4" />
+                <ShieldCheck className="w-4 h-4 shrink-0" />
                 <span>Publicar rascunhos ({prontasParaPublicar().length})</span>
               </button>
 
               <button
                 onClick={() => setIsImportQuestionsOpen(true)}
-                className="min-h-11 px-3.5 py-2 rounded-lg border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 hover:dark:bg-teal-900/50 text-teal-700 dark:text-teal-300 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className={`${botaoSecundarioForma} ${tomAzulEsverdeado}`}
                 title="Cria rascunhos a partir de um lote de questões em arquivo (.md)"
               >
-                <FileUp className="w-4 h-4" />
+                <FileUp className="w-4 h-4 shrink-0" />
                 <span>Importar questões</span>
               </button>
 
@@ -1960,9 +2007,9 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   }
                   setIsCreatingQuestion(!isCreatingQuestion);
                 }}
-                className="min-h-11 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold text-xs rounded-lg elev-xs transition-colors flex items-center gap-1.5"
+                className={botaoCheio}
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 shrink-0" />
                 <span>{isCreatingQuestion ? 'Fechar Formulário' : 'Nova Questão'}</span>
               </button>
             </div>
@@ -1993,19 +2040,19 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           )}
 
           {/* Top Control Bar — busca (mesmo padrão da aba de Conteúdos) + filtro de status */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
+          <div className={`${cartao} ${recuo} elev-xs flex flex-wrap items-center justify-between gap-3`}>
+            <div className="relative flex-1 min-w-[min(100%,16rem)] max-w-md">
+              <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={questionSearch}
                 onChange={(e) => setQuestionSearch(e.target.value)}
                 placeholder="Buscar por enunciado, instituição, ano ou tag..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                className={`${campo} pl-10`}
               />
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0" role="group" aria-label="Filtrar por status de publicação">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por status de publicação">
               {(
                 [
                   { key: 'all' as const, label: 'Todas', count: questions.length },
@@ -2026,18 +2073,14 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   type="button"
                   onClick={() => setQuestionStatusFilter(key)}
                   aria-pressed={questionStatusFilter === key}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                    questionStatusFilter === key
-                      ? 'bg-teal-700 dark:bg-teal-600 text-white border-teal-700 dark:border-teal-600'
-                      : 'bg-white dark:bg-[#142038] text-stone-600 dark:text-slate-300 border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845]'
-                  }`}
+                  className={opcao(questionStatusFilter === key)}
                 >
                   {label} ({count})
                 </button>
               ))}
             </div>
 
-            <span className="text-[11px] text-stone-500 dark:text-slate-400 shrink-0">
+            <span className={`text-sm ${textoSuave}`}>
               {filteredQuestions.length} de {questions.length} questões
             </span>
           </div>
@@ -2046,16 +2089,16 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           {isCreatingQuestion && (
             <form
               onSubmit={handleSaveQuestion}
-              className="bg-white dark:bg-[#0F172A] rounded-2xl border-2 border-amber-500/50 dark:border-teal-500/60 p-6 elev-sm space-y-4 text-xs animate-in fade-in"
+              className={`bg-white dark:bg-[#0F172A] rounded-3xl border-2 border-amber-500/50 dark:border-teal-500/60 ${recuoDoCartao} elev-sm space-y-4 ${quebra} animate-in fade-in`}
             >
-              <div className="flex items-center justify-between pb-2 border-b border-stone-200 dark:border-[#243452]">
-                <h4 className="font-serif-reading font-bold text-sm text-stone-900 dark:text-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-stone-200 dark:border-[#243452]">
+                <h4 className="min-w-0 font-serif-reading font-bold text-lg text-stone-900 dark:text-slate-100">
                   Cadastrar Questão com Explicação por Alternativa
                 </h4>
                 <button
                   type="button"
                   onClick={() => setShowQuestionPreview((v) => !v)}
-                  className="px-3 py-1.5 rounded-lg border border-stone-200 dark:border-[#243452] hover:bg-stone-100 dark:hover:bg-[#1A2845] text-stone-700 dark:text-slate-300 font-semibold text-xs flex items-center gap-1 transition-colors shrink-0"
+                  className={botaoSecundario}
                 >
                   {showQuestionPreview ? (
                     <EyeOff className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
@@ -2074,21 +2117,21 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   preview de claim da Revisão editorial e no editor de seção
                   do compêndio. */}
               {showQuestionPreview && (
-                <div className="rounded-lg border border-stone-200 dark:border-[#243452] p-5 bg-white dark:bg-[#0F172A] max-h-[32rem] overflow-y-auto space-y-4">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                <div className={`rounded-2xl border border-stone-200 dark:border-[#243452] ${recuo} bg-white dark:bg-[#0F172A] max-h-[32rem] overflow-y-auto space-y-4`}>
+                  <div className={`${bloco} text-teal-700 dark:text-teal-400`}>
                     Prévia — como aparece para o estudante
                   </div>
 
                   {newQVignette.trim() && (
-                    <div className="p-4 rounded-2xl bg-slate-50/80 dark:bg-[#142038]/80 border border-slate-200/80 dark:border-[#243452] font-serif-reading text-slate-800 dark:text-slate-200 text-sm leading-relaxed">
+                    <div className={`${recuo} rounded-2xl bg-slate-50/80 dark:bg-[#142038]/80 border border-slate-200/80 dark:border-[#243452] font-serif-reading text-slate-800 dark:text-slate-200 ${leitura}`}>
                       {parseInline(newQVignette)}
                     </div>
                   )}
-                  <p className="font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug">
+                  <p className="font-bold text-slate-900 dark:text-slate-100 text-base leading-snug">
                     {newQStem.trim() ? (
                       parseInline(newQStem)
                     ) : (
-                      <span className="italic text-stone-400 dark:text-slate-500 font-normal">(sem comando da questão)</span>
+                      <span className="italic text-stone-600 dark:text-slate-400 font-normal">(sem comando da questão)</span>
                     )}
                   </p>
 
@@ -2101,7 +2144,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     ].map((item) => (
                       <div
                         key={item.letter}
-                        className={`rounded-xl border p-3 text-sm ${
+                        className={`rounded-xl border p-3 text-base ${
                           item.state.isCorrect
                             ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
                             : 'bg-slate-50/80 dark:bg-[#131F35] border-slate-200 dark:border-[#283C5A]'
@@ -2109,9 +2152,9 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                       >
                         <div className="flex items-start gap-2.5">
                           <span
-                            className={`w-6 h-6 rounded-lg font-bold text-[11px] flex items-center justify-center shrink-0 ${
+                            className={`w-7 h-7 rounded-lg font-bold text-sm flex items-center justify-center shrink-0 ${
                               item.state.isCorrect
-                                ? 'bg-emerald-600 text-white'
+                                ? 'bg-emerald-700 text-white'
                                 : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700'
                             }`}
                           >
@@ -2121,17 +2164,17 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                             {item.state.text.trim() ? (
                               parseInline(item.state.text)
                             ) : (
-                              <span className="italic text-stone-400 dark:text-slate-500">(sem texto)</span>
+                              <span className="italic text-stone-600 dark:text-slate-400">(sem texto)</span>
                             )}
                           </span>
                           {item.state.isCorrect && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                            <span className={`${selo} px-1.5 py-0.5 rounded bg-emerald-700 text-white shrink-0`}>
                               Certa
                             </span>
                           )}
                         </div>
                         {item.state.exp.trim() && (
-                          <p className="mt-2 pt-2 border-t border-black/5 dark:border-white/5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                          <p className={`mt-2 pt-2 border-t border-black/5 dark:border-white/5 text-slate-600 dark:text-slate-300 ${leitura}`}>
                             {parseInline(item.state.exp)}
                           </p>
                         )}
@@ -2140,7 +2183,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   </div>
 
                   {newQHighYield.trim() && (
-                    <div className="p-3.5 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-xs text-teal-950 dark:text-teal-200">
+                    <div className={`${recuo} rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 text-base text-teal-950 dark:text-teal-200`}>
                       <span className="font-bold block mb-1 text-teal-900 dark:text-teal-300">
                         Para lembrar
                       </span>
@@ -2151,15 +2194,15 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-disciplina-17">Disciplina</label>
+                <div className="min-w-0">
+                  <label className={`${rotulo} text-stone-700 dark:text-slate-300 block mb-1`} htmlFor="admincmsview-disciplina-17">Disciplina</label>
                   <select id="admincmsview-disciplina-17"
                     value={disciplinaDaNova}
                     onChange={(e) => {
                       setNewQDiscipline(e.target.value);
                       setNewQTheme('');
                     }}
-                    className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                    className={campo}
                   >
                     {disciplines.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -2169,12 +2212,12 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   </select>
                 </div>
 
-                <div>
-                  <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-tema-da-questao">Tema</label>
+                <div className="min-w-0">
+                  <label className={`${rotulo} text-stone-700 dark:text-slate-300 block mb-1`} htmlFor="admincmsview-tema-da-questao">Tema</label>
                   <select id="admincmsview-tema-da-questao"
                     value={temaDaNova}
                     onChange={(e) => setNewQTheme(e.target.value)}
-                    className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                    className={campo}
                   >
                     {temasDaNova.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -2183,38 +2226,38 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     ))}
                   </select>
                   {temasDaNova.length === 0 && (
-                    <p className="mt-1 text-amber-800 dark:text-amber-300 font-semibold">
+                    <p className={`mt-1 ${leitura} text-amber-800 dark:text-amber-300 font-semibold`}>
                       Esta disciplina ainda não tem nenhum tema. Escolha outra para salvar.
                     </p>
                   )}
                 </div>
 
-                <div>
-                  <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-instituicao-banca-18">Instituição / Banca</label>
+                <div className="min-w-0">
+                  <label className={`${rotulo} text-stone-700 dark:text-slate-300 block mb-1`} htmlFor="admincmsview-instituicao-banca-18">Instituição / Banca</label>
                   <input id="admincmsview-instituicao-banca-18"
                     type="text"
                     required
                     value={newQInstitution}
                     onChange={(e) => setNewQInstitution(e.target.value)}
                     placeholder="Ex: USP, ENARE, UNICAMP"
-                    className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                    className={campo}
                   />
                 </div>
 
-                <div>
-                  <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-ano-19">Ano</label>
+                <div className="min-w-0">
+                  <label className={`${rotulo} text-stone-700 dark:text-slate-300 block mb-1`} htmlFor="admincmsview-ano-19">Ano</label>
                   <input id="admincmsview-ano-19"
                     type="number"
                     required
                     value={newQYear}
                     onChange={(e) => setNewQYear(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                    className={campo}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-enunciado-clinico-caso-vinheta-20">
+                <label className={`${rotulo} text-stone-700 dark:text-slate-300 block mb-1`} htmlFor="admincmsview-enunciado-clinico-caso-vinheta-20">
                   Enunciado Clínico (Caso / Vinheta)
                 </label>
                 <textarea id="admincmsview-enunciado-clinico-caso-vinheta-20"
@@ -2222,12 +2265,12 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   value={newQVignette}
                   onChange={(e) => setNewQVignette(e.target.value)}
                   placeholder="Ex: Paciente de 68 anos dá entrada no pronto-socorro com palpitações taquicárdicas..."
-                  className="w-full p-3 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                  className={`${campo} py-3`}
                 />
               </div>
 
               <div>
-                <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-comando-da-questao-pergunta-21">
+                <label className={`${rotulo} text-stone-700 dark:text-slate-300 block mb-1`} htmlFor="admincmsview-comando-da-questao-pergunta-21">
                   Comando da Questão (Pergunta)
                 </label>
                 <input id="admincmsview-comando-da-questao-pergunta-21"
@@ -2236,13 +2279,13 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   value={newQStem}
                   onChange={(e) => setNewQStem(e.target.value)}
                   placeholder="Ex: Qual é a conduta farmacológica imediata mais indicada?"
-                  className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                  className={campo}
                 />
               </div>
 
               {/* Alternatives */}
               <div className="space-y-3 pt-2">
-                <span className="font-bold text-stone-800 dark:text-stone-200 block">
+                <span className={`${rotulo} text-stone-800 dark:text-stone-200 block`}>
                   Alternativas e Explicações Individuais:
                 </span>
 
@@ -2256,7 +2299,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     key={item.letter}
                     className="p-3 bg-stone-50 dark:bg-[#142038] rounded-xl border border-stone-200 dark:border-[#243452] space-y-2"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <span className="font-bold text-stone-700 dark:text-slate-300 font-mono-code">
                         {item.letter})
                       </span>
@@ -2266,12 +2309,13 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                         placeholder={`Texto da alternativa ${item.letter}`}
                         value={item.state.text}
                         onChange={(e) => item.set({ ...item.state, text: e.target.value })}
-                        className="flex-1 p-2 rounded-lg border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0F172A] text-stone-900 dark:text-slate-100"
+                        className={`${campo} flex-1 min-w-0 basis-48`}
                       />
-                      <label className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-400 cursor-pointer">
+                      <label className={`${rotulo} flex min-h-11 items-center gap-2 text-emerald-800 dark:text-emerald-300 cursor-pointer`}>
                         <input
                           type="radio"
                           name="correctOpt"
+                          className="w-5 h-5 accent-[#0f766e]"
                           checked={item.state.isCorrect}
                           onChange={() => {
                             setOptA({ ...optA, isCorrect: item.letter === 'A' });
@@ -2288,14 +2332,14 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                       placeholder={`Explicação comentada da alternativa ${item.letter}`}
                       value={item.state.exp}
                       onChange={(e) => item.set({ ...item.state, exp: e.target.value })}
-                      className="w-full p-2 rounded-lg border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0F172A] text-stone-900 dark:text-slate-100"
+                      className={campo}
                     />
                   </div>
                 ))}
               </div>
 
               <div>
-                <label className="font-bold text-stone-700 dark:text-slate-300 block mb-1" htmlFor="admincmsview-perola-high-yield-resumo-para-22">
+                <label className={`${rotulo} text-stone-700 dark:text-slate-300 block mb-1`} htmlFor="admincmsview-perola-high-yield-resumo-para-22">
                   Para lembrar
                 </label>
                 <input id="admincmsview-perola-high-yield-resumo-para-22"
@@ -2303,7 +2347,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   value={newQHighYield}
                   onChange={(e) => setNewQHighYield(e.target.value)}
                   placeholder="Ex: Em pacientes instáveis, a conduta é cardioversão elétrica imediata sincronizada."
-                  className="w-full p-2.5 rounded-lg border border-stone-200 dark:border-[#243452] bg-stone-50 dark:bg-[#142038] text-stone-900 dark:text-slate-100"
+                  className={campo}
                 />
               </div>
 
@@ -2313,7 +2357,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 </div>
               )}
 
-              <div className="pt-3 border-t border-stone-200 dark:border-[#243452] flex justify-end gap-3">
+              <div className="pt-3 border-t border-stone-200 dark:border-[#243452] flex flex-wrap justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -2322,14 +2366,14 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     setIsCreatingQuestion(false);
                     setShowQuestionPreview(false);
                   }}
-                  className="min-h-11 px-4 py-2 rounded-lg text-stone-600 dark:text-slate-400 hover:bg-stone-100 dark:hover:bg-[#1A2845] font-semibold"
+                  className={botaoSecundario}
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoNova}
-                  className="min-h-11 px-6 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:text-white dark:hover:bg-teal-500 font-bold elev-xs flex items-center gap-1.5 disabled:opacity-60"
+                  className={botaoPrincipal}
                 >
                   <Save className="w-4 h-4" />
                   <span>Salvar rascunho</span>
@@ -2339,7 +2383,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           )}
 
           {/* List of existing questions */}
-          <div className="bg-white dark:bg-[#0F172A] rounded-xl border border-stone-200 dark:border-[#243452] divide-y divide-stone-100 dark:divide-stone-800 overflow-hidden elev-xs">
+          <div className="space-y-3">
             {filteredQuestions.map((q) => {
               const rascunho = ehRascunho(q);
               const problema = rascunho ? problemaDaQuestao(q.options) : null;
@@ -2348,35 +2392,35 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <div
                 key={q.id}
                 id={`admin-question-${q.id}`}
-                className={`p-4 space-y-3 text-xs transition-colors ${
-                  highlightedQuestionId === q.id ? 'bg-teal-50 dark:bg-teal-950/30' : ''
+                className={`rounded-3xl border border-slate-200 dark:border-[#243452] ${recuo} space-y-3 elev-xs transition-colors ${
+                  highlightedQuestionId === q.id ? 'bg-teal-50 dark:bg-teal-950/30' : 'bg-white dark:bg-[#0F172A]'
                 }`}
               >
               <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-stone-900 dark:text-slate-100">
+                <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
+                  <span className={`text-base font-bold text-stone-900 dark:text-slate-100 ${quebra}`}>
                     {q.institution} ({q.year})
                   </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded bg-stone-100 dark:bg-[#142038] text-stone-600 dark:text-slate-400 font-semibold">
-                    {q.difficulty}
-                  </span>
-                  <span
-                    className={`text-[9px] px-2 py-0.5 rounded font-bold border ${
-                      q.publicationStatus === 'published'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900'
-                        : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900'
-                    }`}
-                  >
+                  {textoDaDificuldade(q.difficulty) && (
+                    <span className={`text-sm ${textoSuave}`}>{textoDaDificuldade(q.difficulty)}</span>
+                  )}
+                  <span className={`${selo} px-2 py-0.5 rounded-lg border ${q.publicationStatus === 'published' ? seloVerde : seloAmbar}`}>
                     {q.publicationStatus === 'published' ? 'publicada' : 'rascunho'}
                   </span>
                   {(reactionCounts[q.id]?.up || reactionCounts[q.id]?.down) ? (
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-stone-100 dark:bg-[#142038] text-stone-500 dark:text-slate-400 font-semibold flex items-center gap-1.5">
+                    <span className={`${selo} px-2 py-0.5 rounded-lg border ${seloCinza} flex items-center gap-1.5`}>
                       <span className="flex items-center gap-0.5"><ThumbsUp className="w-3 h-3" />{reactionCounts[q.id]?.up || 0}</span>
                       <span className="flex items-center gap-0.5"><ThumbsDown className="w-3 h-3" />{reactionCounts[q.id]?.down || 0}</span>
                     </span>
                   ) : null}
                 </div>
-                <p className="text-stone-600 dark:text-slate-400 font-medium line-clamp-1">{q.questionStem}</p>
+                {/* A linha cortada só se declara onde há caminho para ler o resto ("Completar" ou "Editar"). */}
+                <p
+                  className={`${leitura} ${textoSuave} line-clamp-1 ${quebra}`}
+                  data-corte-permitido={rascunho && !problema ? '' : undefined}
+                >
+                  {q.questionStem}
+                </p>
                 {(problema || falta.length > 0) && (
                   <p className="rounded-lg bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-100 px-3 py-2 text-base wrap-anywhere">
                     {problema
@@ -2401,15 +2445,12 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   borda do card é maior que no de conteúdo, já corrigido
                   (ver "botões de ação do card de conteúdo não escapam mais
                   do quadro"). */}
-              <div className="pt-2 border-t border-stone-100 dark:border-[#243452] flex flex-col gap-2">
-                <span className="text-stone-400 text-[11px]">{q.options.length} alternativas</span>
+              <div className="flex flex-col gap-2">
+                <span className={`text-sm ${textoSuave}`}>{q.options.length} alternativas</span>
                 <div className="flex items-center flex-wrap gap-2">
                   {rascunho && !problema && falta.length > 0 && (
-                    <button
-                      onClick={() => abrirCompletar(q.id)}
-                      className={`${botaoDaLinha} border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`}
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
+                    <button onClick={() => abrirCompletar(q.id)} className={botaoCheio}>
+                      <Edit3 className="w-4 h-4 shrink-0" />
                       <span>Completar</span>
                     </button>
                   )}
@@ -2417,14 +2458,14 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     <>
                       <button
                         onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
-                        className={`${botaoDaLinha} border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300`}
+                        className={`${botaoSecundarioForma} ${tomVerde}`}
                         title="Publicar (fica visível para estudantes)"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <ShieldCheck className="w-4 h-4 shrink-0" />
                         <span>Publicar</span>
                       </button>
-                      <button onClick={() => abrirCompletar(q.id)} className={botaoDaLinhaNeutro}>
-                        <Edit3 className="w-3.5 h-3.5" />
+                      <button onClick={() => abrirCompletar(q.id)} className={botaoSecundario}>
+                        <Edit3 className="w-4 h-4 shrink-0" />
                         <span>Editar</span>
                       </button>
                     </>
@@ -2432,19 +2473,19 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   {q.publicationStatus === 'published' && (
                     <button
                       onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
-                      className={botaoDaLinhaNeutro}
+                      className={botaoSecundario}
                       title="Despublicar (volta a rascunho)"
                     >
-                      <ShieldBan className="w-3.5 h-3.5" />
+                      <ShieldBan className="w-4 h-4 shrink-0" />
                       <span>Despublicar</span>
                     </button>
                   )}
                   <button
                     onClick={(e) => openProvenance(e, { kind: 'question', id: q.id, title: q.questionStem.slice(0, 60) })}
-                    className={botaoDaLinhaNeutro}
+                    className={botaoSecundario}
                     title="Revisão/atestação editorial — obrigatória para publicar (23-B)"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <ShieldCheck className="w-4 h-4 shrink-0" />
                     <span>Revisão</span>
                   </button>
                   {MATERIAIS_NA_TELA && (
@@ -2461,17 +2502,17 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   )}
                   <button
                     onClick={() => handleDeleteQuestion(q.id)}
-                    className="min-h-11 min-w-11 flex items-center justify-center rounded-lg border border-stone-200 dark:border-[#243452] text-stone-500 dark:text-stone-400 hover:text-rose-600 transition-colors cursor-pointer"
+                    className={`${botaoDeIcone} border border-slate-300 dark:border-[#243452] hover:text-rose-600!`}
                     title="Excluir questão"
                     aria-label="Excluir questão"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
               {MATERIAIS_NA_TELA && editingLinkQuestionId === q.id && (
-                <div className="flex flex-wrap items-end gap-2 p-3 rounded-lg bg-stone-50 dark:bg-[#0B1424] border border-stone-200 dark:border-[#243452]">
+                <div className="flex flex-wrap items-end gap-2 p-3 rounded-lg bg-stone-50 dark:bg-[#0B1424] border border-stone-200 dark:border-[#243452] text-xs">
                   <div className="min-w-[260px] flex-1">
                     <QuestionMaterialLinksEditor
                       htmlId={`link-materials-${q.id}`}
@@ -2513,17 +2554,17 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       {/* ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'users' && (
         <div className="space-y-4">
-          <div className="bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">
+          <div className={`${cartao} ${recuo} elev-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3`}>
+            <div className={`min-w-0 ${quebra}`}>
+              <h3 className="font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
                 Cadastros e Aprovação de Acesso
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-slate-400">
+              <p className={`${leitura} ${textoSuave}`}>
                 Novas contas nascem como "pendente" e só acessam o conteúdo depois de aprovadas aqui.
               </p>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="flex items-center gap-1 p-1 bg-stone-100 dark:bg-[#142038] rounded-xl border border-stone-200 dark:border-[#243452]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {(
                   [
                     { key: 'todos' as const, label: 'Todos', count: profiles.length },
@@ -2545,11 +2586,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     type="button"
                     onClick={() => setProfileStatusFilter(key)}
                     aria-pressed={profileStatusFilter === key}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      profileStatusFilter === key
-                        ? 'bg-white dark:bg-[#0F172A] text-stone-900 dark:text-slate-100 shadow-2xs'
-                        : 'text-stone-500 dark:text-slate-400 hover:text-stone-800 dark:hover:text-slate-200'
-                    }`}
+                    className={opcao(profileStatusFilter === key)}
                   >
                     {label} ({count})
                   </button>
@@ -2559,7 +2596,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <button
                 onClick={loadProfiles}
                 disabled={profilesLoading}
-                className="px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-[#142038] hover:bg-stone-200 hover:dark:bg-stone-700 text-stone-700 dark:text-slate-300 border border-stone-200 dark:border-[#243452] text-xs font-semibold transition-colors flex items-center gap-2 shrink-0 disabled:opacity-50"
+                className={`${botaoSecundario} shrink-0`}
               >
                 <RotateCcw className={`w-3.5 h-3.5 ${profilesLoading ? 'animate-spin' : ''}`} />
                 <span>Atualizar</span>
@@ -2568,54 +2605,50 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           </div>
 
           {profilesError && (
-            <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 rounded-xl p-4 text-xs font-semibold flex items-center gap-2">
+            <div className={`${seloVermelho} border rounded-xl p-4 text-base font-semibold flex items-center gap-2 ${quebra}`}>
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>Erro ao carregar usuários: {profilesError}</span>
             </div>
           )}
 
-          <div className="bg-white dark:bg-[#0F172A] rounded-xl border border-stone-200 dark:border-[#243452] divide-y divide-stone-100 dark:divide-stone-800 overflow-hidden elev-xs">
+          <div className={`${cartao} divide-y divide-stone-100 dark:divide-stone-800 overflow-hidden elev-xs`}>
             {profilesLoading && profiles.length === 0 && (
-              <div className="p-6 text-center text-xs text-stone-500 dark:text-slate-400">Carregando usuários…</div>
+              <div className={`${recuo} text-center text-base ${textoSuave}`}>Carregando usuários…</div>
             )}
             {!profilesLoading && profiles.length === 0 && !profilesError && (
-              <div className="p-6 text-center text-xs text-stone-500 dark:text-slate-400">Nenhum usuário cadastrado ainda.</div>
+              <div className={`${recuo} text-center text-base ${textoSuave}`}>Nenhum usuário cadastrado ainda.</div>
             )}
             {!profilesLoading && profiles.length > 0 && filteredProfiles.length === 0 && (
-              <div className="p-6 text-center text-xs text-stone-500 dark:text-slate-400">Nenhum usuário neste filtro.</div>
+              <div className={`${recuo} text-center text-base ${textoSuave}`}>Nenhum usuário neste filtro.</div>
             )}
             {filteredProfiles.map((p) => (
-              <div key={p.id} className="p-4 flex items-center justify-between gap-4 text-xs">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-stone-900 dark:text-slate-100 truncate">
+              <div key={p.id} className={`${recuo} flex flex-wrap items-center justify-between gap-3`}>
+                <div className={`space-y-1 min-w-0 flex-1 basis-48 ${quebra}`}>
+                  <div className="flex items-center flex-wrap gap-2">
+                    <span className="min-w-0 text-base font-bold text-stone-900 dark:text-slate-100">
                       {p.display_name || p.email}
                     </span>
                     {p.role === 'admin' && (
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-50 dark:bg-teal-950/60 text-amber-900 dark:text-teal-400 font-bold border border-amber-200 dark:border-teal-500/40 shrink-0">
+                      <span className={`${selo} px-2 py-0.5 rounded border bg-amber-50 dark:bg-teal-950/60 text-amber-900 dark:text-teal-300 border-amber-200 dark:border-teal-500/40`}>
                         admin
                       </span>
                     )}
                     <span
-                      className={`text-[10px] px-2 py-0.5 rounded font-bold border shrink-0 ${
-                        p.status === 'active'
-                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900'
-                          : p.status === 'pending'
-                          ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900'
-                          : 'bg-stone-100 dark:bg-[#142038] text-stone-500 dark:text-slate-400 border-stone-200 dark:border-[#243452]'
+                      className={`${selo} px-2 py-0.5 rounded border ${
+                        p.status === 'active' ? seloVerde : p.status === 'pending' ? seloAmbar : seloCinza
                       }`}
                     >
                       {p.status === 'active' ? 'ativo' : p.status === 'pending' ? 'pendente' : 'bloqueado'}
                     </span>
                   </div>
-                  <p className="text-stone-500 dark:text-slate-400 truncate">{p.email}</p>
+                  <p className={`text-base ${textoSuave}`}>{p.email}</p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   {p.status !== 'active' && (
                     <button
                       onClick={() => handleSetProfileStatus(p, 'active')}
                       disabled={updatingProfileId === p.id}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                      className={`${botaoSecundarioForma} ${tomVerde}`}
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>Aprovar</span>
@@ -2625,7 +2658,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     <button
                       onClick={() => handleSetProfileStatus(p, 'blocked')}
                       disabled={updatingProfileId === p.id}
-                      className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 hover:dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900 font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                      className={`${botaoSecundarioForma} ${tomVermelho}`}
                     >
                       <ShieldBan className="w-3.5 h-3.5" />
                       <span>Bloquear</span>
@@ -2664,47 +2697,35 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
       {/* ══════════════════════════════════════════════════════════════ */}
       {activeTab === 'feedback' && (
         <div className="space-y-4">
-          <div className="bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">
+          <div className={`${cartao} ${recuo} elev-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3`}>
+            <div className={`min-w-0 ${quebra}`}>
+              <h3 className="font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
                 Feedback dos Participantes
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-slate-400">
+              <p className={`${leitura} ${textoSuave}`}>
                 Relatos de problemas, erros de gabarito e sugestões enviados pelos estudantes.
               </p>
             </div>
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="flex items-center gap-1 p-1 bg-stone-100 dark:bg-[#142038] rounded-xl border border-stone-200 dark:border-[#243452]">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setFeedbackFilter('todos')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    feedbackFilter === 'todos'
-                      ? 'bg-white dark:bg-[#0F172A] text-stone-900 dark:text-slate-100 shadow-2xs'
-                      : 'text-stone-500 dark:text-slate-400 hover:text-stone-800 dark:hover:text-slate-200'
-                  }`}
+                  className={opcao(feedbackFilter === 'todos')}
                 >
                   Todos ({feedbackList.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setFeedbackFilter('pendentes')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    feedbackFilter === 'pendentes'
-                      ? 'bg-white dark:bg-[#0F172A] text-amber-700 dark:text-amber-300 shadow-2xs'
-                      : 'text-stone-500 dark:text-slate-400 hover:text-stone-800 dark:hover:text-slate-200'
-                  }`}
+                  className={opcao(feedbackFilter === 'pendentes')}
                 >
                   Pendentes ({feedbackPendingCount})
                 </button>
                 <button
                   type="button"
                   onClick={() => setFeedbackFilter('resolvidos')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    feedbackFilter === 'resolvidos'
-                      ? 'bg-white dark:bg-[#0F172A] text-emerald-700 dark:text-emerald-300 shadow-2xs'
-                      : 'text-stone-500 dark:text-slate-400 hover:text-stone-800 dark:hover:text-slate-200'
-                  }`}
+                  className={opcao(feedbackFilter === 'resolvidos')}
                 >
                   Resolvidos ({feedbackList.filter((f) => f.status === 'resolvido').length})
                 </button>
@@ -2713,7 +2734,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <button
                 onClick={loadFeedback}
                 disabled={feedbackLoading}
-                className="px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-[#142038] hover:bg-stone-200 hover:dark:bg-stone-700 text-stone-700 dark:text-slate-300 border border-stone-200 dark:border-[#243452] text-xs font-semibold transition-colors flex items-center gap-2 shrink-0 disabled:opacity-50 cursor-pointer"
+                className={`${botaoSecundario} shrink-0`}
               >
                 <RotateCcw className={`w-3.5 h-3.5 ${feedbackLoading ? 'animate-spin' : ''}`} />
                 <span>Atualizar</span>
@@ -2722,18 +2743,18 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
           </div>
 
           {feedbackError && (
-            <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 rounded-xl p-4 text-xs font-semibold flex items-center gap-2">
+            <div className={`${seloVermelho} border rounded-xl p-4 text-base font-semibold flex items-center gap-2 ${quebra}`}>
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>Erro ao carregar feedback: {feedbackError}</span>
             </div>
           )}
 
-          <div className="bg-white dark:bg-[#0F172A] rounded-xl border border-stone-200 dark:border-[#243452] divide-y divide-stone-100 dark:divide-stone-800 overflow-hidden elev-xs">
+          <div className={`${cartao} divide-y divide-stone-100 dark:divide-stone-800 overflow-hidden elev-xs`}>
             {feedbackLoading && feedbackList.length === 0 && (
-              <div className="p-6 text-center text-xs text-stone-500 dark:text-slate-400">Carregando feedback…</div>
+              <div className={`${recuo} text-center text-base ${textoSuave}`}>Carregando feedback…</div>
             )}
             {!feedbackLoading && feedbackList.length === 0 && !feedbackError && (
-              <div className="p-6 text-center text-xs text-stone-500 dark:text-slate-400">Nenhum feedback recebido ainda.</div>
+              <div className={`${recuo} text-center text-base ${textoSuave}`}>Nenhum feedback recebido ainda.</div>
             )}
             {feedbackList
               .filter((f) => {
@@ -2742,63 +2763,50 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                 return true;
               })
               .map((f) => (
-              <div key={f.id} className="p-4 space-y-2 text-xs">
+              <div key={f.id} className={`${recuo} space-y-2 ${quebra}`}>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
-                    className={`text-[9px] px-2 py-0.5 rounded font-bold border uppercase tracking-wider ${
-                      f.type === 'problema'
-                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900'
-                        : f.type === 'sugestao'
-                        ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900'
-                        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900'
+                    className={`${bloco} px-2 py-0.5 rounded border ${
+                      f.type === 'problema' ? seloVermelho : f.type === 'sugestao' ? seloAmbar : seloVerde
                     }`}
                   >
                     {f.type}
                   </span>
-                  <span
-                    className={`text-[9px] px-2 py-0.5 rounded font-bold border uppercase tracking-wider ${
-                      f.status === 'resolvido'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900'
-                        : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900'
-                    }`}
-                  >
+                  <span className={`${bloco} px-2 py-0.5 rounded border ${f.status === 'resolvido' ? seloVerde : seloAmbar}`}>
                     {f.status === 'resolvido' ? 'Resolvido' : 'Pendente'}
                   </span>
-                  <span className="font-bold text-stone-900 dark:text-slate-100">{f.title}</span>
+                  <span className="min-w-0 text-base font-bold text-stone-900 dark:text-slate-100">{f.title}</span>
                   {(f.questionId || (MATERIAIS_NA_TELA && f.materialId)) && (
-                    <button
-                      onClick={() => handleOpenFeedbackTarget(f)}
-                      className="text-[11px] text-teal-700 dark:text-teal-400 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                    >
+                    <button onClick={() => handleOpenFeedbackTarget(f)} className={botaoDeLink}>
                       <span>{f.questionId ? 'Ver questão' : 'Ver conteúdo'}</span>
-                      <ArrowRight className="w-3 h-3" />
+                      <ArrowRight className="w-4 h-4 shrink-0" />
                     </button>
                   )}
                 </div>
-                <p className="text-stone-600 dark:text-slate-400 leading-relaxed">{f.description}</p>
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[10px] text-stone-400">
+                <p className={`${leitura} ${textoSuave}`}>{f.description}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className={`min-w-0 text-sm ${textoSuave}`}>
                     {f.userEmail || 'e-mail não disponível'} · {new Date(f.createdAt).toLocaleString('pt-BR')}
                   </span>
                   {f.status !== 'resolvido' ? (
                     <button
                       onClick={() => handleResolveFeedback(f)}
                       disabled={updatingFeedbackId === f.id}
-                      className="px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 hover:dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                      className={`${botaoSecundarioForma} ${tomVerde}`}
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>Marcar como Resolvido</span>
                     </button>
                   ) : (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
                         <span>Resolvido</span>
                       </span>
                       <button
                         onClick={() => handleReopenFeedback(f)}
                         disabled={updatingFeedbackId === f.id}
-                        className="text-[10px] text-stone-400 hover:text-stone-600 dark:hover:text-slate-300 underline cursor-pointer disabled:opacity-50"
+                        className={`${botaoDeLink} underline`}
                       >
                         Reabrir
                       </button>

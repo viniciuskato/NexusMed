@@ -13,6 +13,7 @@ import { ConnectionNotice } from '../common/ConnectionNotice';
 import { ListaDeEnvios, type EnvioDaLista } from '../material/ListaDeEnvios';
 import { publicarEnvioPeloAdmin } from '../../utils/publicarEnvioPeloAdmin';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
+import { cartao, leitura, quebra, recuo, textoSuave } from '../common/estilos';
 
 // Aba "Envios" da Área Editorial (44-E): todos os envios, de material e de
 // questões (44-H2). O revisor de IA só dá o parecer (44-F, D-12); desde a P8 o
@@ -52,11 +53,11 @@ export const EnviosDeMaterialAdmin: React.FC<EnviosDeMaterialAdminProps> = ({ di
 
   return (
     <div id="admin-envios-de-material" className="space-y-4">
-      <div className="bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
-        <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">
+      <div className={`${cartao} ${recuo} ${quebra} elev-xs`}>
+        <h3 className="font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
           {MATERIAIS_NA_TELA ? 'Envios de material e de questões' : 'Envios de questões'}
         </h3>
-        <p className="text-[11px] text-stone-500 dark:text-slate-400">
+        <p className={`${leitura} ${textoSuave}`}>
           {MATERIAIS_NA_TELA ? 'Materiais e questões enviados' : 'Questões enviadas'} pelo site, do mais novo para o mais antigo. O revisor de IA dá o parecer
           (o veredito e os achados), a cada 15 minutos, quando o computador do dono está ligado; ele só aconselha, e
           quem decide e publica é você. “Publicar” (ou “Aplicar atualização”) funciona com qualquer parecer e pede

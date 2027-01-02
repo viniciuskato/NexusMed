@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { SourceSummary } from '../../types';
 import { contentProvenanceRepository } from '../../repositories/ContentProvenanceRepository';
+import { botaoDeIcone, campo, quebra, textoSuave } from '../common/estilos';
 
 // ============================================================================
 // SourceSelector (Prompt 21-D)
@@ -65,15 +66,15 @@ export default function SourceSelector({ id, selected, onSelect, onClear, disabl
   return (
     <div ref={containerRef} className="relative">
       {selected ? (
-        <div className="flex items-center gap-1.5 px-2 py-1.5 rounded border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40">
-          <div className="flex-1 min-w-0">
-            <p className="text-stone-800 dark:text-slate-200 font-semibold truncate">{selected.citationText}</p>
+        <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-900 bg-teal-50 dark:bg-teal-950/40">
+          <div className={`flex-1 min-w-0 ${quebra}`}>
+            <p className="text-base text-stone-800 dark:text-slate-200 font-semibold">{selected.citationText}</p>
             {selected.url && (
               <a
                 href={selected.url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[10px] text-teal-700 dark:text-teal-400 underline"
+                className="flex min-h-11 items-center text-sm text-teal-800 dark:text-teal-300 underline"
               >
                 {selected.url}
               </a>
@@ -83,16 +84,16 @@ export default function SourceSelector({ id, selected, onSelect, onClear, disabl
             <button
               type="button"
               onClick={onClear}
-              className="p-1 rounded text-stone-400 hover:text-stone-700 dark:hover:text-slate-200 cursor-pointer shrink-0"
+              className={botaoDeIcone}
               title="Trocar fonte"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-5 h-5" />
             </button>
           )}
         </div>
       ) : (
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2 top-2" />
+          <Search className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             id={id}
             type="text"
@@ -101,7 +102,7 @@ export default function SourceSelector({ id, selected, onSelect, onClear, disabl
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setOpen(true)}
             placeholder="Buscar fonte por título, autoria, ano, DOI ou URL..."
-            className="w-full pl-7 pr-2 py-1.5 rounded border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0B1424] text-stone-900 dark:text-slate-100 disabled:opacity-50"
+            className={`${campo} pl-10 disabled:opacity-50`}
           />
         </div>
       )}
@@ -109,9 +110,9 @@ export default function SourceSelector({ id, selected, onSelect, onClear, disabl
       {open && !selected && (
         <div className="absolute z-30 mt-1 w-full max-h-56 overflow-y-auto rounded-lg border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0F172A] elev-md">
           {loading ? (
-            <p className="px-3 py-2 text-stone-500 dark:text-slate-400">Buscando…</p>
+            <p className={`px-3 py-2 text-base ${textoSuave}`}>Buscando…</p>
           ) : results.length === 0 ? (
-            <p className="px-3 py-2 text-stone-500 dark:text-slate-400">
+            <p className={`px-3 py-2 text-base ${textoSuave}`}>
               {searched ? 'Fonte não cadastrada.' : 'Digite para buscar.'}
             </p>
           ) : (
@@ -125,12 +126,12 @@ export default function SourceSelector({ id, selected, onSelect, onClear, disabl
                       setQuery('');
                       setOpen(false);
                     }}
-                    className="w-full text-left px-3 py-2 hover:bg-stone-100 dark:hover:bg-[#1A2845] border-b border-stone-100 dark:border-[#243452] last:border-b-0 cursor-pointer"
+                    className={`w-full min-h-11 text-left px-3 py-2 hover:bg-stone-100 dark:hover:bg-[#1A2845] border-b border-stone-100 dark:border-[#243452] last:border-b-0 cursor-pointer ${quebra}`}
                   >
-                    <p className="text-stone-800 dark:text-slate-200 font-semibold truncate">{s.citationText}</p>
-                    <p className="text-[10px] text-stone-400 flex items-center gap-2">
+                    <p className="text-base text-stone-800 dark:text-slate-200 font-semibold">{s.citationText}</p>
+                    <p className={`text-base ${textoSuave} flex flex-wrap items-center gap-x-2`}>
                       <span>{s.tipo}</span>
-                      {s.url && <span className="truncate">{s.url}</span>}
+                      {s.url && <span className="min-w-0">{s.url}</span>}
                     </p>
                   </button>
                 </li>

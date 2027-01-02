@@ -1,5 +1,18 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import {
+  botaoDeIcone,
+  botaoPrincipal,
+  botaoSecundario,
+  botaoSecundarioForma,
+  campo,
+  quebra,
+  recuo,
+  rotulo,
+  selo,
+  textoSuave,
+  tituloJanela,
+} from '../common/estilos';
 import { FileUp, X, CheckCircle2, AlertTriangle, Upload } from 'lucide-react';
 import { Compendium, Discipline, Question, QuestionMaterialLink, Theme } from '../../types';
 import { SafeMarkdown, parseInline } from '../common/SafeMarkdown';
@@ -82,6 +95,9 @@ type WizardState =
 function isRowReady(row: RowState): boolean {
   return row.preview.blockingErrors.length === 0 && row.selecionada && !!row.overrideDisciplineId && !!row.overrideThemeId;
 }
+
+// Lista que ainda falta escolher: o mesmo campo, com a borda em vermelho.
+const campoQueFalta = campo.replace('border-slate-500', 'border-rose-600');
 
 export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
   disciplines,
@@ -243,27 +259,27 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
         aria-labelledby="import-questions-title"
         aria-modal="true"
         data-testid="import-questions-modal"
-        className="w-full max-w-3xl my-4 sm:my-8 bg-white dark:bg-[#0F172A] rounded-2xl border-2 border-teal-500/50 dark:border-teal-500/60 p-6 sm:p-8 elev-md space-y-6 text-xs animate-in fade-in"
+        className={`w-full max-w-3xl my-4 sm:my-8 bg-white dark:bg-[#0F172A] rounded-3xl border-2 border-teal-500/50 dark:border-teal-500/60 ${recuo} sm:p-8 elev-md space-y-6 text-base ${quebra} animate-in fade-in`}
       >
-        <div className="flex items-center justify-between border-b border-stone-200 dark:border-[#243452] pb-3">
-          <div className="flex items-center gap-2">
-            <FileUp className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-            <h3 id="import-questions-title" className="font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
+        <div className="flex items-center justify-between gap-2 border-b border-stone-200 dark:border-[#243452] pb-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <FileUp className="w-5 h-5 shrink-0 text-teal-700 dark:text-teal-400" />
+            <h3 id="import-questions-title" className={`min-w-0 ${tituloJanela}`}>
               Importar questões
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-slate-200 hover:bg-stone-100 dark:hover:bg-[#142038] cursor-pointer"
+            className={botaoDeIcone}
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
         {state.step === 'pick' && (
           <div className="space-y-4">
-            <p className="text-stone-600 dark:text-slate-400">
+            <p className={textoSuave}>
               Selecione um arquivo <code>.md</code> com um lote de questões — cada questão começa com um
               heading <code>## Questão N</code>. O sistema vai conferir cada uma e mostrar uma
               pré-visualização antes de criar qualquer coisa — nada é gravado até você confirmar. Cada
@@ -272,11 +288,11 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
             </p>
             <label
               htmlFor="import-questions-file-input"
-              className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-stone-300 dark:border-[#243452] rounded-xl py-10 cursor-pointer hover:border-teal-500 hover:bg-teal-50/40 dark:hover:bg-teal-950/20 transition-colors"
+              className="flex min-h-12 flex-col items-center justify-center gap-2 text-center border-2 border-dashed border-slate-500 rounded-xl py-8 px-2 cursor-pointer hover:border-teal-500 hover:bg-teal-50/40 dark:hover:bg-teal-950/20 transition-colors"
             >
-              <Upload className="w-6 h-6 text-teal-600 dark:text-teal-400" />
+              <Upload className="w-6 h-6 text-teal-700 dark:text-teal-400" />
               <span className="font-bold text-stone-700 dark:text-slate-300">Selecionar arquivo</span>
-              <span className="text-stone-400">.md ou .markdown</span>
+              <span className={`text-sm ${textoSuave}`}>.md ou .markdown</span>
             </label>
             <input
               id="import-questions-file-input"
@@ -288,17 +304,17 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
             />
 
             <section aria-labelledby="import-questions-colar-titulo" className="space-y-3 border-t border-stone-200 dark:border-[#243452] pt-4">
-              <h4 id="import-questions-colar-titulo" className="font-bold text-stone-800 dark:text-slate-200 text-sm">
+              <h4 id="import-questions-colar-titulo" className="font-bold text-stone-800 dark:text-slate-200 text-lg">
                 Colar texto
               </h4>
-              <p className="text-stone-600 dark:text-slate-400">
+              <p className={textoSuave}>
                 Cole o texto de uma prova de residência (como sai do PDF). A Hígia separa questão por questão —
                 enunciado, alternativas e gabarito — e mostra a prévia antes de gravar. A banca e o ano valem para a
                 prova inteira. Também serve o texto no formato <code>.md</code> acima.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_8rem] gap-3">
-                <div>
-                  <label htmlFor="import-questions-banca" className="font-semibold text-stone-600 dark:text-slate-400 block mb-0.5">
+                <div className="min-w-0">
+                  <label htmlFor="import-questions-banca" className={`${rotulo} ${textoSuave} block mb-1`}>
                     Banca / instituição
                   </label>
                   <input
@@ -308,11 +324,11 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     onChange={(e) => setBanca(e.target.value)}
                     placeholder="Ex.: ENARE, USP-SP"
                     autoComplete="off"
-                    className="w-full p-2 rounded-lg border border-stone-300 dark:border-[#243452] bg-white dark:bg-[#0B1220] text-stone-900 dark:text-slate-100 text-xs"
+                    className={campo}
                   />
                 </div>
-                <div>
-                  <label htmlFor="import-questions-ano" className="font-semibold text-stone-600 dark:text-slate-400 block mb-0.5">
+                <div className="min-w-0">
+                  <label htmlFor="import-questions-ano" className={`${rotulo} ${textoSuave} block mb-1`}>
                     Ano
                   </label>
                   <input
@@ -324,12 +340,12 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     onChange={(e) => setAnoTexto(e.target.value)}
                     placeholder="2025"
                     autoComplete="off"
-                    className="w-full p-2 rounded-lg border border-stone-300 dark:border-[#243452] bg-white dark:bg-[#0B1220] text-stone-900 dark:text-slate-100 text-xs"
+                    className={campo}
                   />
                 </div>
               </div>
               <div>
-                <label htmlFor="import-questions-texto" className="font-semibold text-stone-600 dark:text-slate-400 block mb-0.5">
+                <label htmlFor="import-questions-texto" className={`${rotulo} ${textoSuave} block mb-1`}>
                   Texto da prova
                 </label>
                 <textarea
@@ -339,23 +355,23 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                   onChange={(e) => setTextoColado(e.target.value)}
                   placeholder={'1. Enunciado da questão...\nA) alternativa\nB) alternativa\n...\n\nGabarito\n1-B'}
                   spellCheck={false}
-                  className="w-full p-2 rounded-lg border border-stone-300 dark:border-[#243452] bg-white dark:bg-[#0B1220] text-stone-900 dark:text-slate-100 text-xs font-mono"
+                  className={`${campo} py-3 font-mono`}
                 />
               </div>
               {motivosParaDesligar.length > 0 && (
-                <ul id="import-questions-colar-motivo" className="list-disc list-inside text-amber-700 dark:text-amber-400 space-y-0.5">
+                <ul id="import-questions-colar-motivo" className="list-disc list-inside text-amber-800 dark:text-amber-300 space-y-0.5">
                   {motivosParaDesligar.map((m) => (
                     <li key={m}>{m}</li>
                   ))}
                 </ul>
               )}
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end">
                 <button
                   type="button"
                   onClick={handleColar}
                   disabled={motivosParaDesligar.length > 0}
                   aria-describedby={motivosParaDesligar.length > 0 ? 'import-questions-colar-motivo' : undefined}
-                  className="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:hover:bg-teal-500 text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className={botaoPrincipal}
                 >
                   Ler texto e ver a prévia
                 </button>
@@ -366,24 +382,24 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
 
         {state.step === 'error' && (
           <div className="space-y-4">
-            <div className="flex items-start gap-3 p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900">
+            <div className={`flex items-start gap-3 ${recuo} rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900`}>
               <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-              <div className="space-y-2">
-                <p className="font-bold text-rose-700 dark:text-rose-300">
+              <div className="min-w-0 space-y-2">
+                <p className="font-bold text-rose-800 dark:text-rose-300">
                   Não foi possível importar {state.nome}.
                 </p>
-                <ul className="list-disc list-inside text-rose-700 dark:text-rose-300 space-y-1">
+                <ul className="list-disc list-inside text-rose-800 dark:text-rose-300 space-y-1">
                   {state.errors.map((err, i) => (
                     <li key={i}>{err}</li>
                   ))}
                 </ul>
               </div>
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setState({ step: 'pick' })}
-                className="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:hover:bg-teal-500 text-xs font-bold transition-all cursor-pointer"
+                className={botaoPrincipal}
               >
                 {state.origem === 'colado' ? 'Voltar ao texto colado' : 'Escolher outro arquivo'}
               </button>
@@ -393,7 +409,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
 
         {state.step === 'preview' && (
           <div className="space-y-4">
-            <div className="p-3 rounded-lg bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 text-sky-800 dark:text-sky-300">
+            <div className={`${recuo} rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900 text-sky-800 dark:text-sky-300`}>
               {state.rows.length} questão(ões) encontrada(s) {state.origem === 'colado' ? 'no texto colado' : `em ${state.nome}`}. Cada uma vira um{' '}
               <strong>rascunho</strong> independente — revise disciplina/tema onde marcado antes de
               confirmar.
@@ -407,7 +423,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
             {state.avisos.length > 0 && (
               <ul
                 data-testid="import-questions-avisos"
-                className="list-disc list-inside p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 space-y-0.5"
+                className={`list-disc list-inside ${recuo} rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 space-y-0.5`}
               >
                 {state.avisos.map((a) => (
                   <li key={a}>{a}</li>
@@ -418,10 +434,10 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
             {state.origem === 'colado' && (
               <div
                 data-testid="import-questions-aplicar-todas"
-                className="flex flex-col sm:flex-row sm:items-end gap-2 p-3 rounded-lg border border-stone-200 dark:border-[#243452]"
+                className={`flex flex-col sm:flex-row sm:items-end gap-2 ${recuo} rounded-xl border border-stone-200 dark:border-[#243452]`}
               >
-                <div className="flex-1">
-                  <label htmlFor="import-questions-todas-disciplina" className="font-semibold text-stone-600 dark:text-slate-400 block mb-0.5">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="import-questions-todas-disciplina" className={`${rotulo} ${textoSuave} block mb-1`}>
                     Disciplina para todas
                   </label>
                   <select
@@ -431,7 +447,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                       setParaTodasDisciplina(e.target.value);
                       setParaTodasTema('');
                     }}
-                    className="w-full p-1.5 rounded-lg border border-stone-300 dark:border-[#243452] bg-white dark:bg-[#0B1220] text-stone-900 dark:text-slate-100 text-[11px]"
+                    className={campo}
                   >
                     <option value="">selecione</option>
                     {disciplines.map((d) => (
@@ -441,8 +457,8 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     ))}
                   </select>
                 </div>
-                <div className="flex-1">
-                  <label htmlFor="import-questions-todas-tema" className="font-semibold text-stone-600 dark:text-slate-400 block mb-0.5">
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="import-questions-todas-tema" className={`${rotulo} ${textoSuave} block mb-1`}>
                     Tema para todas
                   </label>
                   <select
@@ -450,7 +466,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     value={paraTodasTema}
                     onChange={(e) => setParaTodasTema(e.target.value)}
                     disabled={!paraTodasDisciplina}
-                    className="w-full p-1.5 rounded-lg border border-stone-300 dark:border-[#243452] bg-white dark:bg-[#0B1220] text-stone-900 dark:text-slate-100 text-[11px] disabled:opacity-50"
+                    className={`${campo} disabled:opacity-50`}
                   >
                     <option value="">selecione</option>
                     {themes
@@ -466,7 +482,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                   type="button"
                   onClick={aplicarATodas}
                   disabled={!paraTodasDisciplina || !paraTodasTema}
-                  className="px-3 py-1.5 rounded-lg border border-teal-600 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30 text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className={`${botaoSecundarioForma} border-teal-700 dark:border-teal-400 text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/30`}
                 >
                   Aplicar a todas
                 </button>
@@ -484,49 +500,49 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                   <div
                     key={i}
                     data-testid={`import-questions-row-${preview.index}`}
-                    className={`p-3.5 rounded-xl border space-y-2.5 ${
+                    className={`${recuo} rounded-2xl border space-y-2.5 ${
                       blocked
                         ? 'border-rose-300 dark:border-rose-900 bg-rose-50/60 dark:bg-rose-950/20'
                         : 'border-stone-200 dark:border-[#243452] bg-stone-50/60 dark:bg-[#0B1220]/60'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-bold text-stone-800 dark:text-slate-200">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="min-w-0 flex-1 basis-40 font-bold text-stone-800 dark:text-slate-200">
                         Questão {preview.index}
-                        <span className="font-normal text-stone-500 dark:text-slate-400">
+                        <span className={`font-normal ${textoSuave}`}>
                           {' '}
                           — {preview.questionStem ? preview.questionStem.slice(0, 90) : '(sem comando)'}
                           {preview.questionStem.length > 90 ? '…' : ''}
                         </span>
                       </p>
                       {blocked ? (
-                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800`}>
                           {preview.anulada ? 'Anulada' : 'Bloqueada'}
                         </span>
                       ) : !row.selecionada ? (
-                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-stone-300 dark:border-slate-700">
+                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-stone-200 dark:bg-slate-800 text-stone-700 dark:text-slate-300 border border-stone-300 dark:border-slate-700`}>
                           Desmarcada
                         </span>
                       ) : isRowReady(row) ? (
-                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800`}>
                           Pronta
                         </span>
                       ) : (
-                        <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                        <span className={`${selo} shrink-0 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800`}>
                           Falta disciplina/tema
                         </span>
                       )}
                     </div>
 
                     {editavel && (
-                      <p className="text-stone-500 dark:text-slate-400">
+                      <p className={textoSuave}>
                         Banca: {preview.institution || '—'} · Ano: {preview.year || '—'}
                       </p>
                     )}
 
                     {row.jaExiste && (
-                      <div className="flex flex-wrap items-center gap-2 text-amber-700 dark:text-amber-400">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800">
+                      <div className="flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-300">
+                        <span className={`${selo} px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800`}>
                           Já existe
                         </span>
                         <span>
@@ -536,8 +552,8 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     )}
 
                     {row.repetidaNoTexto && (
-                      <div className="flex flex-wrap items-center gap-2 text-amber-700 dark:text-amber-400">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800">
+                      <div className="flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-300">
+                        <span className={`${selo} px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800`}>
                           Repetida neste texto
                         </span>
                         <span>Mesmo enunciado, banca e ano de uma questão que aparece antes neste mesmo texto — vem desmarcada.</span>
@@ -545,12 +561,12 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     )}
 
                     {!blocked && (
-                      <label className="flex items-center gap-2 text-stone-700 dark:text-slate-300 cursor-pointer w-fit">
+                      <label className="flex min-h-11 w-fit items-center gap-2 text-stone-700 dark:text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={row.selecionada}
                           onChange={(e) => updateRow(i, { selecionada: e.target.checked })}
-                          className="w-3.5 h-3.5 accent-teal-600"
+                          className="w-5 h-5 shrink-0 accent-[#0f766e]"
                         />
                         Importar a questão {preview.index}
                       </label>
@@ -558,8 +574,8 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
 
                     {!blocked && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                          <span className="font-semibold text-stone-600 dark:text-slate-400 block mb-0.5">
+                        <div className="min-w-0">
+                          <span className={`${rotulo} ${textoSuave} block mb-1`}>
                             Disciplina
                           </span>
                           {row.overrideDisciplineId && !editavel ? (
@@ -571,11 +587,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                               value={row.overrideDisciplineId ?? ''}
                               aria-label={`Disciplina da questão ${preview.index}`}
                               onChange={(e) => updateRow(i, { overrideDisciplineId: e.target.value, overrideThemeId: null })}
-                              className={`w-full p-1.5 rounded-lg border bg-white text-stone-900 dark:text-slate-100 text-[11px] ${
-                                row.overrideDisciplineId
-                                  ? 'border-stone-300 dark:border-[#243452] dark:bg-[#0B1220]'
-                                  : 'border-rose-300 dark:border-rose-800 dark:bg-rose-950/30'
-                              }`}
+                              className={row.overrideDisciplineId ? campo : campoQueFalta}
                             >
                               <option value="" disabled>
                                 {preview.disciplineName ? `"${preview.disciplineName}" não encontrada` : 'selecione'}
@@ -588,8 +600,8 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                             </select>
                           )}
                         </div>
-                        <div>
-                          <span className="font-semibold text-stone-600 dark:text-slate-400 block mb-0.5">Tema</span>
+                        <div className="min-w-0">
+                          <span className={`${rotulo} ${textoSuave} block mb-1`}>Tema</span>
                           {row.overrideThemeId && !editavel ? (
                             <p className="text-stone-900 dark:text-slate-100">
                               {themes.find((t) => t.id === row.overrideThemeId)?.name ?? preview.themeName}
@@ -600,11 +612,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                               aria-label={`Tema da questão ${preview.index}`}
                               onChange={(e) => updateRow(i, { overrideThemeId: e.target.value })}
                               disabled={!row.overrideDisciplineId}
-                              className={`w-full p-1.5 rounded-lg border bg-white text-stone-900 dark:text-slate-100 text-[11px] disabled:opacity-50 ${
-                                row.overrideThemeId
-                                  ? 'border-stone-300 dark:border-[#243452] dark:bg-[#0B1220]'
-                                  : 'border-rose-300 dark:border-rose-800 dark:bg-rose-950/30'
-                              }`}
+                              className={`${row.overrideThemeId ? campo : campoQueFalta} disabled:opacity-50`}
                             >
                               <option value="" disabled>
                                 {preview.themeName ? `"${preview.themeName}" não encontrado` : 'selecione'}
@@ -621,7 +629,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     )}
 
                     {preview.blockingErrors.length > 0 && (
-                      <ul className="list-disc list-inside text-rose-700 dark:text-rose-300 space-y-0.5">
+                      <ul className="list-disc list-inside text-rose-800 dark:text-rose-300 space-y-0.5">
                         {preview.blockingErrors.map((e, ei) => (
                           <li key={ei}>{e}</li>
                         ))}
@@ -629,14 +637,15 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     )}
 
                     <details className="text-stone-700 dark:text-slate-300">
-                      <summary className="cursor-pointer font-semibold">Ver enunciado e alternativas</summary>
-                      <div className="mt-1.5 space-y-2">
+                      <summary className="min-h-11 py-2.5 cursor-pointer font-semibold">Ver enunciado e alternativas</summary>
+                      {/* Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
+                      <div className="mt-1.5 space-y-2 [&_:is(ul,ol,blockquote,code)]:text-base">
                         {preview.clinicalVignette && <SafeMarkdown content={preview.clinicalVignette} />}
                         {preview.questionStem && <SafeMarkdown content={preview.questionStem} />}
                         {preview.options.length > 0 && (
                           <ul className="space-y-1">
                             {preview.options.map((o) => (
-                              <li key={o.letter} className={o.isCorrect ? 'font-semibold text-emerald-700 dark:text-emerald-400' : ''}>
+                              <li key={o.letter} className={o.isCorrect ? 'font-semibold text-emerald-800 dark:text-emerald-300' : ''}>
                                 {o.letter}) {parseInline(o.text)}
                                 {o.isCorrect && <span> — alternativa correta (gabarito)</span>}
                               </li>
@@ -647,8 +656,8 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                     </details>
 
                     {preview.missingFields.length > 0 && (
-                      <details className="text-amber-700 dark:text-amber-400">
-                        <summary className="cursor-pointer font-semibold">
+                      <details className="text-amber-800 dark:text-amber-300">
+                        <summary className="min-h-11 py-2.5 cursor-pointer font-semibold">
                           {preview.missingFields.length} campo(s) ausente(s) ou usando padrão
                         </summary>
                         <ul className="list-disc list-inside mt-1 space-y-0.5">
@@ -665,7 +674,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
 
             {/* D-18 (QUEST-1): sem materiais na tela, o lote não oferece ligar as questões a material. */}
             {MATERIAIS_NA_TELA && (
-              <div className="p-3.5 rounded-xl border border-stone-200 dark:border-[#243452]">
+              <div className="p-3.5 rounded-xl border border-stone-200 dark:border-[#243452] text-sm">
                 <QuestionMaterialLinksEditor
                   htmlId="import-questions-lot-materials"
                   label="Materiais cobrados por este lote"
@@ -678,11 +687,11 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
               </div>
             )}
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-stone-200 dark:border-[#243452]">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-stone-200 dark:border-[#243452]">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg border border-stone-200 dark:border-[#243452] text-stone-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-[#142038] text-xs font-bold transition-all cursor-pointer"
+                className={botaoSecundario}
               >
                 Cancelar
               </button>
@@ -690,7 +699,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                 type="button"
                 onClick={handleConfirm}
                 disabled={readyCount === 0}
-                className="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:hover:bg-teal-500 text-xs font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className={botaoPrincipal}
               >
                 Importar {readyCount} rascunho(s)
               </button>
@@ -698,12 +707,12 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
           </div>
         )}
 
-        {state.step === 'saving' && <p className="text-stone-600 dark:text-slate-400">Importando questões...</p>}
+        {state.step === 'saving' && <p className={textoSuave}>Importando questões...</p>}
 
         {state.step === 'done' && (
           <div className="space-y-4">
             <div
-              className={`flex items-start gap-3 p-4 rounded-xl border ${
+              className={`flex items-start gap-3 ${recuo} rounded-xl border ${
                 state.failures.length === 0
                   ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900'
                   : 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900'
@@ -714,7 +723,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
               ) : (
                 <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               )}
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <p
                   className={
                     state.failures.length === 0
@@ -734,11 +743,11 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                 )}
               </div>
             </div>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white dark:bg-teal-600 dark:hover:bg-teal-500 text-xs font-bold transition-all cursor-pointer"
+                className={botaoPrincipal}
               >
                 Fechar
               </button>

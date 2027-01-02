@@ -8,6 +8,7 @@ import { ConnectionNotice } from '../common/ConnectionNotice';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { dataDoEnvio } from '../material/ListaDeEnvios';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
+import { bloco, botaoSecundarioForma, cartao, leitura, quebra, recuo, textoSuave } from '../common/estilos';
 
 // Aba "Erros reportados" da Área Editorial (44-G): os erros que os usuários
 // apontaram em materiais publicados, com o material, o trecho, o texto, quem e
@@ -46,9 +47,9 @@ export const ErrosReportadosAdmin: React.FC = () => {
 
   return (
     <div id="admin-erros-reportados" className="space-y-4">
-      <div className="bg-white dark:bg-[#0F172A] p-4 rounded-xl border border-stone-200 dark:border-[#243452] elev-xs">
-        <h3 className="font-serif-reading text-base font-bold text-stone-900 dark:text-slate-100">Erros reportados</h3>
-        <p className="text-[11px] text-stone-500 dark:text-slate-400">
+      <div className={`${cartao} ${recuo} ${quebra} elev-xs`}>
+        <h3 className="font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">Erros reportados</h3>
+        <p className={`${leitura} ${textoSuave}`}>
           {MATERIAIS_NA_TELA
             ? 'Erros que usuários apontaram em materiais e questões publicados.'
             : 'Erros que usuários apontaram em questões publicadas.'} Abertos primeiro.{' '}
@@ -59,46 +60,46 @@ export const ErrosReportadosAdmin: React.FC = () => {
       </div>
       <ConnectionNotice status={status} />
       {aviso && (
-        <p role="alert" className="text-xs text-rose-800 dark:text-rose-300">
+        <p role="alert" className={`${leitura} text-rose-800 dark:text-rose-300`}>
           {aviso}
         </p>
       )}
       {reportes.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400">Nenhum erro foi reportado ainda.</p>
+        <p className={`${leitura} ${textoSuave}`}>Nenhum erro foi reportado ainda.</p>
       ) : (
-        <ul id="admin-erros-lista" className="space-y-2">
+        <ul id="admin-erros-lista" className="space-y-3">
           {ordenados.map((r) => (
             <li
               key={r.id}
               data-status={r.status}
-              className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col gap-1.5"
+              className={`${cartao} ${recuo} ${quebra} flex flex-col gap-2`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 min-w-0 break-words">
+                <p className="min-w-0 text-base font-semibold text-slate-900 dark:text-slate-100">
                   {r.materialTitle}
                 </p>
-                <span
-                  className={`shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold ${
+                <p
+                  className={`shrink-0 px-2 py-0.5 rounded-md ${bloco} ${
                     r.status === 'aberto'
                       ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
                       : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200'
                   }`}
                 >
                   {r.status === 'aberto' ? 'Aberto' : 'Resolvido'}
-                </span>
+                </p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className={`${leitura} ${textoSuave}`}>
                 Reportado em {dataDoEnvio(r.createdAt)}
                 {r.reporter ? ` · por ${r.reporter.name || r.reporter.email}` : ''}
                 {r.status === 'resolvido' && r.resolvedAt ? ` · resolvido em ${dataDoEnvio(r.resolvedAt)}` : ''}
               </p>
-              <p data-testid="reporte-texto" className="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-words">
+              <p data-testid="reporte-texto" className={`${leitura} text-slate-800 dark:text-slate-200 whitespace-pre-wrap`}>
                 {r.description}
               </p>
               {r.excerpt && (
                 <blockquote
                   data-testid="reporte-trecho"
-                  className="pl-3 border-l-2 border-slate-300 dark:border-slate-600 text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-words"
+                  className={`pl-3 border-l-2 border-slate-300 dark:border-slate-600 ${leitura} ${textoSuave} whitespace-pre-wrap`}
                 >
                   {r.excerpt}
                 </blockquote>
@@ -109,7 +110,7 @@ export const ErrosReportadosAdmin: React.FC = () => {
                     type="button"
                     disabled={ocupadoId === r.id}
                     onClick={() => void resolver(r)}
-                    className="min-h-11 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white text-xs font-semibold cursor-pointer"
+                    className={`${botaoSecundarioForma} border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`}
                   >
                     {ocupadoId === r.id ? 'Marcando…' : 'Marcar como resolvido'}
                   </button>
