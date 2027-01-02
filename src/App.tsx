@@ -186,6 +186,11 @@ function AuthenticatedApp() {
     tentativas?: QuestionAttemptSummary[];
   } | null>(null);
   const [isTestarOpen, setIsTestarOpen] = useState(false);
+  // HIGIA-10b: a disciplina com que o caderno abre quando se vem da sugestão da Hígia. Vale só para essa ida.
+  const [disciplinaDoCaderno, setDisciplinaDoCaderno] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (activeView !== 'errors') setDisciplinaDoCaderno(undefined);
+  }, [activeView]);
 
   // Deep-link / Context State
   const [selectedCompendiumId, setSelectedCompendiumId] = useState<string | null>(null);
@@ -838,6 +843,12 @@ function AuthenticatedApp() {
               compendiums={compendiums}
               lastReadingSession={lastReadingSession}
               onSelectView={handleSelectView}
+              onAbrirCaderno={(disciplinaId) => {
+                // Do topo, e não de onde a pessoa tinha parado (R5).
+                esquecerRolagem('errors');
+                setDisciplinaDoCaderno(disciplinaId);
+                handleSelectView('errors');
+              }}
               onOpenCompendium={(compendiumId, sectionId) => handleOpenCompendium(compendiumId, sectionId)}
               onTestarOQueLi={MATERIAIS_NA_TELA ? () => setIsTestarOpen(true) : undefined}
               onImportarQuestoes={isAdmin ? handleAbrirImportarQuestoes : undefined}
@@ -1021,6 +1032,7 @@ function AuthenticatedApp() {
               onComecarRevisao={handleRefazer}
               onFazerQuestoes={() => handleSelectView('questions')}
               userId={user.id}
+              disciplinaInicial={disciplinaDoCaderno}
               onStartErrorSimulado={handleTrainMistakesUntimed}
               onUpdate={refreshData}
               onSwitchToOverview={() => setActiveView(VIEW_INICIAL)}

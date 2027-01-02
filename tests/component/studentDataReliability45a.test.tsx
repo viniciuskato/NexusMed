@@ -135,17 +135,18 @@ describe('45-A parte 2 — confirmação de resposta', () => {
     await waitFor(() => expect(screen.getByText(/correção pendente/i)).toBeTruthy());
     expect(createFlashcardMock).not.toHaveBeenCalled();
     expect(onAnswerRecorded).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Resposta incorreta/i)).toBeNull();
+    // HIGIA-10b: o aviso de 3,5 s saiu; o que diz que errou é o título do quadro.
+    expect(screen.queryByText(/Resposta incorreta|Por que a sua está errada/i)).toBeNull();
     expect(subscribeToCorrectionMock).toHaveBeenCalledWith('op-pendente', expect.any(Function));
 
     await act(async () => onCorrection({ status: 'confirmed', review: incorrectReview }));
 
-    await waitFor(() => expect(screen.getByText(/Resposta incorreta/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/Resposta incorreta|Por que a sua está errada/i)).toBeTruthy());
     // CORTE-1 (D-14): errar não gera mais cartão; o erro vai para o caderno e só. A questão respondida não oferece
     // "Criar cartão" nem fala de flashcards ou repetição espaçada.
     expect(createFlashcardMock).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: /Criar cartão/ })).toBeNull();
-    expect(screen.getAllByText(/catalogada automaticamente no seu/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Foi para o seu caderno\./).length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/flashcard|cartão|SRS|repetição espaçada/i);
     expect(onAnswerRecorded).toHaveBeenCalledTimes(1);
   });

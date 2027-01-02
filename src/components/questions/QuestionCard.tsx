@@ -32,6 +32,9 @@ import { textoDaDificuldade } from '../../utils/dificuldade';
 import { linhaDepoisDoAcerto, VOLTA_AMANHA } from '../../utils/revisaoDoDia';
 import { selo as estiloDeSelo } from '../common/estilos';
 import { QuadroDoResultado } from './QuadroDoResultado';
+import { useMostrarHigia } from '../../hooks/useMostrarHigia';
+import { falaDoAcerto, falaDoErro, type Fala } from '../../utils/falaDaHigia';
+import { FalaDaHigia } from '../higia/FalaDaHigia';
 
 const CORRECTION_FAILED_MESSAGE = 'Não foi possível confirmar a resposta. Revise a alternativa e tente novamente.';
 const SEND_FAILED_MESSAGE = 'Não foi possível enviar a resposta agora. Tente novamente.';
@@ -47,6 +50,20 @@ const emCampoOuJanela = (alvo: HTMLElement | null) =>
   !!alvo && (alvo.isContentEditable || !!alvo.closest('select, [role="dialog"]'));
 /** E o de um botão ou link, deles (as alternativas tratam o próprio Enter). */
 const emBotaoOuLink = (alvo: HTMLElement | null) => !!alvo?.closest('button, a, [role="button"]');
+
+/**
+ * Desce até o quadro do resultado (HIGIA-10b, R8), abaixo das barras presas no topo: a do app e, no simulado e na
+ * revisão, a da sessão. Com "menos movimento", vai direto.
+ */
+function rolarAte(alvo: HTMLElement) {
+  const barras = [...document.querySelectorAll<HTMLElement>('[data-barra-fixa]')];
+  const coberto = Math.max(0, ...barras.map((b) => (parseFloat(getComputedStyle(b).top) || 0) + b.offsetHeight));
+  const direto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({
+    top: window.scrollY + alvo.getBoundingClientRect().top - coberto - 8,
+    behavior: direto ? 'instant' : 'smooth',
+  });
+}
 
 interface QuestionCardProps {
   question: Question;
@@ -181,6 +198,29 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // Muda a cada questão mostrada e é nulo fora da tela: o que chega atrasado confere aqui antes de mexer em algo.
   const shownRef = useRef<symbol | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // A correção que chegou nesta visita (HIGIA-10b, R6 e R8): só dela saem a Hígia e a rolagem. Resposta que já
+  // estava gravada, ou que foi corrigida com outra questão na tela, não conta. `rolar`: chegou na hora.
+  const [agora, setAgora] = useState<{ questionId: string; rolar: boolean } | null>(null);
+  const [mostrarHigia] = useMostrarHigia();
+  const [acerto, setAcerto] = useState<{ questionId: string; fala: Fala } | null>(null);
+  const anuncioRef = useRef<HTMLDivElement>(null);
+  // O envio que a pessoa acabou de fazer neste cartão, na sessão: só a correção dele, vinda direto, move a página.
+  // Qualquer outro estado depois do envio (pendente, recusada) e a troca de questão o desfazem.
+  const [envio, setEnvio] = useState<string | null>(null);
+  // Durante o desenho, para a Hígia entrar junto com o quadro e a questão nova nunca herdar nada da anterior.
+  const [visto, setVisto] = useState({ questionId: question.id, status: studyStatus });
+  if (visto.questionId !== question.id || visto.status !== studyStatus) {
+    setVisto({ questionId: question.id, status: studyStatus });
+    if (visto.questionId !== question.id || studyStatus !== 'sending') setEnvio(null);
+    if (visto.questionId !== question.id) setAgora(null);
+    else if (visto.status && studyStatus === 'confirmed' && announces) {
+      setAgora({ questionId: question.id, rolar: envio === question.id && !isClosed });
+    }
+  }
+  useEffect(() => {
+    if (agora?.rolar && anuncioRef.current) rolarAte(anuncioRef.current);
+  }, [agora]);
 
   // Material da biblioteca associado
   const matchedCompendium = compendiums?.find((c) => c.id === question.compendiumRefId);
@@ -392,6 +432,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     if (shownRef.current && streak > 0 && streak % CELEBRATION_STREAK_LENGTH === 0) {
       triggerCelebration();
     }
+    return streak;
   }, [question.disciplineId]);
 
   // setToastMessage é estável (setState do React); sem dependências reais.
@@ -422,18 +463,26 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     }
   }, [question.id]);
 
-  const announceResult = useCallback(async (isCorrect: boolean) => {
-    if (!isCorrect) {
-      showToast('Resposta incorreta. Questão catalogada automaticamente no seu Caderno de Erros!');
-      return;
-    }
-    showToast('Resposta correta! Excelente raciocínio clínico.');
-    try {
-      await checkStreakCelebration();
-    } catch {
-      // Celebração é opcional: sem rede para ler o histórico (45-G), só não celebra.
-    }
-  }, [showToast, checkStreakCelebration]);
+  // Depois de um acerto, o confete e a fala da Hígia leem o histórico. O erro não lê nada: a fala dele sai do
+  // que já está no quadro. O resultado nunca espera por isto, e o que chega com outra questão na tela é jogado fora.
+  const announceResult = useCallback(async (isCorrect: boolean, noChute: boolean) => {
+    if (!isCorrect) return;
+    const shown = shownRef.current;
+    const [sequencia, historico] = await Promise.allSettled([
+      checkStreakCelebration(),
+      // Numa função `async`: repositório sem `getAttempts` vira falha da promessa, e não um erro solto.
+      (async () => answersRepository.getAttempts())(),
+    ]);
+    if (shownRef.current !== shown) return;
+    const fala = falaDoAcerto({
+      questionId: question.id,
+      sequencia: sequencia.status === 'fulfilled' ? sequencia.value : 0,
+      disciplina: discipline?.name,
+      tentativas: historico.status === 'fulfilled' ? historico.value : [],
+      noChute,
+    });
+    if (fala) setAcerto({ questionId: question.id, fala });
+  }, [question.id, discipline?.name, checkStreakCelebration]);
 
   // Na sessão de estudos quem envia é ela; o cartão só avisa o que mudou na
   // questão que está na tela. Trocar de questão não é novidade e não avisa.
@@ -444,7 +493,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     seenStudyRef.current = { questionId: question.id, status: studyStatus };
     if (!seen?.status || seen.questionId !== question.id || seen.status === studyStatus) return;
     if (studyStatus === 'confirmed') {
-      if (announces) void announceResult(studyIsCorrect);
+      if (announces) void announceResult(studyIsCorrect, false);
     } else if (studyStatus === 'refused') showToast(CORRECTION_FAILED_MESSAGE);
     else if (studyStatus === 'open' && seen.status === 'sending') showToast(SEND_FAILED_MESSAGE);
   }, [question.id, studyStatus, studyIsCorrect, announces, announceResult, showToast]);
@@ -457,7 +506,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // listener foi montado.
   const applyConfirmedReview = useCallback(async (
     record: QuestionAnswerRecord,
-    review: QuestionReviewResult
+    review: QuestionReviewResult,
+    naHora: boolean
   ) => {
     if (correctionAppliedRef.current) return;
     correctionAppliedRef.current = true;
@@ -469,13 +519,14 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     setIsCorrectionPending(false);
     setIsSubmitted(true);
     setAnswerOrigin('session');
+    setAgora({ questionId: record.questionId, rolar: naHora });
     answerSubmissionRef.current = false;
 
     if (onAnswerRecorded) onAnswerRecorded(record);
 
     if (!isCorrect) setShowErrorTagger(true);
     void showReturn(isCorrect, record.answerStrategy === 'guess');
-    await announceResult(isCorrect);
+    await announceResult(isCorrect, record.answerStrategy === 'guess');
   }, [errorReason, onAnswerRecorded, showReturn, announceResult]);
 
   const applyCorrectionFailure = useCallback(() => {
@@ -488,6 +539,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   const handleConfirmAnswer = useCallback(async () => {
     if (onStudyConfirm) {
+      if (studyStatus === 'open' || studyStatus === 'refused') setEnvio(question.id);
       onStudyConfirm(question.id);
       return;
     }
@@ -515,7 +567,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       // A pessoa já saiu: a resposta está guardada, e o resultado aparece onde ela estiver.
       if (!shownRef.current) return;
       if (submission.status === 'confirmed') {
-        await applyConfirmedReview(record, submission.review);
+        await applyConfirmedReview(record, submission.review, true);
         return;
       }
       if (submission.status === 'failed') {
@@ -532,7 +584,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
           correctionUnsubscribeRef.current?.();
           correctionUnsubscribeRef.current = null;
           setIsAnswerSubmitting(false);
-          if (outcome.status === 'confirmed') void applyConfirmedReview(record, outcome.review);
+          if (outcome.status === 'confirmed') void applyConfirmedReview(record, outcome.review, false);
           else applyCorrectionFailure();
         }
       );
@@ -541,7 +593,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       setIsAnswerSubmitting(false);
       showToast(SEND_FAILED_MESSAGE);
     }
-  }, [onStudyConfirm, selectedOption, isSubmitted, isCorrectionPending, question, errorReason, isGuess, onAnswerSubmitted, applyConfirmedReview, applyCorrectionFailure, showToast]);
+  }, [onStudyConfirm, studyStatus, selectedOption, isSubmitted, isCorrectionPending, question, errorReason, isGuess, onAnswerSubmitted, applyConfirmedReview, applyCorrectionFailure, showToast]);
 
   // Deps reais e completas: isSubmitted/isExamMode/onSelectOptionInExam são
   // exatamente os valores lidos pelo corpo da função.
@@ -680,6 +732,18 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const isCorrect = isSubmitted && !!(markedReview ?? reviewResult)?.isCorrect;
   const keyChanged = !!markedReview && markedReview.isCorrect !== reviewResult?.isCorrect;
   const showsMarks = isSubmitted && !isExamMode && !!reviewResult;
+
+  // A Hígia no quadro (HIGIA-10b): só na resposta desta visita, nunca com o simulado terminado nem com o gabarito
+  // mudado depois da resposta. Acerto e erro são os do quadro.
+  const comHigia =
+    mostrarHigia && showsMarks && agora?.questionId === question.id && !isClosed && !keyChanged;
+  const fala = !comHigia
+    ? null
+    : !isCorrect
+      ? falaDoErro(reviewResult!.generalCommentary)
+      : acerto?.questionId === question.id
+        ? acerto.fala
+        : null;
 
   return (
     // Hover apenas ativa atalhos de teclado opcionais (ver useEffect acima);
@@ -938,24 +1002,30 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       )}
 
       {/* --- THE INTEGRATED ACTION BANNER (O DIFERENCIAL CONECTADO) --- */}
-      {/* `reviewResult` na condição: sem o gabarito (carga falhou — ver o
+      {/* `reviewResult` na condição (`showsMarks`): sem o gabarito (carga falhou — ver o
           `catch` de `applyAnswer`), `isCorrect` é sempre
           `false` e o quadro vermelho de erro aparecia mesmo com resposta
           certa. Sem o gabarito, nada deste bloco aparece — o aviso de rede
           (ConnectionNotice acima) já avisa e tenta de novo (revisão do #93,
           item 4). */}
-      {isSubmitted && !isExamMode && reviewResult && (
-        <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
+      {/* A área de anúncio do quadro fica na página desde antes de confirmar (HIGIA-10b, R7). */}
+      {!isExamMode && (
+        <div className={showsMarks ? 'mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4' : undefined}>
           <QuadroDoResultado
             key={question.id}
             opcoes={question.options}
-            review={reviewResult}
+            review={showsMarks ? reviewResult : null}
             marcada={selectedOption}
             acertou={isCorrect}
             gabaritoMudou={keyChanged}
             quandoVolta={returnText}
+            fala={fala && <FalaDaHigia fala={fala} disposicao="ao-lado" tamanho="pequena" />}
+            anuncioRef={anuncioRef}
+            // Resposta que já estava gravada não é novidade: numa lista, seriam dezenas de anúncios de uma vez.
+            anunciar={answerOrigin === 'hydrated' ? 'off' : 'polite'}
           />
-
+          {showsMarks && (
+            <>
           {/* Fontes vinculadas a esta questão - Padronizadas em ABNT NBR 6023 com link clicável */}
           {reviewResult?.references && reviewResult.references.length > 0 && (
             <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#111827] border border-slate-200 dark:border-[#243452] text-xs space-y-2.5">
@@ -1084,6 +1154,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 </div>
               )}
             </div>
+          )}
+            </>
           )}
         </div>
       )}

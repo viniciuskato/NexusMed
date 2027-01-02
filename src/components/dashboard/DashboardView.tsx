@@ -17,6 +17,9 @@ import { ConnectionNotice } from '../common/ConnectionNotice';
 import { retomadaDeLeitura } from '../../services/hoje';
 import { tentativasDasQuestoes } from '../../utils/questoesDeResidencia';
 import { revisaoDoDia } from '../../utils/revisaoDoDia';
+import { falaDoInicio } from '../../utils/falaDaHigia';
+import { useMostrarHigia } from '../../hooks/useMostrarHigia';
+import { FalaDaHigia } from '../higia/FalaDaHigia';
 import { useDiaDoAparelho } from '../revisao/useDiaDoAparelho';
 import { useRespostasNaFila } from '../revisao/useRespostasNaFila';
 import { MinhaLeituraBloco } from './MinhaLeituraBloco';
@@ -28,7 +31,8 @@ import { cardClass, primaryButtonClass, secondaryButtonClass, titleClass } from 
 // PAINEL-2 (11/10/2026, D-14) — o Início: a única tela de entrada do app. Cinco
 // blocos, nesta ordem: "Continuar lendo", "Minha leitura" (o que já li e o que
 // falta), "Questões de residência" (o acerto em números e gráficos simples),
-// "Erros para revisar" e os atalhos. Substitui "Hoje", o painel enxuto e "Meu
+// "Erros para revisar" (que passa à frente das questões quando há erro na vez hoje,
+// HIGIA-10b) e os atalhos. Substitui "Hoje", o painel enxuto e "Meu
 // desempenho" (PAINEL-1), que deixaram de ser telas. O caderno de erros segue
 // como tela própria, a um botão daqui.
 //
@@ -49,6 +53,8 @@ interface DashboardViewProps {
   compendiums: Compendium[];
   lastReadingSession: LastReadingSession | null;
   onSelectView: (view: string) => void;
+  /** Abre o caderno pelo cartão de erros, já filtrado na disciplina que a Hígia sugeriu (HIGIA-10b). */
+  onAbrirCaderno?: (disciplinaId?: string) => void;
   onOpenCompendium: (compendiumId?: string, sectionId?: string) => void;
   /** Abre "Testar o que li" (43-C). */
   onTestarOQueLi?: () => void;
@@ -66,6 +72,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   compendiums,
   lastReadingSession,
   onSelectView,
+  onAbrirCaderno,
   onOpenCompendium,
   onTestarOQueLi,
   onImportarQuestoes,
@@ -98,10 +105,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // "Erros para revisar": os de hoje, a mesma conta de "Para revisar hoje" do caderno (HIGIA-11b).
   const dia = useDiaDoAparelho();
   const aguardando = useRespostasNaFila(userId, () => void reload());
-  const erros = useMemo(
-    () => revisaoDoDia({ tentativas, questions, caderno: entradasDoCaderno }, dia, aguardando).hoje.length,
+  const deHoje = useMemo(
+    () => revisaoDoDia({ tentativas, questions, caderno: entradasDoCaderno }, dia, aguardando).hoje,
     [tentativas, questions, entradasDoCaderno, dia, aguardando]
   );
+  const erros = deHoje.length;
 
   // O "Continuar lendo" vem da sessão de leitura guardada neste aparelho: não espera a rede.
   const retomada = useMemo(() => retomadaDeLeitura(lastReadingSession, compendiums), [lastReadingSession, compendiums]);
@@ -109,6 +117,64 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Só com tudo carregado se afirma um número; senão a tela espera (ou avisa da conexão).
   const pronto = carregado && dadosProntos;
   const esperando = !pronto && status === 'ok';
+
+  // A Hígia (HIGIA-10b) fala da mesma lista que dá o número; sem conexão ou carregando, não aparece.
+  const [mostrarHigia] = useMostrarHigia();
+  const fala =
+    mostrarHigia && pronto && status === 'ok'
+      ? falaDoInicio({ hoje: deHoje, tentativas: tentativasDeResidencia, questions, disciplines, dia })
+      : null;
+  const boneca = fala && <FalaDaHigia fala={fala} disposicao="acima" tamanho="grande" umaVezPorAbertura />;
+  const errosPrimeiro = pronto && erros > 0;
+
+  const cartaoDeQuestoes = (
+    <QuestoesDeResidenciaBloco
+      key="questoes"
+      pronto={pronto}
+      esperando={esperando}
+      disciplines={disciplines}
+      questions={questions}
+      answers={primeirasDeResidencia}
+      attempts={tentativasDeResidencia}
+      higia={fala?.onde === 'questoes' ? boneca : null}
+      onFazerQuestoes={() => onSelectView('questions')}
+      onImportarQuestoes={onImportarQuestoes}
+    />
+  );
+
+  const cartaoDeErros = (
+    <section key="erros" aria-labelledby="painel-erros-titulo" data-painel-bloco="erros" className={cardClass}>
+      <h2 id="painel-erros-titulo" className={titleClass}>
+        Erros para revisar
+      </h2>
+      {esperando ? (
+        <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
+          Carregando…
+        </p>
+      ) : !pronto ? (
+        <p className="text-sm text-slate-500 dark:text-slate-400">Os erros aparecem quando a conexão voltar.</p>
+      ) : (
+        <>
+          {fala?.onde === 'erros' && boneca}
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-6 h-6 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+            <p id="painel-erros-total" className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {erros === 0 ? 'Nenhum erro para revisar hoje.' : `${plural(erros, 'erro', 'erros')} para revisar hoje`}
+            </p>
+          </div>
+          <button
+            type="button"
+            id="painel-abrir-caderno"
+            onClick={() => (onAbrirCaderno ? onAbrirCaderno(fala?.disciplinaId) : onSelectView('errors'))}
+            className={errosPrimeiro ? primaryButtonClass : secondaryButtonClass}
+          >
+            <span>Abrir caderno de erros</span>
+            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </button>
+        </>
+      )}
+    </section>
+  );
 
   return (
     <div id="painel-view" className="w-full max-w-4xl mx-auto space-y-5 pb-12">
@@ -156,44 +222,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         />
       )}
 
-      {/* ── 3. Questões de residência ── */}
-      <QuestoesDeResidenciaBloco
-        pronto={pronto}
-        esperando={esperando}
-        disciplines={disciplines}
-        questions={questions}
-        answers={primeirasDeResidencia}
-        attempts={tentativasDeResidencia}
-        onFazerQuestoes={() => onSelectView('questions')}
-        onImportarQuestoes={onImportarQuestoes}
-      />
-
-      {/* ── 4. Erros para revisar ── */}
-      <section aria-labelledby="painel-erros-titulo" data-painel-bloco="erros" className={cardClass}>
-        <h2 id="painel-erros-titulo" className={titleClass}>
-          Erros para revisar
-        </h2>
-        {esperando ? (
-          <p role="status" className="text-sm text-slate-500 dark:text-slate-400">
-            Carregando…
-          </p>
-        ) : !pronto ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Os erros aparecem quando a conexão voltar.</p>
-        ) : (
-          <>
-            <div className="flex items-center gap-3">
-              <AlertTriangle className="w-6 h-6 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-              <p id="painel-erros-total" className="text-base font-bold text-slate-900 dark:text-slate-100">
-                {erros === 0 ? 'Nenhum erro para revisar hoje.' : `${plural(erros, 'erro', 'erros')} para revisar hoje`}
-              </p>
-            </div>
-            <button type="button" id="painel-abrir-caderno" onClick={() => onSelectView('errors')} className={secondaryButtonClass}>
-              <span>Abrir caderno de erros</span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </>
-        )}
-      </section>
+      {/* ── 3 e 4. Questões de residência e erros para revisar: com erro na vez hoje, os erros vêm antes ── */}
+      {errosPrimeiro ? [cartaoDeErros, cartaoDeQuestoes] : [cartaoDeQuestoes, cartaoDeErros]}
 
       {/* ── 5. Atalhos ── */}
       <section aria-labelledby="painel-atalhos-titulo" data-painel-bloco="atalhos" className={cardClass}>

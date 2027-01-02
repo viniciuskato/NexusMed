@@ -199,6 +199,8 @@ const semNadaDoQuadro = () => {
 
 beforeEach(() => {
   localStorage.clear();
+  // HIGIA-10b: desligada, o quadro traz só o que estes casos medem, sem a fala da Hígia.
+  localStorage.setItem('synapse_ui_mostrar_higia_v1', 'false');
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   h.ouvintes.clear();
   h.recordAnswer.mockReset();

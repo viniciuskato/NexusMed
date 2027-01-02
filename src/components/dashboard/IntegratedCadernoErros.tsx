@@ -69,6 +69,8 @@ interface IntegratedCadernoErrosProps {
   onFazerQuestoes?: () => void;
   /** De quem é a fila de envio deste aparelho; sem ela, nenhuma resposta conta como à espera. */
   userId?: string | null;
+  /** O filtro com que a tela abre: a disciplina que a Hígia sugeriu no Início (HIGIA-10b). Só vale na abertura. */
+  disciplinaInicial?: string;
   onStartErrorSimulado: () => void;
   onUpdate: () => void;
   onSwitchToOverview?: () => void;
@@ -120,13 +122,14 @@ export const IntegratedCadernoErros: React.FC<IntegratedCadernoErrosProps> = ({
   onComecarRevisao,
   onFazerQuestoes,
   userId = null,
+  disciplinaInicial,
   onStartErrorSimulado,
   onUpdate,
   onSwitchToOverview,
 }) => {
   useScrollMemory('errors');
   const dia = useDiaDoAparelho();
-  const [selectedDiscipline, setSelectedDiscipline] = useState<string>('all');
+  const [selectedDiscipline, setSelectedDiscipline] = useState<string>(disciplinaInicial ?? 'all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'resolved'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
