@@ -9,6 +9,21 @@ import { copiarTexto } from '../../utils/areaDeTransferencia';
 import { SafeMarkdown } from '../common/SafeMarkdown';
 import type { ResultadoDaAcao } from '../../utils/publicarEnvioPeloAdmin';
 import { PublicarEnvioDoAdmin } from './PublicarEnvioDoAdmin';
+import {
+  bloco as estiloDeBloco,
+  botaoSecundario,
+  botaoSecundarioForma,
+  cartao,
+  leitura,
+  quebra,
+  recuo,
+  textoSuave,
+} from '../common/estilos';
+
+// O cartão é item de lista: o texto dele é de leitura (16 px); os selos vão em maiúsculas (12 px).
+const selo = `${estiloDeBloco} px-2 py-0.5 rounded-md`;
+const botaoVazado = `${botaoSecundarioForma} border-teal-700 dark:border-teal-500 text-teal-800 dark:text-teal-300 bg-white dark:bg-slate-900 hover:bg-teal-50 dark:hover:bg-teal-950/40`;
+const botaoCheio = `${botaoSecundarioForma} border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`;
 
 // Lista de envios — a mesma para "Meus envios" (estudante) e para a aba de
 // envios da Área Editorial (admin, que também publica o envio, P8).
@@ -62,12 +77,13 @@ export const TextoDaIA: React.FC<{ texto: string }> = ({ texto }) => (
       bloco.tipo === 'codigo' ? (
         <pre
           key={i}
-          className="overflow-x-auto whitespace-pre-wrap break-words p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-mono"
+          className={`whitespace-pre-wrap p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 ${leitura} ${quebra} text-slate-800 dark:text-slate-200 font-mono`}
         >
           {bloco.conteudo}
         </pre>
       ) : (
-        <SafeMarkdown key={i} content={bloco.conteudo} className="text-sm" />
+        // Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e).
+        <SafeMarkdown key={i} content={bloco.conteudo} className="text-base wrap-anywhere [&_:is(ul,ol,blockquote,code)]:text-base" />
       ),
     )}
   </div>
@@ -77,14 +93,14 @@ const BlocoDeCorrecao: React.FC<{ texto: string; objeto: string }> = ({ texto, o
   const [copiado, setCopiado] = useState(false);
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Bloco de correção</p>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className={`${leitura} font-semibold text-slate-800 dark:text-slate-200`}>Bloco de correção</p>
+      <p className={`${leitura} ${textoSuave}`}>
         Cole este texto na conversa de quem escreveu {objeto} (a IA que os criou) para corrigir só o que a revisão
         apontou.
       </p>
       <pre
         data-testid="bloco-de-correcao"
-        className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-mono"
+        className={`max-h-72 overflow-y-auto whitespace-pre-wrap p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 ${leitura} ${quebra} text-slate-800 dark:text-slate-200 font-mono`}
       >
         {texto}
       </pre>
@@ -93,7 +109,7 @@ const BlocoDeCorrecao: React.FC<{ texto: string; objeto: string }> = ({ texto, o
         onClick={async () => {
           setCopiado(await copiarTexto(texto));
         }}
-        className="min-h-11 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+        className={botaoSecundario}
       >
         {copiado ? <Check className="w-4 h-4" aria-hidden="true" /> : <ClipboardCopy className="w-4 h-4" aria-hidden="true" />}
         <span>{copiado ? 'Copiado' : 'Copiar bloco de correção'}</span>
@@ -106,7 +122,7 @@ const RevisaoDoEnvio: React.FC<{ revisao: MaterialReviewView; objeto: string }> 
   if (!revisao.findingsText && !revisao.correctionBlock) return null;
   return (
     <details className="mt-1">
-      <summary className="text-xs font-semibold text-teal-700 dark:text-teal-400 cursor-pointer select-none min-h-8 flex items-center">
+      <summary className="min-h-11 flex items-center text-base font-semibold text-teal-800 dark:text-teal-300 cursor-pointer select-none">
         Ver a revisão
       </summary>
       <div className="mt-2 space-y-4" data-testid="revisao-do-envio">
@@ -134,7 +150,7 @@ export const ListaDeEnvios: React.FC<ListaDeEnviosProps> = ({
   onPublicar,
 }) => {
   if (envios.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">{vazio}</p>;
+    return <p className={`${leitura} ${textoSuave}`}>{vazio}</p>;
   }
   return (
     <ul id={id} className="space-y-2">
@@ -166,46 +182,46 @@ export const ListaDeEnvios: React.FC<ListaDeEnviosProps> = ({
             key={`${questoes ? 'q' : 'm'}-${item.id}`}
             data-status={item.status}
             data-tipo={questoes ? 'questoes' : 'material'}
-            className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col gap-1"
+            className={`${cartao} ${recuo} ${quebra} flex flex-col gap-2`}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 min-w-0 break-words">{item.title}</p>
-              <span className="shrink-0 flex items-center gap-1.5">
+              <p className="min-w-0 text-base font-semibold text-slate-900 dark:text-slate-100">{item.title}</p>
+              <p className="min-w-0 flex flex-wrap items-center gap-1.5 uppercase">
                 {questoes && (
-                  <span className="px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  <span className={`${selo} border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300`}>
                     Questões
                   </span>
                 )}
                 {alvoDaAtualizacao && (
                   <span
                     data-testid="envio-de-atualizacao"
-                    className="px-2 py-0.5 rounded-md border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                    className={`${selo} border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300`}
                   >
                     {tituloDoAlvo ? `Atualização de “${tituloDoAlvo}”` : 'Atualização'}
                   </span>
                 )}
-                <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <span className={`${selo} bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200`}>
                   {estado.rotulo}
                 </span>
-              </span>
+              </p>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className={`${leitura} ${textoSuave}`}>
               Enviado em {dataDoEnvio(item.createdAt)}
               {disciplina ? ` · ${disciplina}` : ''}
               {tema ? ` › ${tema}` : ''}
               {mostrarAutor && item.author ? ` · por ${item.author.name || item.author.email}` : ''}
             </p>
             {estado.explicacao && (
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{estado.explicacao}</p>
+              <p className={`${leitura} ${textoSuave}`}>{estado.explicacao}</p>
             )}
             {item.publicationNote && (item.status !== 'publicado' || alvoDoEnvio) && (
-              <p data-testid="recado-do-servidor" className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              <p data-testid="recado-do-servidor" className={`${leitura} text-amber-800 dark:text-amber-300`}>
                 {item.publicationNote}
               </p>
             )}
             {questoes && item.status === 'publicado' && idsPublicados.length > 0 && (
               <div className="pt-1 space-y-1">
-                <p data-testid="questoes-publicadas" className="text-xs text-slate-600 dark:text-slate-300">
+                <p data-testid="questoes-publicadas" className={`${leitura} ${textoSuave}`}>
                   {idsPublicados.length === 1 ? '1 questão publicada.' : `${idsPublicados.length} questões publicadas.`}
                 </p>
                 {onAbrirQuestoes && (
@@ -213,7 +229,7 @@ export const ListaDeEnvios: React.FC<ListaDeEnviosProps> = ({
                     type="button"
                     data-testid="abrir-questoes-publicadas"
                     onClick={() => onAbrirQuestoes(idsPublicados)}
-                    className="min-h-11 px-3 py-2 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 dark:border-teal-500 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer hover:bg-teal-50 dark:hover:bg-teal-950/40"
+                    className={botaoVazado}
                   >
                     Abrir as questões publicadas
                   </button>
@@ -226,14 +242,14 @@ export const ListaDeEnvios: React.FC<ListaDeEnviosProps> = ({
                   type="button"
                   data-testid="abrir-material-publicado"
                   onClick={() => onAbrirMaterial((envio.publishedMaterialId ?? envio.targetMaterialId) as string)}
-                  className="min-h-11 px-3 py-2 rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 dark:border-teal-500 bg-white dark:bg-slate-900 text-xs font-semibold cursor-pointer hover:bg-teal-50 dark:hover:bg-teal-950/40"
+                  className={botaoVazado}
                 >
                   Abrir o material publicado
                 </button>
               </div>
             )}
             {item.status === 'aguardando_revisao' && avisoDaFila && (
-              <p data-testid="aviso-da-fila" className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              <p data-testid="aviso-da-fila" className={`${leitura} text-amber-800 dark:text-amber-300`}>
                 {avisoDaFila}
               </p>
             )}
@@ -256,7 +272,7 @@ export const ListaDeEnvios: React.FC<ListaDeEnviosProps> = ({
                     type="button"
                     disabled={ocupadoId === item.id}
                     onClick={() => onCorrigir?.(item)}
-                    className="min-h-11 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white text-xs font-semibold cursor-pointer"
+                    className={botaoCheio}
                   >
                     Corrigir e enviar de novo
                   </button>
@@ -266,7 +282,7 @@ export const ListaDeEnvios: React.FC<ListaDeEnviosProps> = ({
                     type="button"
                     disabled={ocupadoId === item.id}
                     onClick={() => onTentarDeNovo?.(item)}
-                    className="min-h-11 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer disabled:opacity-60"
+                    className={botaoSecundario}
                   >
                     {ocupadoId === item.id ? 'Enviando…' : 'Tentar de novo com o mesmo texto'}
                   </button>

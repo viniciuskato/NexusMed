@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { parecerEmPalavras, podePublicarEnvio, type ResultadoDaAcao } from '../../utils/publicarEnvioPeloAdmin';
+import { botaoSecundario, botaoSecundarioForma, leitura, textoSuave } from '../common/estilos';
 
 // P8 — "Publicar" / "Aplicar atualização" no envio, para o admin (o dono). Funciona com qualquer parecer do revisor
 // (ele só aconselha): o parecer aparece ao lado do botão e, quando NÃO é "apto", o botão pede confirmação antes de
@@ -49,7 +50,7 @@ export const PublicarEnvioDoAdmin: React.FC<PublicarEnvioDoAdminProps> = ({ titu
   if (!podePublicar && !resultado) {
     if (status !== 'em_revisao') return null;
     return (
-      <p data-testid="publicar-indisponivel" className="text-xs text-slate-500 dark:text-slate-400">
+      <p data-testid="publicar-indisponivel" className={`${leitura} ${textoSuave}`}>
         O revisor está lendo este envio agora. Quando o parecer chegar, você poderá publicá-lo.
       </p>
     );
@@ -65,11 +66,11 @@ export const PublicarEnvioDoAdmin: React.FC<PublicarEnvioDoAdminProps> = ({ titu
             disabled={ocupado || confirmando}
             onClick={clicou}
             aria-label={`${textos.botao}: ${titulo}`}
-            className="min-h-11 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:dark:bg-slate-700 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
+            className={`${botaoSecundarioForma} border-transparent bg-[#0f766e] hover:bg-[#115e59] text-white disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:text-slate-500`}
           >
             {ocupado ? 'Publicando…' : textos.botao}
           </button>
-          <span data-testid="parecer-do-revisor" data-parecer={veredito ?? 'sem_parecer'} className="text-xs text-slate-700 dark:text-slate-300">
+          <span data-testid="parecer-do-revisor" data-parecer={veredito ?? 'sem_parecer'} className="text-base text-slate-700 dark:text-slate-300">
             Parecer do revisor: <strong>{parecer}</strong>
           </span>
         </div>
@@ -81,7 +82,7 @@ export const PublicarEnvioDoAdmin: React.FC<PublicarEnvioDoAdminProps> = ({ titu
           data-testid="confirmar-publicacao"
           className="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 space-y-2"
         >
-          <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+          <p className={`${leitura} text-amber-900 dark:text-amber-200`}>
             O parecer do revisor é: {parecer}. {textos.noAr}
             {tipo === 'atualizacao' ? ' e perde o selo “Revisado por IA”' : ' sem o selo “Revisado por IA”'}. O revisor só aconselha: quem decide é você.
             Publicar este {textos.objeto} mesmo assim?
@@ -91,7 +92,7 @@ export const PublicarEnvioDoAdmin: React.FC<PublicarEnvioDoAdminProps> = ({ titu
               type="button"
               data-testid="confirmar-publicar"
               onClick={() => void executar()}
-              className="min-h-11 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
+              className={`${botaoSecundarioForma} border-amber-700 bg-amber-700 hover:bg-amber-800 text-white`}
             >
               Publicar mesmo assim
             </button>
@@ -99,7 +100,7 @@ export const PublicarEnvioDoAdmin: React.FC<PublicarEnvioDoAdminProps> = ({ titu
               type="button"
               data-testid="cancelar-publicar"
               onClick={() => setConfirmando(false)}
-              className="min-h-11 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+              className={botaoSecundario}
             >
               Cancelar
             </button>
@@ -113,8 +114,8 @@ export const PublicarEnvioDoAdmin: React.FC<PublicarEnvioDoAdminProps> = ({ titu
           data-ok={resultado.ok ? 'sim' : 'nao'}
           className={
             resultado.ok
-              ? 'text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed'
-              : 'text-xs text-rose-800 dark:text-rose-300 leading-relaxed'
+              ? `${leitura} text-emerald-800 dark:text-emerald-300`
+              : `${leitura} text-rose-800 dark:text-rose-300`
           }
         >
           {resultado.texto}

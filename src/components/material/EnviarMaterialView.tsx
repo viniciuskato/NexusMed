@@ -29,6 +29,7 @@ import { parentCandidates } from '../../utils/materialNavigation';
 import { ListaDeEnvios, type EnvioDaLista } from './ListaDeEnvios';
 import { EnviarQuestoesForm } from './EnviarQuestoesForm';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
+import { leitura, quebra } from '../common/estilos';
 import { EnviarImagemDoMaterial } from './EnviarImagemDoMaterial';
 
 // ============================================================================
@@ -286,7 +287,7 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
   const podeEnviar = avaliacao.aceito && !atualizando && !enviando && !filaCheia && envioDeMaterialDisponivel;
 
   return (
-    <div id="enviar-material-view" className="space-y-8 max-w-4xl mx-auto">
+    <div id="enviar-material-view" className={`space-y-8 max-w-4xl mx-auto ${quebra}`}>
       <header className="space-y-3">
         <h1 className="text-2xl sm:text-3xl font-bold font-serif-reading text-slate-900 dark:text-white">
           {MATERIAIS_NA_TELA ? 'Enviar material' : 'Enviar questões'}
@@ -343,7 +344,7 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
       {!envioDeMaterialDisponivel && (
         <p
           role="alert"
-          className="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 text-sm text-amber-900 dark:text-amber-200"
+          className={`p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 ${leitura} text-amber-900 dark:text-amber-200`}
         >
           O envio de material precisa da conexão com o servidor e não está disponível neste ambiente.
         </p>
@@ -635,7 +636,7 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
         </h2>
         <ConnectionNotice status={statusDaLista} />
         {avisoDaLista && (
-          <p id="envio-aviso-da-lista" role="status" className="text-sm text-emerald-800 dark:text-emerald-300">
+          <p id="envio-aviso-da-lista" role="status" className={`${leitura} text-emerald-800 dark:text-emerald-300`}>
             {avisoDaLista}
           </p>
         )}

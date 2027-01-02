@@ -11,6 +11,7 @@ import {
 } from '../../content/padraoQuestoes';
 import { dividirEmBlocos, paraExibicao } from '../../utils/padraoMaterial';
 import { CartaoPrompt, CatalogoDeTemas } from './ComoEscreverMaterialView';
+import { botaoDeLink, leitura, quebra, recuo, textoSuave } from '../common/estilos';
 
 // ============================================================================
 // "Como escrever questões" (44-H1)
@@ -56,23 +57,23 @@ export const ComoEscreverQuestoesView: React.FC<ComoEscreverQuestoesViewProps> =
   }, [disciplines, compendiums]);
 
   return (
-    <div id="como-escrever-questoes-view" className="space-y-8 max-w-4xl mx-auto">
+    <div id="como-escrever-questoes-view" className={`space-y-8 max-w-4xl mx-auto ${quebra}`}>
       <header className="space-y-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
             <FileQuestion className="w-5 h-5" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold font-serif-reading text-slate-900 dark:text-white">
+          <h1 className="min-w-0 text-2xl sm:text-3xl font-bold font-serif-reading text-slate-900 dark:text-white">
             Como escrever questões
           </h1>
         </div>
-        <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+        <p className={`${leitura} text-slate-700 dark:text-slate-300`}>
           Quer escrever questões comentadas para a Hígia, com ou sem ajuda de uma IA? Esta página mostra como
           elas devem ser, quais Disciplinas, Temas e materiais existem e traz dois textos prontos para copiar.
         </p>
         <p
           id="como-escrever-questoes-fluxo"
-          className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed p-4 rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700"
+          className={`${leitura} text-slate-700 dark:text-slate-300 ${recuo} rounded-xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700`}
         >
           <strong>O caminho:</strong> crie as questões com o primeiro prompt; se quiser, confira com o prompt
           revisor, na sua própria IA (opcional); depois envie o arquivo pelo site
@@ -83,7 +84,7 @@ export const ComoEscreverQuestoesView: React.FC<ComoEscreverQuestoesViewProps> =
                 type="button"
                 id="como-escrever-questoes-enviar"
                 onClick={onAbrirEnvio}
-                className="text-teal-700 dark:text-teal-400 font-semibold underline cursor-pointer"
+                className={`${botaoDeLink} underline`}
               >
                 Enviar material, na aba Questões
               </button>
@@ -129,12 +130,12 @@ export const ComoEscreverQuestoesView: React.FC<ComoEscreverQuestoesViewProps> =
         <h2 id="como-escrever-questoes-materiais" className="text-xl font-bold text-slate-900 dark:text-slate-100">
           Materiais publicados
         </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className={`${leitura} ${textoSuave}`}>
           No campo “Materiais cobertos” use o título exatamente como aparece aqui. Só materiais publicados valem. Para ligar a
           questão a um trecho, escreva depois do título o sinal “&gt;” e o título exato da seção (as seções de cada material estão em “Seções”, logo abaixo do título).
         </p>
         {titulosPorDisciplina.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Nenhum material publicado ainda.</p>
+          <p className={`${leitura} ${textoSuave}`}>Nenhum material publicado ainda.</p>
         ) : (
           <div id="como-escrever-questoes-materiais-lista" className="space-y-2">
             {titulosPorDisciplina.map(({ disciplina, titulos }) => (
@@ -142,19 +143,19 @@ export const ComoEscreverQuestoesView: React.FC<ComoEscreverQuestoesViewProps> =
                 key={disciplina.id}
                 className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
               >
-                <summary className="text-sm font-bold text-slate-900 dark:text-slate-100 cursor-pointer select-none min-h-8 flex items-center">
+                <summary className="text-base font-bold text-slate-900 dark:text-slate-100 cursor-pointer select-none min-h-11 flex items-center">
                   {disciplina.name} ({titulos.length})
                 </summary>
-                <ul className="mt-2 space-y-1 text-sm text-slate-800 dark:text-slate-200">
+                <ul className="mt-2 space-y-1 text-base text-slate-800 dark:text-slate-200">
                   {titulos.map(({ titulo, secoes }) => (
                     <li key={titulo}>
                       {titulo}
                       {secoes.length > 0 && (
                         <details className="mt-1 ml-3">
-                          <summary className="text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                          <summary className={`min-h-11 flex items-center text-base ${textoSuave} cursor-pointer select-none`}>
                             Seções ({secoes.length})
                           </summary>
-                          <ul className="mt-1 ml-3 space-y-0.5 text-xs text-slate-700 dark:text-slate-300 list-disc">
+                          <ul className="mt-1 ml-3 space-y-0.5 text-base text-slate-700 dark:text-slate-300 list-disc">
                             {secoes.map((sec, i) => (
                               <li key={`${i}-${sec}`}>{sec}</li>
                             ))}
@@ -174,15 +175,16 @@ export const ComoEscreverQuestoesView: React.FC<ComoEscreverQuestoesViewProps> =
         <h2 id="como-escrever-questoes-padrao" className="text-xl font-bold text-slate-900 dark:text-slate-100">
           O padrão de questões
         </h2>
+        {/* Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
         <div
           id="como-escrever-questoes-padrao-texto"
-          className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+          className={`${recuo} sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 [&_:is(ul,ol,blockquote,code)]:text-base`}
         >
           {blocosDoPadrao.map((bloco, i) =>
             bloco.tipo === 'codigo' ? (
               <pre
                 key={i}
-                className="my-4 overflow-x-auto p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs leading-relaxed text-slate-800 dark:text-slate-200 font-mono"
+                className={`my-4 whitespace-pre-wrap ${recuo} rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm leading-relaxed text-slate-800 dark:text-slate-200 font-mono`}
               >
                 {bloco.conteudo}
               </pre>

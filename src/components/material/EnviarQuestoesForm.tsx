@@ -4,6 +4,17 @@ import type { Compendium, Discipline, Theme } from '../../types';
 import { questionSubmissionsRepository, type QuestionSubmission } from '../../repositories/QuestionSubmissionsRepository';
 import { envioDeMaterialDisponivel } from '../../repositories/MaterialSubmissionsRepository';
 import {
+  botaoDeLink,
+  botaoPrincipal,
+  botaoSecundario,
+  campo,
+  leitura as textoDeLeitura,
+  quebra,
+  recuo,
+  rotulo,
+  textoSuave,
+} from '../common/estilos';
+import {
   LIMITE_ENVIOS_EM_ESPERA,
   LIMITE_LEITURA_DE_ARQUIVO_BYTES,
   LIMITE_TEXTO_BYTES,
@@ -47,9 +58,8 @@ interface EnviarQuestoesFormProps {
 
 const MAX_PENDENCIAS_NA_TELA = 20;
 
-const inputClass =
-  'w-full min-h-11 p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100';
-const labelClass = 'block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1';
+const inputClass = campo;
+const labelClass = `block ${rotulo} text-slate-700 dark:text-slate-300 mb-1`;
 
 export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
   disciplines,
@@ -184,14 +194,14 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
   };
 
   return (
-    <section aria-labelledby="enviar-questoes-form-titulo" className="space-y-4" id="enviar-questoes-form">
+    <section aria-labelledby="enviar-questoes-form-titulo" className={`space-y-4 ${quebra}`} id="enviar-questoes-form">
       <h2 id="enviar-questoes-form-titulo" className="text-xl font-bold text-slate-900 dark:text-slate-100">
         {substituindo ? `Corrigir o envio “${substituindo.title}”` : 'Novo envio de questões'}
       </h2>
       {substituindo && (
         <p
           id="envio-questoes-corrigindo"
-          className="p-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-sm text-slate-800 dark:text-slate-200"
+          className={`p-3 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 ${textoDeLeitura} text-slate-800 dark:text-slate-200`}
         >
           Cole o texto corrigido: ele substitui o do envio antigo e volta para a revisão.{' '}
           {onEncerrarCorrecao && (
@@ -199,14 +209,14 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
               type="button"
               id="envio-questoes-cancelar-correcao"
               onClick={onEncerrarCorrecao}
-              className="text-teal-700 dark:text-teal-400 font-semibold underline cursor-pointer"
+              className={`${botaoDeLink} underline`}
             >
               Cancelar a correção
             </button>
           )}
         </p>
       )}
-      <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+      <p className={`${textoDeLeitura} text-slate-700 dark:text-slate-300`}>
         Cole ou carregue o arquivo .md com as suas questões, escrito no padrão de questões da Hígia. O envio só é
         liberado quando o arquivo passa pela importação sem nenhuma pendência. Depois do envio, uma revisão automática
         (feita por IA) confere o lote e dá o parecer; quem decide e publica é o dono do site. Se
@@ -219,7 +229,7 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
               type="button"
               id="enviar-questoes-como-escrever"
               onClick={onAbrirComoEscreverQuestoes}
-              className="text-teal-700 dark:text-teal-400 font-semibold underline cursor-pointer"
+              className={`${botaoDeLink} underline`}
             >
               Veja como escrever questões
             </button>
@@ -241,14 +251,14 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
           placeholder="Ex.: Questões de Espirometria (5 questões)"
         />
         {nomeLongo && (
-          <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">O nome passa de 300 caracteres. Encurte-o.</p>
+          <p className={`mt-1 ${textoDeLeitura} text-amber-800 dark:text-amber-300`}>O nome passa de 300 caracteres. Encurte-o.</p>
         )}
       </div>
 
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className={labelClass}>Material que as questões cobrem (para as que não citam nenhum no arquivo)</legend>
         {gruposDeMateriais.length === 0 ? (
-          <p className="text-xs text-slate-500 dark:text-slate-400">Nenhum material publicado ainda.</p>
+          <p className={`${textoDeLeitura} ${textoSuave}`}>Nenhum material publicado ainda.</p>
         ) : (
           <div
             id="envio-questoes-materiais"
@@ -256,16 +266,16 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
           >
             {gruposDeMateriais.map((g) => (
               <div key={g.disciplina.id}>
-                <p className="text-xs font-bold text-slate-700 dark:text-slate-300">{g.disciplina.name}</p>
+                <p className="text-base font-bold text-slate-700 dark:text-slate-300">{g.disciplina.name}</p>
                 <ul className="mt-1 space-y-1">
                   {g.itens.map((m) => (
                     <li key={m.id}>
-                      <label className="min-h-11 flex items-center gap-2 text-sm text-slate-900 dark:text-slate-100 cursor-pointer">
+                      <label className="min-h-11 flex items-center gap-2 text-base text-slate-900 dark:text-slate-100 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={materiaisEscolhidos.includes(m.id)}
                           onChange={() => alternarMaterial(m.id)}
-                          className="w-4 h-4"
+                          className="w-5 h-5 shrink-0 accent-[#0f766e]"
                         />
                         <span>{m.title}</span>
                       </label>
@@ -276,7 +286,7 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
             ))}
           </div>
         )}
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+        <p className={`${textoDeLeitura} ${textoSuave} mt-1`}>
           Só materiais publicados aparecem (até {LIMITE_MATERIAIS_POR_ENVIO}). Questão que já cita “Materiais cobertos” no
           arquivo usa o que ele diz.
         </p>
@@ -284,19 +294,19 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
 
       <div>
         <div className="flex flex-wrap items-end justify-between gap-2 mb-1">
-          <label htmlFor="envio-questoes-texto" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+          <label htmlFor="envio-questoes-texto" className={`${rotulo} text-slate-700 dark:text-slate-300`}>
             Questões em Markdown (.md)
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {nomeDoArquivo && (
-              <span className="text-xs text-slate-500 dark:text-slate-400" id="envio-questoes-nome-arquivo">
+              <span className={`min-w-0 text-sm ${textoSuave}`} id="envio-questoes-nome-arquivo">
                 {nomeDoArquivo}
               </span>
             )}
             <button
               type="button"
               onClick={() => seletorDeArquivo.current?.click()}
-              className="min-h-11 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+              className={botaoSecundario}
             >
               <FileUp className="w-4 h-4" aria-hidden="true" />
               <span>Carregar arquivo .md</span>
@@ -324,14 +334,14 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
           rows={12}
           spellCheck={false}
           placeholder="Cole aqui o texto das questões, começando pela primeira (## Questão 1)."
-          className={`${inputClass} font-mono text-xs leading-relaxed`}
+          className={`${inputClass} py-3 font-mono leading-relaxed`}
         />
         {avisoDoArquivo && (
-          <p role="alert" className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+          <p role="alert" className={`mt-1 ${textoDeLeitura} text-amber-800 dark:text-amber-300`}>
             {avisoDoArquivo}
           </p>
         )}
-        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400" id="envio-questoes-tamanho">
+        <p className={`mt-1 ${textoDeLeitura} ${textoSuave}`} id="envio-questoes-tamanho">
           {tamanhoLegivel(avaliacao.bytes)} de {tamanhoLegivel(LIMITE_TEXTO_BYTES)}
         </p>
       </div>
@@ -341,16 +351,16 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
         id="envio-questoes-resultado"
         role="status"
         aria-live="polite"
-        className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2"
+        className={`${recuo} rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 space-y-2`}
       >
         {avaliacao.vazio ? (
-          <p className="text-sm text-slate-600 dark:text-slate-300">
+          <p className={`${textoDeLeitura} ${textoSuave}`}>
             Cole o texto ou carregue o arquivo para ver a checagem das questões.
           </p>
         ) : atualizando ? (
-          <p className="text-sm text-slate-600 dark:text-slate-300">Conferindo o arquivo…</p>
+          <p className={`${textoDeLeitura} ${textoSuave}`}>Conferindo o arquivo…</p>
         ) : avaliacao.aceito ? (
-          <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
+          <p className="text-base font-semibold text-emerald-800 dark:text-emerald-300 flex items-start gap-2">
             <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
             <span>
               Arquivo aceito: {avaliacao.totalDeQuestoes === 1 ? '1 questão passou' : `${avaliacao.totalDeQuestoes} questões passaram`}{' '}
@@ -359,18 +369,18 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
           </p>
         ) : (
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-amber-900 dark:text-amber-300 flex items-start gap-2">
+            <p className="text-base font-semibold text-amber-900 dark:text-amber-300 flex items-start gap-2">
               <TriangleAlert className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
               <span>O arquivo ainda não pode ser enviado. Corrija o que está abaixo.</span>
             </p>
             {avaliacao.tamanhoExcedido && (
-              <p className="text-sm text-slate-800 dark:text-slate-200" id="envio-questoes-erro-tamanho">
+              <p className="text-base text-slate-800 dark:text-slate-200" id="envio-questoes-erro-tamanho">
                 O texto tem {tamanhoLegivel(avaliacao.bytes)} e o limite é {tamanhoLegivel(LIMITE_TEXTO_BYTES)}. Divida o lote
                 em mais de um envio.
               </p>
             )}
             {avaliacao.errosDeImportacao.length > 0 && (
-              <ul className="list-disc pl-5 text-sm text-slate-800 dark:text-slate-200 space-y-1" id="envio-questoes-erros-importacao">
+              <ul className="list-disc pl-5 text-base text-slate-800 dark:text-slate-200 space-y-1" id="envio-questoes-erros-importacao">
                 {avaliacao.errosDeImportacao.map((m) => (
                   <li key={m}>{m}</li>
                 ))}
@@ -378,18 +388,18 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
             )}
             {avaliacao.pendencias.length > 0 && (
               <div>
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                <p className="text-base font-semibold text-slate-800 dark:text-slate-200">
                   {avaliacao.pendencias.length === 1 ? '1 pendência' : `${avaliacao.pendencias.length} pendências`}
                 </p>
-                <ul className="list-disc pl-5 text-sm text-slate-800 dark:text-slate-200 space-y-1" id="envio-questoes-pendencias">
+                <ul className="list-disc pl-5 text-base text-slate-800 dark:text-slate-200 space-y-1" id="envio-questoes-pendencias">
                   {avaliacao.pendencias.slice(0, MAX_PENDENCIAS_NA_TELA).map((p, i) => (
                     <li key={`${p.questao}-${i}`}>
-                      <span className="text-slate-500 dark:text-slate-400">Questão {p.questao}:</span> {p.mensagem}
+                      <span className={textoSuave}>Questão {p.questao}:</span> {p.mensagem}
                     </li>
                   ))}
                 </ul>
                 {avaliacao.pendencias.length > MAX_PENDENCIAS_NA_TELA && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <p className={`${textoDeLeitura} ${textoSuave} mt-1`}>
                     e mais {avaliacao.pendencias.length - MAX_PENDENCIAS_NA_TELA}. Corrija as primeiras e o resto aparece.
                   </p>
                 )}
@@ -403,7 +413,7 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
         <p
           id="envio-questoes-fila-cheia"
           role="alert"
-          className="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 text-sm text-amber-900 dark:text-amber-200"
+          className={`p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 ${textoDeLeitura} text-amber-900 dark:text-amber-200`}
         >
           Você já tem {LIMITE_ENVIOS_EM_ESPERA} envios esperando revisão. Quando a revisão de um deles terminar,
           você poderá enviar outro.
@@ -413,7 +423,7 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
         <p
           id="envio-questoes-erro"
           role="alert"
-          className="p-3 rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 text-sm text-rose-900 dark:text-rose-200"
+          className={`p-3 rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 ${textoDeLeitura} text-rose-900 dark:text-rose-200`}
         >
           {erroDoEnvio}
         </p>
@@ -422,7 +432,7 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
         <p
           id="envio-questoes-sucesso"
           role="status"
-          className="p-3 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-800 text-sm text-emerald-900 dark:text-emerald-200"
+          className={`p-3 rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-800 ${textoDeLeitura} text-emerald-900 dark:text-emerald-200`}
         >
           {enviadoJaAprovado
             ? `Lote “${enviadoComo}” enviado. O texto é o mesmo que já teve parecer favorável do revisor de IA, sem nova revisão. Quem publica é o dono do site.`
@@ -436,7 +446,7 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
           id="btn-enviar-questoes"
           onClick={enviar}
           disabled={!podeEnviar}
-          className="min-h-11 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:dark:bg-slate-700 disabled:text-slate-500 disabled:dark:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+          className={`${botaoPrincipal} disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:text-slate-500 dark:disabled:text-slate-400`}
         >
           <Send className="w-4 h-4" aria-hidden="true" />
           <span>{enviando ? 'Enviando…' : substituindo ? 'Substituir o texto e enviar de novo' : 'Enviar questões'}</span>
