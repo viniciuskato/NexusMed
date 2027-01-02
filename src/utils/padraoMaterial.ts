@@ -6,8 +6,8 @@
 
 const CRLF = /\r\n/g;
 
-export const MARCA_INICIO_PADRAO = '=== PADRÃO NEXUSMED DE CONTEÚDOS — INÍCIO ===';
-export const MARCA_FIM_PADRAO = '=== PADRÃO NEXUSMED DE CONTEÚDOS — FIM ===';
+export const MARCA_INICIO_PADRAO = '=== PADRÃO HÍGIA DE CONTEÚDOS — INÍCIO ===';
+export const MARCA_FIM_PADRAO = '=== PADRÃO HÍGIA DE CONTEÚDOS — FIM ===';
 
 /**
  * Devolve a Parte 1 do padrão de conteúdos: do título "# Parte 1" até antes de
@@ -38,8 +38,8 @@ export function normalizarTexto(bruto: string): string {
   return bruto.replace(CRLF, '\n').trim();
 }
 
-export const MARCA_INICIO_PADRAO_QUESTOES = '=== PADRÃO NEXUSMED DE QUESTÕES — INÍCIO ===';
-export const MARCA_FIM_PADRAO_QUESTOES = '=== PADRÃO NEXUSMED DE QUESTÕES — FIM ===';
+export const MARCA_INICIO_PADRAO_QUESTOES = '=== PADRÃO HÍGIA DE QUESTÕES — INÍCIO ===';
+export const MARCA_FIM_PADRAO_QUESTOES = '=== PADRÃO HÍGIA DE QUESTÕES — FIM ===';
 
 /**
  * Texto que vai para a área de transferência: o prompt, uma linha-marca de
@@ -64,8 +64,8 @@ export function montarTextoParaCopiar(
  */
 export function extrairPadraoDeQuestoes(padrao: string): string {
   const texto = normalizarTexto(padrao);
-  if (!/^# Padrão NexusMed de questões — para quem escreve/m.test(texto)) {
-    throw new Error('Padrão de questões: título "# Padrão NexusMed de questões — para quem escreve" não encontrado.');
+  if (!/^# Padrão Hígia de questões — para quem escreve/m.test(texto)) {
+    throw new Error('Padrão de questões: título "# Padrão Hígia de questões — para quem escreve" não encontrado.');
   }
   if (!/^## 4\. Formato do arquivo/m.test(texto)) {
     throw new Error('Padrão de questões: seção "## 4. Formato do arquivo" não encontrada.');

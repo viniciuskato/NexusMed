@@ -96,7 +96,7 @@ describe('MAT-1 — montagem do arquivo "Baixar para atualizar"', () => {
 
   it('a abertura é o texto exato da ordem, com o título e a versão', () => {
     expect(textoDeAberturaParaAtualizar('Cardiac anatomy', 3)).toBe(
-      'Atualizar o material "Cardiac anatomy" para o padrão NexusMed de conteúdos, versão 3.\n' +
+      'Atualizar o material "Cardiac anatomy" para o padrão Hígia de conteúdos, versão 3.\n' +
         '\n' +
         'Reescreva o material que está no fim deste arquivo seguindo o prompt e o padrão abaixo. Mantenha o mesmo assunto e o mesmo lugar na árvore, escreva em português do Brasil e entregue um único arquivo .md completo, com a linha "**Versão do padrão:** 3".',
     );

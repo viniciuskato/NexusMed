@@ -178,7 +178,7 @@ export function avaliarLote(
           );
         } else if (achadas > 1) {
           add(
-            `O material “${material.title}” tem mais de uma seção chamada “${ligacao.sectionTitle}”: o NexusMed não sabe qual é. Tire o “>” e a seção para ligar ao material inteiro.`,
+            `O material “${material.title}” tem mais de uma seção chamada “${ligacao.sectionTitle}”: a Hígia não sabe qual é. Tire o “>” e a seção para ligar ao material inteiro.`,
           );
         }
       }

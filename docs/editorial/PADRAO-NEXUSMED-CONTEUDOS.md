@@ -1,8 +1,8 @@
-# Como produzir material para o NexusMed
+# Como produzir material para a Hígia
 
 **Versão 3 do padrão — 03/10/2026**
 
-O NexusMed é um caderno digital de estudo para medicina. A pessoa escolhe um
+A Hígia é um caderno digital de estudo para medicina. A pessoa escolhe um
 assunto, lê o material, aprofunda até onde achar necessário, testa o que leu
 com questões, e o que errar vira flashcard revisado pela própria plataforma
 nos dias certos. O material é a base de tudo isso — e, como num bom caderno de
@@ -883,7 +883,7 @@ revisões.
 
 ## 2.6 Questões
 
-As questões têm padrão próprio de produção (Padrão NexusMed de Questões) e
+As questões têm padrão próprio de produção (Padrão Hígia de Questões) e
 entram pelo botão **Importar questões**. O que importa aqui é o vínculo:
 **cada questão deve ser ligada ao material — ou aos materiais — que ela
 cobra.** Hoje é ele que leva o estudante da questão errada de volta à seção
