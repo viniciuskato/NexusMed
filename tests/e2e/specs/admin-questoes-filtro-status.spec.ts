@@ -93,6 +93,9 @@ test.describe('Admin — filtro de status (Todas/Publicadas/Não publicadas) em 
     await openEditorialArea(page);
     await page.getByRole('button', { name: 'Questões Comentadas', exact: false }).click();
 
+    // A lista chega do servidor: só filtra com um dado dela já na tela (NexusMed#171).
+    await expect(page.locator(`#admin-question-${publishedId1}`)).toBeVisible();
+
     // Restringe a lista às 3 fixtures desta suíte via a busca já existente,
     // para o filtro de status ser a única variável sob teste.
     await page.getByPlaceholder('Buscar por enunciado, instituição, ano ou tag...').fill(STEM_PREFIX);
