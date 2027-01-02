@@ -1,6 +1,6 @@
 // Por que a pessoa errou, se ela quiser dizer (HIGIA-12a): três botões, um toque, sem obrigar. Os mesmos na questão e
 // no caderno. Nada aqui vira conselho nem diagnóstico.
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import type { MotivoDoErro } from '../../types';
 import { errorNotebookRepository } from '../../repositories/ErrorNotebookRepository';
 import { leitura, quebra, rotulo, textoSuave } from '../common/estilos';
@@ -18,6 +18,9 @@ export const linhaDoMotivo = (valor: MotivoDoErro | null | undefined) =>
 
 const FALHA = 'Não deu para guardar o motivo. Tente de novo.';
 
+/** A gravação em curso de cada questão: os botões que aparecem de novo no meio dela nascem travados. */
+const emCurso = new Map<string, Promise<void>>();
+
 interface BotoesProps {
   questionId: string;
   valor: MotivoDoErro | null;
@@ -29,10 +32,22 @@ interface BotoesProps {
 
 /** Tocar grava, tocar no mesmo tira, tocar em outro troca. Um envio por vez. */
 export const BotoesDoMotivo: React.FC<BotoesProps> = ({ questionId, valor, onGravado, rotuladoPor }) => {
-  const [gravando, setGravando] = useState(false);
+  const [gravando, setGravando] = useState(() => emCurso.has(questionId));
   const [falhou, setFalhou] = useState(false);
   // A ref fecha o intervalo entre o toque e o redesenho.
-  const travado = useRef(false);
+  const travado = useRef(gravando);
+  const soltar = () => {
+    travado.current = false;
+    setGravando(false);
+  };
+
+  // Herdada de quem saiu da tela no meio: espera por ela, e a falha também se avisa aqui.
+  useEffect(() => {
+    void emCurso.get(questionId)?.then(soltar, () => {
+      setFalhou(true);
+      soltar();
+    });
+  }, [questionId]);
 
   const tocar = async (motivo: MotivoDoErro) => {
     if (travado.current) return;
@@ -41,13 +56,15 @@ export const BotoesDoMotivo: React.FC<BotoesProps> = ({ questionId, valor, onGra
     setFalhou(false);
     const novo = motivo === valor ? null : motivo;
     try {
-      await errorNotebookRepository.setInformedReason(questionId, novo);
+      const envio = errorNotebookRepository.setInformedReason(questionId, novo);
+      emCurso.set(questionId, envio);
+      await envio;
       onGravado(novo);
     } catch {
       setFalhou(true);
     }
-    travado.current = false;
-    setGravando(false);
+    emCurso.delete(questionId);
+    soltar();
   };
 
   return (

@@ -719,6 +719,32 @@ describe('HIGIA-12a — o caderno', () => {
     expect(marcados('Motivo: confundi')).toEqual(['Não sabia:false', 'Confundi:true', 'Li rápido:false']);
   });
 
+  it.each([
+    [null, 'Motivo: confundi', ['Não sabia:false', 'Confundi:true', 'Li rápido:false']],
+    ['recusa', 'Motivo: não informado', NADA_MARCADO],
+  ] as const)('R3: fechar e reabrir o erro com a gravação em curso não destrava os botões (falha: %s)', async (falha, depois, marca) => {
+    seteQuestoes();
+    await abrirCaderno();
+    await abrirErro('q3');
+    h.falha = falha;
+    const soltar = segurar();
+    await tocar('Confundi', 'Motivo: não informado');
+    // Aberto, o enunciado também está no detalhe: fecha pelo cabeçalho.
+    fireEvent.click(todos().getByRole('button', { expanded: true }));
+    await assentar();
+    expect(grupo('Motivo: não informado')).toBeNull();
+    await abrirErro('q3');
+
+    expect(botao('Li rápido', 'Motivo: não informado').getAttribute('aria-disabled')).toBe('true');
+    await tocar('Li rápido', 'Motivo: não informado');
+    expect(h.envios).toHaveLength(1);
+    await soltar();
+
+    expect(marcados(depois)).toEqual(marca);
+    expect(botao('Li rápido', depois).getAttribute('aria-disabled')).toBeNull();
+    expect(screen.queryByRole('alert')?.textContent ?? null).toBe(falha ? FALHA : null);
+  });
+
   it('o erro que só entrou pelo chute: sem linha de motivo e sem botões', async () => {
     seteQuestoes();
     await abrirCaderno();
