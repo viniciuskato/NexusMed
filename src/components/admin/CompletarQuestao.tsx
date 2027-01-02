@@ -118,6 +118,10 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
   const vivoRef = useRef(true);
   const descartarRef = useRef(false);
   const raizRef = useRef<HTMLDivElement>(null);
+  const barraRef = useRef<HTMLDivElement>(null);
+  const voltarRef = useRef<HTMLButtonElement>(null);
+  const origemRef = useRef<HTMLDivElement>(null);
+  const acoesRef = useRef<HTMLDivElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const alvos = useRef(new Map<string, HTMLElement>());
   const id = useId();
@@ -150,6 +154,28 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
       el.style.overflowX = 'clip';
     }
     return () => mudados.forEach(([el, antes]) => (el.style.overflowX = antes));
+  }, []);
+
+  // Com a letra grande no celular a barra não cabe inteira na tela: o título passa para cima e sobe com a
+  // página, e ficam presos abaixo do topo do app só "voltar" e os botões.
+  useLayoutEffect(() => {
+    const barra = barraRef.current;
+    if (!barra || typeof ResizeObserver === 'undefined') return;
+    const ajustar = () => {
+      const voltar = voltarRef.current!;
+      const titulo = origemRef.current!;
+      const acoes = acoesRef.current!;
+      const fimDoTitulo = titulo.offsetTop + titulo.offsetHeight;
+      let recuo = 0;
+      if (acoes.offsetTop >= fimDoTitulo) {
+        const linha = voltar.offsetTop >= fimDoTitulo ? Math.min(voltar.offsetTop, acoes.offsetTop) : acoes.offsetTop;
+        recuo = linha - parseFloat(getComputedStyle(barra).paddingTop);
+      }
+      barra.style.top = recuo > 0 ? `calc(var(--app-header-height, 0px) - ${recuo}px)` : '';
+    };
+    const observador = new ResizeObserver(ajustar);
+    observador.observe(barra);
+    return () => observador.disconnect();
   }, []);
 
   const aplicar = (atual: Awaited<ReturnType<typeof questionsRepository.getQuestion>>) => {
@@ -346,11 +372,12 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
   const alerta = `${aviso} border-amber-600 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100`;
 
   return (
-    <div ref={raizRef} id="completar-questao" className="space-y-4 pb-24">
-      <div className="sticky top-[var(--app-header-height,0px)] z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2 bg-white dark:bg-[#0B1220] border-b border-slate-200 dark:border-[#243452]">
+    <div ref={raizRef} id="completar-questao" className="@container space-y-4">
+      <div ref={barraRef} className="sticky top-[var(--app-header-height,0px)] z-20 -mt-4 sm:-mt-6 lg:-mt-8 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2 bg-white dark:bg-[#0B1220] border-b border-slate-200 dark:border-[#243452]">
         <div className="max-w-4xl mx-auto space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <button
+              ref={voltarRef}
               type="button"
               onClick={voltar}
               aria-label="Voltar à lista"
@@ -359,13 +386,13 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="min-w-0 flex-1 basis-32">
+            <div ref={origemRef} className="min-w-0 flex-1 basis-32 @max-[15rem]:order-first @max-[15rem]:basis-full">
               <h1 ref={tituloRef} tabIndex={-1} className={`text-base font-bold text-slate-900 dark:text-white focus:outline-hidden ${quebra}`}>
                 Completar questão
               </h1>
               {origem && <div className={`text-sm ${textoSuave} ${quebra}`}>{origem}</div>}
             </div>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <div ref={acoesRef} className="ml-auto flex flex-wrap items-center justify-end gap-2 @max-[15rem]:flex-1 @max-[15rem]:min-w-0">
               {podePublicar && (
                 <button type="button" onClick={publicar} disabled={gravando !== null} className={botaoSecundario}>
                   {gravando === 'publicando' && <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
@@ -405,7 +432,8 @@ export const CompletarQuestao: React.FC<CompletarQuestaoProps> = ({
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto space-y-4">
+      {/* A folga do fim fica aqui: como `padding` da raiz, o fim da página empurrava a barra para cima. */}
+      <div className="max-w-4xl mx-auto space-y-4 pb-24">
         <ConnectionNotice status={status} />
         {!tela && status === 'ok' && (
           <div role="status" className="flex justify-center py-10">

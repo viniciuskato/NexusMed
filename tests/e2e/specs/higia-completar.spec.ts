@@ -44,6 +44,41 @@ async function alto(alvo: Locator, nome: string) {
   expect(caixa.x + caixa.width, `${nome} saindo pela direita`).toBeLessThanOrEqual(alvo.page().viewportSize()!.width + 0.5);
 }
 
+/** Na tela, abaixo do topo do app e sem nada por cima (o topo, a barra de baixo ou outro pedaço da tela). */
+async function aDescoberto(alvo: Locator, nome: string) {
+  await expect(alvo, nome).toBeInViewport({ ratio: 1 });
+  const caixa = (await alvo.boundingBox())!;
+  const topo = (await alvo.page().locator('header').first().boundingBox())!;
+  expect(caixa.y, `${nome} embaixo do topo do app`).toBeGreaterThanOrEqual(topo.y + topo.height - 1);
+  const coberto = await alvo.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return [r.top + 2, r.top + r.height / 2, r.bottom - 2].some(
+      (y) => !el.contains(document.elementFromPoint(r.left + r.width / 2, y))
+    );
+  });
+  expect(coberto, `${nome} coberto`).toBe(false);
+}
+
+/** Letra a 200%, no fim da tela: nada para o lado, e a barra inteira nos botões, a descoberto. */
+async function comLetra200(page: Page, testInfo: TestInfo, tela: string, botoes: [Locator, string][]) {
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '32px';
+  });
+  await telaAssentada(page);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await foto(page, testInfo, tela);
+  for (const [alvo, nome] of botoes) await aDescoberto(alvo, `${nome} com a letra a 200%`);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    'rolagem para o lado com a letra a 200%'
+  ).toBeLessThanOrEqual(0);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+    window.scrollTo(0, 0);
+  });
+  await telaAssentada(page);
+}
+
 for (const viewport of [
   { width: 320, height: 640 },
   { width: 375, height: 812 },
@@ -114,22 +149,11 @@ for (const viewport of [
         await page.evaluate(() => window.scrollTo(0, 0));
         await foto(page, testInfo, '2-completar');
 
-        // Letra a 200%: sem nada para o lado, e "Salvar" à vista mesmo no fim da tela.
-        await page.evaluate(() => {
-          document.documentElement.style.fontSize = '32px';
-        });
-        await telaAssentada(page);
-        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-        await expect(salvar).toBeInViewport({ ratio: 1 });
-        expect(
-          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
-          'rolagem para o lado com a letra a 200%'
-        ).toBeLessThanOrEqual(0);
-        await foto(page, testInfo, '2-completar-letra-200');
-        await page.evaluate(() => {
-          document.documentElement.style.fontSize = '';
-          window.scrollTo(0, 0);
-        });
+        const voltar = page.getByRole('button', { name: 'Voltar à lista' });
+        await comLetra200(page, testInfo, '2-completar-letra-200', [
+          [salvar, 'Salvar'],
+          [voltar, 'Voltar à lista'],
+        ]);
 
         const campos = [
           page.getByRole('textbox', { name: 'Explicação da alternativa A' }),
@@ -156,9 +180,7 @@ for (const viewport of [
         }
         // No fim da tela, "Salvar" continua à vista, abaixo do topo do app.
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-        await expect(salvar).toBeInViewport({ ratio: 1 });
-        const topo = (await page.locator('header').first().boundingBox())!;
-        expect((await salvar.boundingBox())!.y).toBeGreaterThanOrEqual(topo.y + topo.height - 1);
+        await aDescoberto(salvar, 'Salvar');
         await alto(salvar, 'Salvar');
         await expect(page.getByText('Nada falta. Salve para poder publicar.')).toHaveCount(1);
         await foto(page, testInfo, '3-preenchida');
@@ -168,9 +190,14 @@ for (const viewport of [
         const publicar = page.getByRole('button', { name: 'Publicar', exact: true });
         await expect(publicar).toBeVisible();
         await alto(publicar, 'Publicar');
-        await alto(page.getByRole('button', { name: 'Voltar à lista' }), 'Voltar à lista');
+        await alto(voltar, 'Voltar à lista');
         await page.evaluate(() => window.scrollTo(0, 0));
         await expect(page.getByText('Questão completa.')).toBeVisible();
+        await comLetra200(page, testInfo, '4-completa-letra-200', [
+          [publicar, 'Publicar'],
+          [salvar, 'Salvar'],
+          [voltar, 'Voltar à lista'],
+        ]);
         expect.soft(await medirTela(page, '#completar-questao'), 'completar, completa').toEqual(TELA_SEM_ACUSACOES);
         await page.evaluate(() => window.scrollTo(0, 0));
         await foto(page, testInfo, '4-completa');
