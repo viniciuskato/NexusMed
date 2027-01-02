@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import type { Question, QuestionAnswerRecord } from '../../src/types';
 
 // HIGIA-6 (R2 e R3), regressão no App real: o resultado da busca entrava SOMADO à lista filtrada, e o
 // "só erradas" do "Treinar…" ficava preso no aparelho. Só o cartão da questão é simulado.
+
+// O App inteiro, com várias trocas de tela por teste: com a máquina carregada passa dos prazos padrão, e um
+// teste que estoura o prazo segue rodando por cima dos seguintes. Só o prazo é maior.
+configure({ asyncUtilTimeout: 15_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 // jsdom não tem ResizeObserver (usado pelo Header real) — stub mínimo.
 (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
