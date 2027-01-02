@@ -35,9 +35,8 @@ import { fetchAllRows } from './supabasePaging';
 //     options[].mechanismReference, flashcardTemplate
 //
 //   `saveCustomQuestion` não tem tabela/flag equivalente a "custom" para
-//   questions no schema (isso existe só em `flashcards.is_custom`). Aqui é
-//   implementado como um alias de `saveQuestion` — mesmo comportamento do
-//   LocalStorageQuestionsRepository, que também delega para saveQuestion.
+//   questions no schema (isso existe só em `flashcards.is_custom`). Desde a
+//   HIGIA-12b cria o rascunho pela mesma RPC atômica do importador.
 //
 //   IDs de question_options são gerados pelo banco (gen_random_uuid()) e não
 //   são expostos no tipo QuestionOption do frontend (que só tem `letter` como
@@ -142,7 +141,49 @@ function buildQuestion(
   };
 }
 
+function toOptionsPayload(options: QuestionOption[]) {
+  return options.map((o) => ({ letter: o.letter, text: o.text, explanation: o.explanation, is_correct: o.isCorrect }));
+}
+
 export class SupabaseQuestionsRepository implements QuestionsRepository {
+  async getQuestion(id: string): Promise<Question | null> {
+    const [questao, options, optionKeys, answerKeys] = await Promise.all([
+      supabase.from('questions').select('*').eq('id', id).maybeSingle(),
+      supabase.from('question_options').select('*').eq('question_id', id),
+      supabase.from('question_option_keys').select('*').eq('question_id', id),
+      supabase.from('question_answer_keys').select('*').eq('question_id', id),
+    ]);
+    const erro = questao.error ?? options.error ?? optionKeys.error ?? answerKeys.error;
+    if (erro) throw erro;
+    if (!questao.data) return null;
+    return buildQuestion(
+      questao.data as QuestionRow,
+      (options.data ?? []) as QuestionOptionRow[],
+      (optionKeys.data ?? []) as QuestionOptionKeyRow[],
+      (answerKeys.data ?? []) as QuestionAnswerKeyRow[],
+      []
+    );
+  }
+
+  async updateQuestionDraft(question: Question): Promise<void> {
+    const { error } = await supabase.rpc('update_question_draft', {
+      p_id: question.id,
+      p_discipline_id: question.disciplineId,
+      p_theme_id: question.themeId,
+      p_cycle: question.cycle,
+      p_difficulty: question.difficulty,
+      p_institution: question.institution || null,
+      p_year: question.year || null,
+      p_clinical_vignette: question.clinicalVignette,
+      p_question_stem: question.questionStem,
+      p_general_commentary: question.generalCommentary,
+      p_high_yield_summary: question.highYieldSummary,
+      p_tags: question.tags,
+      p_options: toOptionsPayload(question.options),
+    });
+    if (error) throw error;
+  }
+
   async getQuestions(): Promise<Question[]> {
     const [questions, options, optionKeys, answerKeys, links] = await Promise.all([
       fetchAllRows<QuestionRow>((from, to) =>
@@ -265,18 +306,9 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
    * (questions + question_options + question_option_keys +
    * question_answer_keys) acontece dentro de uma ÚNICA chamada PL/pgSQL
    * (mesmo padrão de `import_compendium_draft`, Missão 42-B), ao contrário
-   * de `saveQuestion` acima (5 requisições HTTP independentes). Usada só
-   * pelo importador em lote — o formulário "Nova Questão" continua usando
-   * `saveCustomQuestion`.
+   * de `saveQuestion` acima (5 requisições HTTP independentes).
    */
   async importQuestionDraft(question: Question): Promise<Question> {
-    const optionsPayload = question.options.map((o) => ({
-      letter: o.letter,
-      text: o.text,
-      explanation: o.explanation,
-      is_correct: o.isCorrect,
-    }));
-
     const { data, error } = await supabase.rpc('import_question_draft', {
       p_id: question.id,
       p_discipline_id: question.disciplineId,
@@ -290,7 +322,7 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
       p_general_commentary: question.generalCommentary || '',
       p_high_yield_summary: question.highYieldSummary || '',
       p_tags: question.tags ?? [],
-      p_options: optionsPayload,
+      p_options: toOptionsPayload(question.options),
       p_material_links: toLinkPayload(question.materialLinks),
     });
     if (error) throw error;
@@ -302,9 +334,13 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
   }
 
   async saveCustomQuestion(question: Question): Promise<void> {
-    // Sem equivalente de "custom" para questions no schema atual — mesmo
-    // comportamento do LocalStorageQuestionsRepository (delega a saveQuestion).
-    await this.saveQuestion(question);
+    try {
+      await this.importQuestionDraft(question);
+    } catch (err) {
+      // O id já está lá: a tentativa anterior gravou e a resposta se perdeu. Regrava o que está na tela.
+      if ((err as { code?: string }).code !== '23505') throw err;
+      await this.updateQuestionDraft(question);
+    }
   }
 
   async getQuestionReview(questionId: string): Promise<QuestionReviewResult> {

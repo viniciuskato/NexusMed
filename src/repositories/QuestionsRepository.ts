@@ -6,15 +6,26 @@ import { isSupabaseConfigured } from '../lib/supabaseClient';
 
 export interface QuestionsRepository {
   getQuestions(): Promise<Question[]>;
+  /** Uma questão como está agora no servidor; `null` se não existe mais. */
+  getQuestion(id: string): Promise<Question | null>;
+  /**
+   * Regrava o conteúdo de um rascunho inteiro (RPC `update_question_draft`,
+   * HIGIA-8): substituição total, as alternativas identificadas pela letra.
+   */
+  updateQuestionDraft(question: Question): Promise<void>;
   saveQuestions(questions: Question[]): Promise<void>;
   saveQuestion(question: Question): Promise<void>;
   deleteQuestion(id: string): Promise<void>;
+  /**
+   * Formulário "Nova Questão": cria o rascunho numa gravação só (HIGIA-12b),
+   * no servidor antes da cópia local. Repetir com o mesmo id, depois de uma
+   * resposta perdida, regrava a mesma questão em vez de criar outra.
+   */
   saveCustomQuestion(question: Question): Promise<void>;
   /**
    * Cria uma questão nova como rascunho, numa única operação atômica (RPC
    * `import_question_draft`) — usado pelo importador em lote
-   * (`ImportQuestionsModal`), nunca pelo formulário "Nova Questão" (que
-   * continua usando `saveCustomQuestion`/`saveQuestion`, inalterado).
+   * (`ImportQuestionsModal`).
    */
   importQuestionDraft(question: Question): Promise<Question>;
   getQuestionReview(questionId: string): Promise<QuestionReviewResult>;
@@ -32,6 +43,19 @@ export interface QuestionsRepository {
 class LocalStorageQuestionsRepository implements QuestionsRepository {
   async getQuestions(): Promise<Question[]> {
     return StorageService.getQuestions();
+  }
+  async getQuestion(id: string): Promise<Question | null> {
+    return StorageService.getQuestions().find((q) => q.id === id) ?? null;
+  }
+  async updateQuestionDraft(question: Question): Promise<void> {
+    const atual = await this.getQuestion(question.id);
+    // A edição não mexe no vínculo com material.
+    StorageService.saveQuestion({
+      ...question,
+      compendiumRefId: atual?.compendiumRefId ?? question.compendiumRefId,
+      compendiumSectionId: atual?.compendiumSectionId,
+      materialLinks: atual?.materialLinks,
+    });
   }
   async saveQuestions(questions: Question[]): Promise<void> {
     StorageService.saveQuestions(questions);
@@ -93,6 +117,17 @@ class ResilientQuestionsRepository implements QuestionsRepository {
     return this.supa.getQuestions();
   }
 
+  async getQuestion(id: string): Promise<Question | null> {
+    if (!isSupabaseConfigured) return this.local.getQuestion(id);
+    return this.supa.getQuestion(id);
+  }
+
+  // Servidor antes da cópia local: o que o banco recusa não aparece como salvo.
+  async updateQuestionDraft(question: Question): Promise<void> {
+    if (isSupabaseConfigured) await this.supa.updateQuestionDraft(question);
+    await this.local.updateQuestionDraft(question);
+  }
+
   async saveQuestions(questions: Question[]): Promise<void> {
     this.local.saveQuestions(questions);
     if (isSupabaseConfigured) {
@@ -115,10 +150,8 @@ class ResilientQuestionsRepository implements QuestionsRepository {
   }
 
   async saveCustomQuestion(question: Question): Promise<void> {
-    this.local.saveCustomQuestion(question);
-    if (isSupabaseConfigured) {
-      try { await this.supa.saveCustomQuestion(question); } catch (err) { console.error(`[QuestionsRepository] falha ao sincronizar saveCustomQuestion com Supabase:`, err); throw err; }
-    }
+    if (isSupabaseConfigured) await this.supa.saveCustomQuestion(question);
+    await this.local.saveCustomQuestion(question);
   }
 
   /**
