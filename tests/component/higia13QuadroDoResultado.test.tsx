@@ -445,19 +445,21 @@ describe('HIGIA-13 — o quadro do resultado', () => {
   /** Os textos do que vem depois da linha que abre o resultado. */
   const resultado = () => Array.from(votos().closest('.border-t')!.parentElement!.children);
 
-  it('7. tudo faltando de uma vez: só o título, a frase de quando volta e os votos', async () => {
+  it('7. tudo faltando de uma vez: só o título, a pergunta do motivo, a frase de quando volta e os votos', async () => {
     await responder('A', { semAlternativas: true, comentario: '', resumo: '' });
     const blocos = resultado();
-    expect(blocos).toHaveLength(3);
+    expect(blocos).toHaveLength(4);
     expect(blocos[0].textContent).toBe(INCORRETA);
-    expect(blocos[1].textContent).toBe(AMANHA);
-    expect(blocos[2].contains(votos())).toBe(true);
+    expect(blocos[1].textContent).toMatch(/^Por que você errou\? \(opcional\)/);
+    expect(blocos[2].textContent).toBe(AMANHA);
+    expect(blocos[3].contains(votos())).toBe(true);
   });
 
   it('7. alternativas sem nenhuma explicação: os dois títulos de resultado, sem texto inventado', async () => {
     await responder('A', { exp: { A: '', B: '', C: '', D: '' }, comentario: '', resumo: '' });
-    expect(resultado().map((b) => b.textContent).slice(0, 3)).toEqual([INCORRETA, 'Resposta certa: B', AMANHA]);
-    expect(resultado()).toHaveLength(4);
+    const pergunta = 'Por que você errou? (opcional)Não sabiaConfundiLi rápido';
+    expect(resultado().map((b) => b.textContent).slice(0, 4)).toEqual([INCORRETA, 'Resposta certa: B', pergunta, AMANHA]);
+    expect(resultado()).toHaveLength(5);
   });
 
   it.each([

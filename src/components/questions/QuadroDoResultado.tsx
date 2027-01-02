@@ -1,5 +1,5 @@
-// O que se lê depois de responder (HIGIA-13): por que a marcada está errada, por que a certa é a certa, quando a
-// questão volta, o resumo, o comentário e, atrás de um botão, as explicações das outras. Cada texto aparece uma
+// O que se lê depois de responder (HIGIA-13): por que a marcada está errada, por que a certa é a certa, a pergunta do
+// motivo (HIGIA-12a), quando a questão volta, o resumo, o comentário e, atrás de um botão, as explicações das outras. Cada texto aparece uma
 // vez, e o que falta não deixa título sozinho nem vira frase inventada.
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown, Sparkles, Tag, Timer, XCircle } from 'lucide-react';
@@ -67,6 +67,8 @@ interface Props {
   /** O primeiro quadro fica dentro desta área, que o leitor de tela anuncia; é também para onde a tela desce. */
   anuncioRef: React.Ref<HTMLDivElement>;
   anunciar: 'polite' | 'off';
+  /** "Por que você errou?" (HIGIA-12a): depois dos quadros, antes de quando volta, fora da área de anúncio. */
+  pergunta?: React.ReactNode;
 }
 
 /** Montar com `key={question.id}`: cada questão abre com as outras explicações fechadas. */
@@ -80,6 +82,7 @@ export const QuadroDoResultado: React.FC<Props> = ({
   fala,
   anuncioRef,
   anunciar,
+  pergunta,
 }) => {
   const [aberto, setAberto] = useState(false);
 
@@ -133,6 +136,8 @@ export const QuadroDoResultado: React.FC<Props> = ({
               texto={textoCerta}
             />
           )}
+
+          {pergunta}
 
           {frase && (
             <p className={`flex items-start gap-2 ${leitura} font-semibold text-slate-700 dark:text-slate-200`} aria-live="polite">

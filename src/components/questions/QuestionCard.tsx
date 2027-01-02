@@ -32,6 +32,7 @@ import { textoDaDificuldade } from '../../utils/dificuldade';
 import { linhaDepoisDoAcerto, VOLTA_AMANHA } from '../../utils/revisaoDoDia';
 import { selo as estiloDeSelo } from '../common/estilos';
 import { QuadroDoResultado } from './QuadroDoResultado';
+import { PerguntaDoMotivo } from './MotivoDoErro';
 import { useMostrarHigia } from '../../hooks/useMostrarHigia';
 import { falaDoAcerto, falaDoErro, type Fala } from '../../utils/falaDaHigia';
 import { FalaDaHigia } from '../higia/FalaDaHigia';
@@ -199,8 +200,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const shownRef = useRef<symbol | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // A correção que chegou nesta visita (HIGIA-10b, R6 e R8): só dela saem a Hígia e a rolagem. Resposta que já
-  // estava gravada, ou que foi corrigida com outra questão na tela, não conta. `rolar`: chegou na hora.
+  // A correção que chegou nesta visita (HIGIA-10b, R6 e R8): só dela saem a Hígia, a rolagem e a pergunta do motivo
+  // (HIGIA-12a). Resposta que já estava gravada, ou que foi corrigida com outra questão na tela, não conta. `rolar`: chegou na hora.
   const [agora, setAgora] = useState<{ questionId: string; rolar: boolean } | null>(null);
   const [mostrarHigia] = useMostrarHigia();
   const [acerto, setAcerto] = useState<{ questionId: string; fala: Fala } | null>(null);
@@ -744,6 +745,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       : acerto?.questionId === question.id
         ? acerto.fala
         : null;
+  // "Por que você errou?" (HIGIA-12a): no erro desta visita, e nunca com o simulado terminado.
+  const perguntaOMotivo = showsMarks && !isCorrect && !isClosed && agora?.questionId === question.id;
 
   return (
     // Hover apenas ativa atalhos de teclado opcionais (ver useEffect acima);
@@ -1023,6 +1026,15 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             anuncioRef={anuncioRef}
             // Resposta que já estava gravada não é novidade: numa lista, seriam dezenas de anúncios de uma vez.
             anunciar={answerOrigin === 'hydrated' ? 'off' : 'polite'}
+            pergunta={
+              perguntaOMotivo && (
+                <PerguntaDoMotivo
+                  key={question.id}
+                  questionId={question.id}
+                  oculta={!!studySession?.isFinishing}
+                />
+              )
+            }
           />
           {showsMarks && (
             <>
