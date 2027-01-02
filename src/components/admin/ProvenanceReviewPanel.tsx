@@ -286,9 +286,9 @@ export default function ProvenanceReviewPanel({
   // precisa se parecer com o texto real, não com um campo de formulário.
   const renderContentPreview = (option: ProvenanceContentOption) => (
     <div className={`rounded-xl border border-stone-200 dark:border-[#243452] bg-white dark:bg-[#0F172A] ${recuo} max-h-80 overflow-y-auto`}>
-      <div className={`${bloco} text-teal-700 dark:text-teal-400 mb-2`}>
+      <p className={`${bloco} text-teal-700 dark:text-teal-400 mb-2`}>
         {option.label}
-      </div>
+      </p>
       {/* Listas e código do SafeMarkdown em 16 px; sai quando SafeMarkdown.tsx for medido (HIGIA-15e). */}
       <div className="text-base leading-[1.7] text-stone-800 dark:text-slate-200 [&_:is(ul,ol,blockquote,code)]:text-base">
         <SafeMarkdown content={option.content} />

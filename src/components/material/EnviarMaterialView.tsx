@@ -29,7 +29,7 @@ import { parentCandidates } from '../../utils/materialNavigation';
 import { ListaDeEnvios, type EnvioDaLista } from './ListaDeEnvios';
 import { EnviarQuestoesForm } from './EnviarQuestoesForm';
 import { MATERIAIS_NA_TELA } from '../../config/materiaisNaTela';
-import { leitura, quebra } from '../common/estilos';
+import { leitura as textoDeLeitura, quebra } from '../common/estilos';
 import { EnviarImagemDoMaterial } from './EnviarImagemDoMaterial';
 
 // ============================================================================
@@ -344,7 +344,7 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
       {!envioDeMaterialDisponivel && (
         <p
           role="alert"
-          className={`p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 ${leitura} text-amber-900 dark:text-amber-200`}
+          className={`p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 ${textoDeLeitura} text-amber-900 dark:text-amber-200`}
         >
           O envio de material precisa da conexão com o servidor e não está disponível neste ambiente.
         </p>
@@ -636,7 +636,7 @@ export const EnviarMaterialView: React.FC<EnviarMaterialViewProps> = ({
         </h2>
         <ConnectionNotice status={statusDaLista} />
         {avisoDaLista && (
-          <p id="envio-aviso-da-lista" role="status" className={`${leitura} text-emerald-800 dark:text-emerald-300`}>
+          <p id="envio-aviso-da-lista" role="status" className={`${textoDeLeitura} text-emerald-800 dark:text-emerald-300`}>
             {avisoDaLista}
           </p>
         )}
