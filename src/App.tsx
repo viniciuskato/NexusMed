@@ -965,6 +965,7 @@ function AuthenticatedApp() {
               compendiums={compendiums}
               onFinishSession={setActiveView}
               exitGuardRef={simuladoExitRef}
+              onSavedAfterExit={refreshData}
               onOpenCompendium={handleOpenCompendium}
             />
           )}

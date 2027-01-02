@@ -23,6 +23,8 @@ export interface QuestionAttemptOpPayload {
   answerMode?: QuestionAnswerRecord['answerMode'];
   answerStrategy?: QuestionAnswerRecord['answerStrategy'];
   timestamp: string;
+  /** Simulado em que a resposta foi dada; só a poda da fila o lê, não vai ao servidor (HIGIA-16c). */
+  simuladoId?: string;
 }
 
 export interface FlashcardReviewOpPayload {

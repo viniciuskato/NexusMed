@@ -8,11 +8,14 @@ import { QuestionAttemptOpPayload } from '../services/syncHandlers';
 
 import { isSupabaseConfigured } from '../lib/supabaseClient';
 
+/** A resposta a gravar. `simuladoId` é o `config.id` da sessão e fica só na fila (HIGIA-16c). */
+export type AnswerToRecord = QuestionAnswerRecord & { simuladoId?: string };
+
 export interface AnswersRepository {
   getAnswers(): Promise<Record<string, QuestionAnswerRecord>>;
   /** Todas as tentativas do usuário (PAINEL-2), mais novas primeiro, com a estratégia de cada uma: o acerto pela primeira resposta, a evolução ao longo do tempo e a agenda dos erros precisam de todas, não só da última por questão. */
   getAttempts(): Promise<QuestionAttemptSummary[]>;
-  recordAnswer(record: QuestionAnswerRecord): Promise<QuestionAnswerSubmission>;
+  recordAnswer(record: AnswerToRecord): Promise<QuestionAnswerSubmission>;
   subscribeToCorrection(clientOpId: string, listener: (outcome: QuestionCorrectionOutcome) => void): () => void;
 }
 
@@ -38,7 +41,7 @@ class LocalStorageAnswersRepository implements AnswersRepository {
       answerStrategy: a.answerStrategy,
     }));
   }
-  async recordAnswer(record: QuestionAnswerRecord): Promise<QuestionAnswerSubmission> {
+  async recordAnswer({ simuladoId: _simuladoId, ...record }: AnswerToRecord): Promise<QuestionAnswerSubmission> {
     const question: Question | undefined = StorageService.getQuestions().find(
       (q) => q.id === record.questionId
     );
@@ -86,7 +89,7 @@ class ResilientAnswersRepository implements AnswersRepository {
     return this.supa.getAttempts();
   }
 
-  async recordAnswer(record: QuestionAnswerRecord): Promise<QuestionAnswerSubmission> {
+  async recordAnswer(record: AnswerToRecord): Promise<QuestionAnswerSubmission> {
     const userId = getStorageUser();
     if (isSupabaseConfigured && userId) {
       const payload: QuestionAttemptOpPayload = {
@@ -98,6 +101,7 @@ class ResilientAnswersRepository implements AnswersRepository {
         answerMode: record.answerMode,
         answerStrategy: record.answerStrategy,
         timestamp: record.timestamp,
+        simuladoId: record.simuladoId,
       };
       const { op, result } = await enqueueAndTryTracked(userId, 'question_attempt', payload);
       if (result) {

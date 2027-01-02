@@ -105,7 +105,9 @@ export interface SyncHandlerContext {
 }
 
 const MAX_RETRYABLE_ATTEMPTS_DEFAULT = 8;
-const SYNCED_RETENTION = 30; // mantém só as últimas N ops sincronizadas, para não crescer sem limite
+const SYNCED_RETENTION = 30; // mantém só as últimas N ops sincronizadas (mais as do último simulado, ver `pruneSynced`), para não crescer sem limite
+/** Quanto as aceitas guardadas além das `SYNCED_RETENTION` últimas podem ocupar, em caracteres do JSON (HIGIA-16c). */
+const MAX_PROTECTED_CHARS = 1_500_000;
 const BASE_BACKOFF_MS_DEFAULT = 15_000;
 const MAX_BACKOFF_MS = 10 * 60_000;
 
@@ -255,9 +257,13 @@ function queueKey(userId: string): string {
 /** Chave do localStorage onde a fila deste usuário mora (a limpeza do logout apaga por ela). */
 export const syncQueueStorageKey = queueKey;
 
+/** O texto da última leitura de cada fila: é dele que parte a próxima gravação (ver `gravarFila`). */
+const textoLido = new Map<string, string | null>();
+
 function loadQueue(userId: string): SyncOp[] {
   try {
     const raw = localStorage.getItem(queueKey(userId));
+    textoLido.set(userId, raw);
     return raw ? (JSON.parse(raw) as SyncOp[]) : [];
   } catch (e) {
     console.error('sync-queue: falha ao ler fila local', e);
@@ -265,9 +271,62 @@ function loadQueue(userId: string): SyncOp[] {
   }
 }
 
+/**
+ * Grava a fila e, se não couber no aparelho, solta aceitas antigas até caber
+ * (HIGIA-16c): primeiro a poda normal; depois, uma a uma, da mais antiga para a
+ * mais nova, as que passam das `SYNCED_RETENTION` últimas. Operação não aceita
+ * nunca sai. Sem mais o que soltar, lança o erro da gravação.
+ *
+ * Cada nova tentativa parte do que está guardado agora: o que outra aba gravou
+ * depois da leitura de quem chamou entra junto, em vez de ser apagado.
+ */
+function gravarFila(userId: string, ops: SyncOp[]): void {
+  const key = queueKey(userId);
+  let lido = textoLido.get(userId) ?? null;
+  let atual = ops;
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      localStorage.setItem(key, JSON.stringify(atual));
+      return;
+    } catch (e) {
+      const guardado = localStorage.getItem(key);
+      if (guardado !== lido) {
+        atual = juntarFilas(JSON.parse(lido ?? '[]'), atual, JSON.parse(guardado ?? '[]'));
+        lido = guardado;
+      }
+      const podada = tentativa === 0 ? pruneSynced(atual) : atual;
+      if (podada.length < atual.length) {
+        atual = podada;
+        continue;
+      }
+      const [maisAntiga] = aceitasAlemDasUltimas(atual);
+      if (!maisAntiga) throw e;
+      atual = atual.filter((o) => o.id !== maisAntiga.id);
+    }
+  }
+}
+
+/** Aplica sobre `delas`, o que outra aba gravou, o que `minhas` mudou desde `lidas`. A aceita continua final. */
+function juntarFilas(lidas: SyncOp[], minhas: SyncOp[], delas: SyncOp[]): SyncOp[] {
+  const antes = new Map(lidas.map((o) => [o.id, JSON.stringify(o)]));
+  const meu = new Map(minhas.map((o) => [o.id, o]));
+  const juntas = delas.flatMap((dela) => {
+    const minha = meu.get(dela.id);
+    if (!minha) return antes.has(dela.id) ? [] : [dela];
+    return [dela.state !== 'synced' && JSON.stringify(minha) !== antes.get(dela.id) ? minha : dela];
+  });
+  // As que nasceram aqui entram no lugar em que estavam: antes da seguinte, ou no fim.
+  for (let i = minhas.length - 1; i >= 0; i--) {
+    if (antes.has(minhas[i].id)) continue;
+    const seguinte = juntas.findIndex((o) => o.id === minhas[i + 1]?.id);
+    juntas.splice(seguinte < 0 ? juntas.length : seguinte, 0, minhas[i]);
+  }
+  return juntas;
+}
+
 function saveQueue(userId: string, ops: SyncOp[]): void {
   try {
-    localStorage.setItem(queueKey(userId), JSON.stringify(ops));
+    gravarFila(userId, ops);
   } catch (e) {
     console.error('sync-queue: falha ao gravar fila local', e);
   }
@@ -823,6 +882,12 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
     ops = loadQueue(userId);
     const syncingIdx = ops.findIndex((o) => o.id === op.id);
     if (syncingIdx < 0) continue; // operação sumiu da fila entre o enqueue e aqui (não deveria acontecer) — defensivo, não trava
+    if (ops[syncingIdx].state === 'synced') {
+      // Outra aba a concluiu durante a consulta da sessão (HIGIA-16c): não se
+      // envia de novo, e os ouvintes desta aba são avisados no fim da passada.
+      changed = true;
+      continue;
+    }
     ops[syncingIdx] = { ...ops[syncingIdx], state: 'syncing', updatedAt: new Date().toISOString() };
     changed = true;
     saveQueue(userId, ops);
@@ -850,13 +915,21 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
       const result = await handler(op.payload, clientOpId, ctx);
       ops = loadQueue(userId);
       const idx = ops.findIndex((o) => o.id === op.id);
-      if (idx >= 0) {
+      // Aceita é final (HIGIA-16c): se outra aba a concluiu antes, este retorno
+      // atrasado não regrava nada, e `updatedAt` segue sendo a hora do primeiro aceite.
+      if (idx >= 0 && ops[idx].state !== 'synced') {
         ops[idx] = { ...ops[idx], state: 'synced', result, updatedAt: new Date().toISOString(), lastError: undefined };
       }
     } catch (err) {
       const kind = classifySyncError(err);
       ops = loadQueue(userId);
       const idx = ops.findIndex((o) => o.id === op.id);
+      // Falha atrasada de uma operação que outra aba já concluiu (HIGIA-16c): não
+      // muda nada nela, e a passada segue. Gravar só avisa os ouvintes desta aba.
+      if (ops[idx]?.state === 'synced') {
+        saveQueue(userId, ops);
+        continue;
+      }
       if (idx >= 0) {
         const attempts = ops[idx].attempts + 1;
         const retryable = isRetryable(kind) && attempts < currentMaxRetryableAttempts();
@@ -888,11 +961,46 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
   if (changed) saveQueue(userId, pruneSynced(loadQueue(userId)));
 }
 
+/** Simulado de que a operação faz parte: a resposta dada nele ou a gravação da nota. */
+function simuladoDaOperacao(op: SyncOp): string | null {
+  const payload = op.payload as Payload | null | undefined;
+  const id =
+    op.category === 'question_attempt'
+      ? payload?.simuladoId
+      : op.category === 'simulado_save'
+        ? (payload?.session as Payload | undefined)?.id
+        : null;
+  return typeof id === 'string' && id !== '' ? id : null;
+}
+
+/**
+ * Apaga as aceitas antigas: ficam as últimas `SYNCED_RETENTION` e, além delas,
+ * todas as do simulado mais recente da fila (HIGIA-16c), porque a tela dele lê
+ * daqui a correção de cada resposta, também a que outra aba enviou. Começou outro
+ * simulado, o anterior volta à regra geral. As guardadas a mais têm teto
+ * (`MAX_PROTECTED_CHARS`): passou, saem primeiro as mais antigas.
+ */
 function pruneSynced(ops: SyncOp[]): SyncOp[] {
+  const alem = aceitasAlemDasUltimas(ops);
+  if (alem.length === 0) return ops;
+  const protegido = ops.reduce<string | null>((ultimo, o) => simuladoDaOperacao(o) ?? ultimo, null);
+  const toDrop = new Set<string>();
+  let guardados = 0;
+  // Da mais nova para a mais antiga: a primeira que passa do teto leva junto as anteriores.
+  for (const op of alem.reverse()) {
+    if (protegido !== null && simuladoDaOperacao(op) === protegido) {
+      guardados += JSON.stringify(op).length;
+      if (guardados <= MAX_PROTECTED_CHARS) continue;
+    }
+    toDrop.add(op.id);
+  }
+  return toDrop.size > 0 ? ops.filter((o) => !toDrop.has(o.id)) : ops;
+}
+
+/** As aceitas que passam das `SYNCED_RETENTION` últimas, da mais antiga para a mais nova. */
+function aceitasAlemDasUltimas(ops: SyncOp[]): SyncOp[] {
   const synced = ops.filter((o) => o.state === 'synced').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  if (synced.length <= SYNCED_RETENTION) return ops;
-  const toDrop = new Set(synced.slice(0, synced.length - SYNCED_RETENTION).map((o) => o.id));
-  return ops.filter((o) => !toDrop.has(o.id));
+  return synced.slice(0, Math.max(0, synced.length - SYNCED_RETENTION));
 }
 
 /**
