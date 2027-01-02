@@ -396,3 +396,82 @@ describe('HIGIA-10b no App — o interruptor "Mostrar a Hígia"', () => {
     expect(cartao.querySelector('[data-quadro="errada"]')).toBeTruthy();
   });
 });
+
+const responder = async (letra: string) => {
+  clicar(screen.getByText(`Alternativa ${letra}`).closest('[role="button"]')!);
+  clicar(botao('Confirmar Resposta'));
+  await assentar();
+};
+const COMENTA = 'Foi para o seu caderno. O comentário explica.';
+
+describe('HIGIA-10b no App — revisão, refazer e onde a Hígia não vai', () => {
+  it('19. "Revisão de hoje": a mesma fala no quadro; antes da correção nada; a próxima e o fim sem a Hígia', async () => {
+    dados();
+    await abrirInicio();
+    await irAoCaderno();
+    expect(falas()).toEqual([]);
+    clicar(botao('Começar revisão'));
+    await screen.findByText('Revisão de hoje');
+    await assentar();
+    const leituras = h.getAttempts.mock.calls.length;
+    clicar(screen.getByText('Alternativa A').closest('[role="button"]')!);
+    await assentar();
+    expect(falas()).toEqual([]);
+    expect(h.getAttempts.mock.calls.length).toBe(leituras);
+
+    clicar(botao('Confirmar Resposta'));
+    await assentar();
+    const errada = document.querySelector('[data-quadro="errada"]')!;
+    expect(errada.querySelector('[data-fala-da-higia]')?.textContent).toBe(COMENTA);
+    expect(falas()).toEqual([COMENTA]);
+    expect(screen.getByText('Ela volta a partir de amanhã.')).toBeTruthy();
+
+    clicar(botao('Próxima questão'));
+    await assentar();
+    expect(falas()).toEqual([]);
+    await responder('B');
+    clicar(botao('Próxima questão'));
+    await assentar();
+    await responder('B');
+    clicar(botao('Terminar'));
+    await screen.findByRole('heading', { name: 'Revisão feita.' });
+    expect(falas()).toEqual([]);
+    clicar(botao('Voltar ao caderno'));
+    await screen.findByRole('heading', { name: 'Caderno de erros', level: 1 });
+    await assentar();
+    expect(screen.getByText('Nada para hoje.')).toBeTruthy();
+    expect(falas()).toEqual([]);
+  });
+
+  it('19. "Refazer questão": a mesma fala, e o erro aberto no caderno sem a Hígia', async () => {
+    dados();
+    await abrirInicio();
+    await irAoCaderno();
+    clicar(regiao(/^Todos os erros/).getAllByRole('button').find((b) => b.hasAttribute('aria-expanded') && limpo(b).includes('Enunciado P1'))!);
+    await assentar();
+    expect(falas()).toEqual([]);
+    clicar(botao('Refazer sem gabarito'));
+    await screen.findByText('Refazer questão');
+    await assentar();
+    expect(falas()).toEqual([]);
+    await responder('A');
+
+    const errada = document.querySelector('[data-quadro="errada"]')!;
+    expect(errada.querySelector('[data-fala-da-higia]')?.textContent).toBe(COMENTA);
+    expect(screen.getByText('Ela volta a partir de amanhã.')).toBeTruthy();
+  });
+
+  it('6. Questões: errar agora, a fala no quadro', async () => {
+    dados();
+    await abrirInicio();
+    clicar(document.getElementById('nav-questions')!);
+    await screen.findAllByRole('button', { name: 'Confirmar Resposta' });
+    await assentar();
+    const cartao = document.getElementById('question-C2')!;
+    clicar(within(cartao).getByText('Alternativa A'));
+    clicar(within(cartao).getByRole('button', { name: 'Confirmar Resposta' }));
+    await waitFor(() => expect(falas()).toEqual([COMENTA]));
+
+    expect(cartao.querySelector('[data-quadro="errada"] [data-fala-da-higia]')).toBeTruthy();
+  });
+});
