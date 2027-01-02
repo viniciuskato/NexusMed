@@ -1,6 +1,6 @@
 // O que se lê depois de responder (HIGIA-13): por que a marcada está errada, por que a certa é a certa, a pergunta do
-// motivo (HIGIA-12a), quando a questão volta, o resumo, o comentário e, atrás de um botão, as explicações das outras. Cada texto aparece uma
-// vez, e o que falta não deixa título sozinho nem vira frase inventada.
+// motivo (HIGIA-12a), quando a questão volta, o resumo, o comentário e, atrás de um botão, as explicações das outras.
+// Cada texto aparece uma vez, e o que falta não deixa título sozinho nem vira frase inventada.
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown, Sparkles, Tag, Timer, XCircle } from 'lucide-react';
 import type { QuestionOption, QuestionReviewResult } from '../../types';

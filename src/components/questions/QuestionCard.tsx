@@ -201,7 +201,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // A correção que chegou nesta visita (HIGIA-10b, R6 e R8): só dela saem a Hígia, a rolagem e a pergunta do motivo
-  // (HIGIA-12a). Resposta que já estava gravada, ou que foi corrigida com outra questão na tela, não conta. `rolar`: chegou na hora.
+  // (HIGIA-12a). Resposta que já estava gravada, ou que foi corrigida com outra questão na tela, não conta.
+  // `rolar`: chegou na hora.
   const [agora, setAgora] = useState<{ questionId: string; rolar: boolean } | null>(null);
   const [mostrarHigia] = useMostrarHigia();
   const [acerto, setAcerto] = useState<{ questionId: string; fala: Fala } | null>(null);

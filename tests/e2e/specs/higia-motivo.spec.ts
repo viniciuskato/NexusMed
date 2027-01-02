@@ -192,7 +192,9 @@ for (const { largura, altura, tema, letra } of CENARIOS) {
       await conferirBotoes(noErro, umPorLinha, 'erro aberto');
       await foto(page, testInfo, `${nome}-2-erro-aberto`, noErro);
       expect.soft(await medirTela(page, '[data-motivo-do-erro]'), 'erro aberto').toEqual(TELA_SEM_ACUSACOES);
-      await linhaDaQuestao.click();
+      // Aberto, o começo do enunciado sai do cabeçalho: fecha pelo estado, não pelo texto.
+      await todos.locator('button[aria-expanded="true"]').click();
+      await expect(linhaDaQuestao).toContainText('Motivo: confundi');
 
       const porMotivo = page.getByRole('group', { name: 'Por motivo' });
       await expect(porMotivo.locator('> *')).toHaveText(['Não sabia 0', 'Confundi 1', 'Li rápido 0', 'Não informado 1']);
