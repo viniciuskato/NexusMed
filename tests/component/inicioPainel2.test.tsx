@@ -156,12 +156,13 @@ describe('Início — estrutura', () => {
     await esperarCarga();
     expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeTruthy();
     const secoes = Array.from(document.querySelectorAll('#painel-view [data-painel-bloco]'));
-    expect(secoes.map((s) => s.getAttribute('data-painel-bloco'))).toEqual(['continuar', 'leitura', 'questoes', 'erros', 'atalhos']);
+    // HIGIA-10b: com erro para revisar hoje, o cartão de erros vem antes do de questões.
+    expect(secoes.map((s) => s.getAttribute('data-painel-bloco'))).toEqual(['continuar', 'leitura', 'erros', 'questoes', 'atalhos']);
     expect(secoes.slice(0, 4).map((s) => s.querySelector('h2')?.textContent)).toEqual([
       'Continuar lendo',
       'Minha leitura',
-      'Questões de residência',
       'Erros para revisar',
+      'Questões de residência',
     ]);
   });
 

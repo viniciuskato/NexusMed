@@ -3,7 +3,7 @@ import { HelpCircle, Upload } from 'lucide-react';
 import type { Discipline, Question, QuestionAttemptSummary } from '../../types';
 import { TEXTO_SEM_QUESTOES_DE_RESIDENCIA } from '../../utils/questoesDeResidencia';
 import { acertoGeral, acertosPorBanca, acertosPorDisciplina, evolucaoSemanal, type RespostaContada } from './painelDados';
-import { cardClass, secondaryButtonClass, subtitleClass, titleClass } from './painelEstilos';
+import { cardClass, primaryButtonClass, secondaryButtonClass, subtitleClass, titleClass } from './painelEstilos';
 
 // PAINEL-2 — "Questões de residência": o acerto geral, por disciplina, por
 // banca e ao longo das últimas 8 semanas. Gráficos só em CSS. Recebe só questões
@@ -21,6 +21,8 @@ interface QuestoesDeResidenciaBlocoProps {
   /** Todas as tentativas (só de questões de residência): a evolução semanal. */
   attempts: QuestionAttemptSummary[];
   onFazerQuestoes: () => void;
+  /** A Hígia com a fala dela, quando é neste cartão que aparece (HIGIA-10b). */
+  higia?: React.ReactNode;
   /** Só o admin recebe. */
   onImportarQuestoes?: () => void;
 }
@@ -35,6 +37,7 @@ export const QuestoesDeResidenciaBloco: React.FC<QuestoesDeResidenciaBlocoProps>
   answers,
   attempts,
   onFazerQuestoes,
+  higia,
   onImportarQuestoes,
 }) => {
   const geral = useMemo(() => acertoGeral(answers), [answers]);
@@ -68,16 +71,18 @@ export const QuestoesDeResidenciaBloco: React.FC<QuestoesDeResidenciaBlocoProps>
         </div>
       ) : geral.respondidas === 0 ? (
         <div className="space-y-3">
-          <p id="painel-sem-respostas" className="text-sm text-slate-600 dark:text-slate-300">
+          {higia}
+          <p id="painel-sem-respostas" className={`text-sm text-slate-600 dark:text-slate-300 ${higia ? 'text-center' : ''}`}>
             Nenhuma questão respondida ainda
           </p>
-          <button type="button" onClick={onFazerQuestoes} className={secondaryButtonClass}>
+          <button type="button" onClick={onFazerQuestoes} className={primaryButtonClass}>
             <HelpCircle className="w-4 h-4" aria-hidden="true" />
             <span>Responder questões</span>
           </button>
         </div>
       ) : (
         <>
+          {higia}
           <div className="flex items-baseline gap-3">
             <span id="painel-acerto-geral" className="text-4xl font-black tabular-nums text-slate-900 dark:text-slate-100">
               {geral.percentual}%

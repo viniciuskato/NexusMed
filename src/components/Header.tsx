@@ -21,6 +21,7 @@ import { SyncStatusIndicator } from './common/SyncStatusIndicator';
 import { MATERIAIS_NA_TELA } from '../config/materiaisNaTela';
 import { Logo } from './common/Logo';
 import { BaixarCartoesAnki } from './conta/BaixarCartoesAnki';
+import { useMostrarHigia } from '../hooks/useMostrarHigia';
 
 interface HeaderProps {
   onOpenSearch: () => void;
@@ -55,6 +56,7 @@ export const Header: React.FC<HeaderProps> = ({
     return () => observer.disconnect();
   }, []);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [mostrarHigia, setMostrarHigia] = useMostrarHigia();
   // Aviso do "Baixar meus cartões para o Anki": fica fora do menu da conta, visível depois que ele fecha.
   const [avisoDaConta, setAvisoDaConta] = useState('');
   useEffect(() => {
@@ -360,6 +362,27 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
 
                   <BaixarCartoesAnki onFechar={() => setUserDropdownOpen(false)} onAviso={setAvisoDaConta} />
+
+                  {/* HIGIA-10b (R11): o menu não fecha ao tocar, para a pessoa ver o que mudou. */}
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={mostrarHigia}
+                    id="btn-mostrar-higia"
+                    onClick={() => setMostrarHigia(!mostrarHigia)}
+                    className="w-full min-h-12 mt-1 pl-4 pr-3 py-1 flex items-center gap-2 text-left text-xs font-semibold text-[#172033] dark:text-[#E5E7EB] hover:bg-slate-100 dark:hover:bg-[#182235] cursor-pointer border-t border-[#E2E8F0] dark:border-[#263244]"
+                  >
+                    <Logo className="w-[22px] h-[22px] rounded-[7px] shrink-0" />
+                    <span className="flex-1 min-w-0">Mostrar a Hígia</span>
+                    <span
+                      aria-hidden="true"
+                      className={`relative w-11 h-[26px] shrink-0 rounded-full ${mostrarHigia ? 'bg-[#0f766e]' : 'bg-slate-500'}`}
+                    >
+                      <span
+                        className={`absolute top-[3px] w-5 h-5 rounded-full bg-white ${mostrarHigia ? 'right-[3px]' : 'left-[3px]'}`}
+                      />
+                    </span>
+                  </button>
 
                   <button
                     type="button"
