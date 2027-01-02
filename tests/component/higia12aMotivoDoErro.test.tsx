@@ -26,6 +26,8 @@ const h = vi.hoisted(() => ({
   falha: null as null | 'recusa' | 'zero' | 'rede',
   /** Com uma promessa aqui, o UPDATE espera por ela antes de responder. */
   porta: null as null | Promise<void>,
+  /** Com uma promessa aqui, a leitura do caderno tira o retrato e espera por ela para entregar. */
+  portaDaLeitura: null as null | Promise<void>,
   recordAnswer: vi.fn(),
   getQuestionReview: vi.fn(),
   respostas: {} as Record<string, unknown>,
@@ -63,7 +65,9 @@ vi.mock('../../src/lib/supabaseClient', () => {
         linhas = [...linhas].sort((a, b) => String(a[coluna]).localeCompare(String(b[coluna])) * (crescente ? 1 : -1));
       }
       if (q.faixa) linhas = linhas.slice(q.faixa[0], q.faixa[1] + 1);
-      return { data: linhas.slice(0, q.limite).map((l) => ({ ...l })), error: null };
+      const data = linhas.slice(0, q.limite).map((l) => ({ ...l }));
+      if (q.faixa && h.portaDaLeitura) await h.portaDaLeitura;
+      return { data, error: null };
     };
     const cadeia = {
       select: () => cadeia,
@@ -230,6 +234,15 @@ function segurar() {
     await assentar();
   };
 }
+function segurarLeitura() {
+  let soltar!: () => void;
+  h.portaDaLeitura = new Promise<void>((resolve) => (soltar = resolve));
+  return async () => {
+    h.portaDaLeitura = null;
+    await act(async () => soltar());
+    await assentar();
+  };
+}
 const antesDe = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 const envioDoMotivo = (id: string, informed_reason: string | null) => ({ onde: [['id', id]], patch: { informed_reason } });
 
@@ -244,6 +257,7 @@ beforeEach(() => {
   h.envios = [];
   h.falha = null;
   h.porta = null;
+  h.portaDaLeitura = null;
   h.respostas = {};
   h.tentativas = [];
   h.ouvintes.clear();
@@ -376,6 +390,18 @@ describe('HIGIA-12a — a pergunta na questão', () => {
     await act(async () => h.ouvintes.get('local-q')!({ status: 'confirmed', review: review('A') }));
     await assentar();
     expect(grupo()).toBeTruthy();
+  });
+
+  it('6. gabarito mudado depois da resposta: sem pergunta, e o motivo do erro antigo fica', async () => {
+    h.linhas = [entrada('antiga', 'q', 'nao_sabia')];
+    // Gravada como certa, e o gabarito de hoje dá a marcada como errada: este "erro" não tem entrada no caderno.
+    h.recordAnswer.mockResolvedValue({ ...confirmada('A'), review: { ...review('A'), isCorrect: true } });
+    await errar();
+
+    expect(screen.getByText('Por que a sua está errada')).toBeTruthy();
+    expect(grupo()).toBeNull();
+    expect(h.envios).toEqual([]);
+    expect(h.linhas.map((l) => l.informed_reason)).toEqual(['nao_sabia']);
   });
 
   it('6. acerto: sem', async () => {
@@ -657,7 +683,7 @@ describe('HIGIA-12a — o caderno', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar por Especialidade Médica' }), { target: { value: 'd' } });
     expect(naLista()).toEqual([]);
     expect(filtrar().textContent).toBe('Filtrar (2)');
-    expect(screen.getByText('Nenhum erro com esses filtros. Troque a disciplina, a situação ou a busca.')).toBeTruthy();
+    expect(screen.getByText('Nenhum erro com esses filtros. Troque a disciplina, a situação, o motivo ou a busca.')).toBeTruthy();
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar por Especialidade Médica' }), { target: { value: 'all' } });
     fireEvent.click(doFiltro.getByRole('button', { name: 'Não informado' }));
@@ -779,5 +805,125 @@ describe('HIGIA-12a — o caderno', () => {
     expect(marcados('Motivo: confundi')).toEqual(['Não sabia:false', 'Confundi:true', 'Li rápido:false']);
     // Dominada mantém o motivo nas contas.
     expect(numerosPorMotivo()).toEqual(['Não sabia 1', 'Confundi 2', 'Li rápido 0', 'Não informado 3']);
+  });
+});
+
+// ── Correção 2/2: a gravação atravessa as telas, e o filtro não some com o erro aberto ──
+
+/** Erra, toca "Confundi" com o envio segurado e sai da questão. */
+async function dizerESair(falha: typeof h.falha) {
+  await errar();
+  h.falha = falha;
+  const soltar = segurar();
+  await tocar('Confundi');
+  cleanup();
+  h.tentativas = [errada('q')];
+  h.getQuestionReview.mockResolvedValue(review('A'));
+  return soltar;
+}
+const DEPOIS = [
+  [null, 'Motivo: confundi', ['Não sabia 0', 'Confundi 1', 'Li rápido 0', 'Não informado 0'], 'Confundi:true'],
+  ['recusa', 'Motivo: não informado', ['Não sabia 0', 'Confundi 0', 'Li rápido 0', 'Não informado 1'], 'Confundi:false'],
+] as const;
+
+describe('HIGIA-12a — o motivo dito na questão chega ao caderno aberto antes da resposta', () => {
+  async function conferir(linha: string, contas: readonly string[], confundi: string) {
+    expect(linhaDe('q').textContent).toContain(linha);
+    expect(numerosPorMotivo()).toEqual(contas);
+    await abrirErro('q');
+    expect(marcados(linha)).toContain(confundi);
+    expect(botao('Li rápido', linha).getAttribute('aria-disabled')).toBeNull();
+  }
+
+  it.each(DEPOIS)('a resposta chega com o caderno já lido (falha: %s)', async (falha, linha, contas, confundi) => {
+    const soltarEnvio = await dizerESair(falha);
+    await abrirCaderno(['q']);
+    expect(linhaDe('q').textContent).toContain('Motivo: não informado');
+    await soltarEnvio();
+    await conferir(linha, contas, confundi);
+  });
+
+  it.each(DEPOIS)('uma leitura pedida antes termina depois e não cobre (falha: %s)', async (falha, linha, contas, confundi) => {
+    const soltarEnvio = await dizerESair(falha);
+    const soltarLeitura = segurarLeitura();
+    await abrirCaderno(['q']);
+    expect(screen.getByRole('status').textContent).toBe('Carregando…');
+    await soltarEnvio();
+    await soltarLeitura();
+    await conferir(linha, contas, confundi);
+  });
+
+  it('com o filtro ligado e o erro aberto, a resposta que chega não o tira da lista', async () => {
+    const soltarEnvio = await dizerESair(null);
+    await abrirCaderno(['q']);
+    fireEvent.click(linhaPorMotivo('Não informado')!);
+    await abrirErro('q');
+    await soltarEnvio();
+
+    expect(marcados('Motivo: confundi')).toContain('Confundi:true');
+    expect(numerosPorMotivo()).toEqual(DEPOIS[0][2]);
+  });
+});
+
+describe('HIGIA-12a — com um filtro de motivo ligado', () => {
+  const doFiltro = (nome: string) => within(screen.getByRole('group', { name: 'Motivo' })).getByRole('button', { name: nome });
+  const fechar = async () => {
+    fireEvent.click(todos().getByRole('button', { expanded: true }));
+    await assentar();
+  };
+  const naTela = () =>
+    todos()
+      .queryAllByRole('listitem')
+      .map((li) => /Enunciado (q\d)/.exec(li.textContent ?? '')?.[1]);
+  async function filtradoCom(motivo: string, id: string) {
+    seteQuestoes();
+    await abrirCaderno();
+    fireEvent.click(linhaPorMotivo(motivo)!);
+    await abrirErro(id);
+  }
+
+  it.each([
+    ['dizer', 'Não informado', 'q3', 'Motivo: não informado', 'Motivo: confundi', ['q3', 'q4', 'q5', 'q6'], ['q4', 'q5', 'q6']],
+    ['tirar', 'Confundi', 'q2', 'Motivo: confundi', 'Motivo: não informado', ['q2'], []],
+  ] as const)('%s não some com o erro aberto; some ao fechar', async (_, filtro, id, antes, depois, aberta, fechada) => {
+    await filtradoCom(filtro, id);
+    const toque = botao('Confundi', antes);
+    toque.focus();
+    await tocar('Confundi', antes);
+
+    expect(naTela()).toEqual(aberta);
+    expect(grupo(depois)).toBeTruthy();
+    expect(document.activeElement).toBe(toque);
+    // As contagens mudam na hora.
+    expect(numerosPorMotivo()[1]).toBe(filtro === 'Confundi' ? 'Confundi 0' : 'Confundi 2');
+    await fechar();
+    expect(naTela()).toEqual(fechada);
+  });
+
+  it('erro fechado que não cabe no filtro fica fora', async () => {
+    await filtradoCom('Não informado', 'q3');
+    await tocar('Confundi', 'Motivo: não informado');
+    await fechar();
+
+    expect(naTela()).toEqual(['q4', 'q5', 'q6']);
+  });
+
+  it('trocar de filtro tira o aberto que não cabe, e voltar ao filtro de antes não o traz', async () => {
+    await filtradoCom('Não informado', 'q3');
+    await tocar('Confundi', 'Motivo: não informado');
+    fireEvent.click(doFiltro('Não sabia'));
+    expect(naTela()).toEqual(['q1']);
+    fireEvent.click(doFiltro('Não informado'));
+    expect(naTela()).toEqual(['q4', 'q5', 'q6']);
+  });
+
+  it('a lista vazia diz também o motivo; sem filtro de motivo, a frase de antes', async () => {
+    seteQuestoes();
+    await abrirCaderno();
+    fireEvent.click(filtrar());
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar nos erros' }), { target: { value: 'nada disso' } });
+    expect(screen.getByText('Nenhum erro com esses filtros. Troque a disciplina, a situação ou a busca.')).toBeTruthy();
+    fireEvent.click(doFiltro('Confundi'));
+    expect(screen.getByText('Nenhum erro com esses filtros. Troque a disciplina, a situação, o motivo ou a busca.')).toBeTruthy();
   });
 });
