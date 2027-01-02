@@ -17,6 +17,9 @@ import { getOps, subscribe } from '../../services/syncQueue';
 import type { SimuladoSaveOpPayload } from '../../services/syncHandlers';
 import { mapQuestionReviewPayload } from '../../repositories/questionReviewMapper';
 import { QuestionCard } from './QuestionCard';
+import { useMostrarHigia } from '../../hooks/useMostrarHigia';
+import { falaDoSimulado } from '../../utils/falaDaHigia';
+import { FalaDaHigia } from '../higia/FalaDaHigia';
 import { SairDoSimuladoDialog } from './SairDoSimuladoDialog';
 
 // ============================================================================
@@ -722,6 +725,20 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const refusedCount = questions.filter((q) =>
     config.isExamMode ? failedReviews[q.id] : studyAnswers[q.id]?.status === 'failed'
   ).length;
+  // A Hígia no resultado (HIGIA-10b, R9): só com a nota na tela e toda respondida já corrigida, porque antes disso
+  // o que mais pediu revisão ainda pode mudar. Em branco não é erro.
+  const [mostrarHigia] = useMostrarHigia();
+  const reviewOf = (questionId: string) =>
+    config.isExamMode ? reviewResults[questionId] : studyAnswers[questionId]?.review;
+  const falaDoResultado =
+    mostrarHigia &&
+    sessionResults?.correctionStatus === 'confirmed' &&
+    questions.every((q) => !isAnswered(q.id) || reviewOf(q.id))
+      ? falaDoSimulado(
+          questions.filter((q) => isAnswered(q.id) && !reviewOf(q.id)?.isCorrect),
+          disciplines
+        )
+      : null;
   // O quadro só manda usar "Tentar novamente" quando o indicador tem o botão.
   const queue = useSyncQueueStatus(getStorageUser());
   const canRetry = (queue.aviso ?? queue).failed > 0;
@@ -799,7 +816,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   return (
     <div className="space-y-6 pb-20">
       {/* Top Session Bar */}
-      <div className="sticky top-[61px] z-20 bg-white/95 dark:bg-[#0B1220]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#243452] px-4 lg:px-8 py-3 -mx-4 lg:-mx-8">
+      <div data-barra-fixa className="sticky top-[61px] z-20 bg-white/95 dark:bg-[#0B1220]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#243452] px-4 lg:px-8 py-3 -mx-4 lg:-mx-8">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <button
@@ -901,6 +918,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
               </>
             )}
           </div>
+
+          {falaDoResultado && <FalaDaHigia fala={falaDoResultado} disposicao="ao-lado" tamanho="media" />}
 
           <div className="pt-4 border-t border-white/10 space-y-4 text-sm">
             <div className="space-y-1 text-slate-200">
