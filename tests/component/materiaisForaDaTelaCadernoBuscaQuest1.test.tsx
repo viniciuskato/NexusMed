@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { Compendium, Discipline, Question, QuestionAnswerRecord } from '../../src/types';
 
 // QUEST-1 (D-18) — o caderno de erros mostra só os erros (questão, resposta e comentário), sem trecho
@@ -17,10 +17,16 @@ const errada = (id: string): QuestionAnswerRecord => ({
 
 vi.mock('../../src/services/storage', () => ({ getStorageUser: () => null }));
 vi.mock('../../src/repositories/AnswersRepository', () => ({
-  answersRepository: { getAnswers: vi.fn(async () => ({ 'q-sec': errada('q-sec'), 'q-mat': errada('q-mat') })) },
+  answersRepository: {
+    getAnswers: vi.fn(async () => ({ 'q-sec': errada('q-sec'), 'q-mat': errada('q-mat') })),
+    getAttempts: async () => [errada('q-sec'), errada('q-mat')],
+  },
 }));
 vi.mock('../../src/repositories/ErrorNotebookRepository', () => ({
-  errorNotebookRepository: { getErrorLogs: vi.fn(async () => []), updateErrorLog: vi.fn() },
+  errorNotebookRepository: {
+    getErrorLogs: vi.fn(async () => [errada('q-sec'), errada('q-mat')].map((e) => ({ ...e, id: e.questionId, resolved: false }))),
+    updateErrorLog: vi.fn(),
+  },
 }));
 vi.mock('../../src/repositories/QuestionsRepository', () => ({
   questionsRepository: {
@@ -106,17 +112,21 @@ describe('QUEST-1 — caderno de erros só com os erros', () => {
         onUpdate={() => {}}
       />,
     );
-    await screen.findByText('Enunciado q-sec');
-    await screen.findByText('Enunciado q-mat');
-    expect(screen.queryAllByTestId(/^trecho-do-erro-/)).toHaveLength(0);
-    expect(screen.queryByText(/Trecho do material/)).toBeNull();
-    expect(screen.queryByText('Texto da seção do material.')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Abrir no material/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Estudar Teoria na Biblioteca/ })).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Biblioteca|Compêndio|Espirometria/);
-    // O erro continua: questão, comentário e as ações do erro.
-    expect(screen.getByText('Comentário da questão q-sec')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /Marcar como Dominada/ })).toHaveLength(2);
+    // HIGIA-11b: a linha vem fechada, e abre um erro por vez.
+    for (const id of ['q-mat', 'q-sec']) {
+      const todos = within(await screen.findByRole('region', { name: /^Todos os erros/ }));
+      fireEvent.click(todos.getByText(`Enunciado ${id}`).closest('button') as HTMLElement);
+      await waitFor(() => expect(screen.getByText('Pérola')).toBeTruthy());
+      expect(screen.queryAllByTestId(/^trecho-do-erro-/)).toHaveLength(0);
+      expect(screen.queryByText(/Trecho do material/)).toBeNull();
+      expect(screen.queryByText('Texto da seção do material.')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Abrir no material/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Estudar Teoria na Biblioteca/ })).toBeNull();
+      expect(document.body.textContent).not.toMatch(/Biblioteca|Compêndio|Espirometria/);
+      // O erro continua: questão, comentário e as ações do erro.
+      expect(screen.getByText(`Comentário da questão ${id}`)).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: /Marcar como dominada/ })).toHaveLength(1);
+    }
     expect(onOpenCompendium).not.toHaveBeenCalled();
   });
 });

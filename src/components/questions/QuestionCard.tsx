@@ -13,12 +13,14 @@ import {
   ThumbsUp,
   ThumbsDown,
   ExternalLink,
+  Timer,
 } from 'lucide-react';
 import { Question, QuestionAnswerRecord, QuestionReviewResult, Discipline, Theme, QuestionReactionValue, Compendium } from '../../types';
 import { parseInline } from '../common/SafeMarkdown';
 import { bookmarksRepository } from '../../repositories/BookmarksRepository';
 import { answersRepository } from '../../repositories/AnswersRepository';
 import { questionsRepository } from '../../repositories/QuestionsRepository';
+import { errorNotebookRepository } from '../../repositories/ErrorNotebookRepository';
 import { questionReactionsRepository } from '../../repositories/QuestionReactionsRepository';
 import { triggerCelebration, CELEBRATION_STREAK_LENGTH } from '../../services/celebracao';
 import { ContextualFeedbackPopover } from '../feedback/ContextualFeedbackPopover';
@@ -29,6 +31,10 @@ import { ConnectionNotice } from '../common/ConnectionNotice';
 import { LoadStatus, loadStatusOf } from '../../services/connectivity';
 import { useAutoRetry } from '../../hooks/useAutoRetry';
 import { soQuestoesDeResidencia } from '../../utils/questoesDeResidencia';
+import { diaLocal } from '../../utils/diaLocal';
+import { textoDaDificuldade } from '../../utils/dificuldade';
+import { linhaDepoisDoAcerto, VOLTA_AMANHA } from '../../utils/revisaoDoDia';
+import { leitura } from '../common/estilos';
 
 const CORRECTION_FAILED_MESSAGE = 'Não foi possível confirmar a resposta. Revise a alternativa e tente novamente.';
 const SEND_FAILED_MESSAGE = 'Não foi possível enviar a resposta agora. Tente novamente.';
@@ -168,6 +174,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
   // continua à vista, travada, só na resposta dada agora.
   const [isGuess, setIsGuess] = useState(false);
   const offersGuess = !isExamMode && !inStudySession && (!isSubmitted || answerOrigin === 'session');
+  // Quando a questão volta (HIGIA-11b), só depois de uma resposta dada agora; nunca no simulado.
+  const [returnText, setReturnText] = useState<string | null>(null);
+  // Muda a cada questão mostrada e é nulo fora da tela: o que chega atrasado confere aqui antes de mexer em algo.
+  const shownRef = useRef<symbol | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Material da biblioteca associado
   const matchedCompendium = compendiums?.find((c) => c.id === question.compendiumRefId);
@@ -225,6 +236,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     setSelectedOption(selectedOptionInExam || null);
     setIsSubmitted(false);
     setIsGuess(false);
+    setReturnText(null);
+    shownRef.current = Symbol(question.id);
     setAnswerOrigin(null);
     bookmarkLoadedRef.current = false;
     setMyReaction(null);
@@ -339,6 +352,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
   useEffect(
     () => () => {
+      shownRef.current = null;
+      clearTimeout(toastTimerRef.current);
       correctionUnsubscribeRef.current?.();
       correctionUnsubscribeRef.current = null;
     },
@@ -372,16 +387,38 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
       streak++;
     }
 
-    if (streak > 0 && streak % CELEBRATION_STREAK_LENGTH === 0) {
+    if (shownRef.current && streak > 0 && streak % CELEBRATION_STREAK_LENGTH === 0) {
       triggerCelebration();
     }
   }, [question.disciplineId]);
 
   // setToastMessage é estável (setState do React); sem dependências reais.
   const showToast = useCallback((msg: string) => {
+    if (!shownRef.current) return;
+    clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 3500);
   }, []);
+
+  // O erro volta amanhã, e isso não depende de leitura nenhuma. O acerto relê o servidor: quem decide é a agenda,
+  // e outro aparelho pode ter respondido. Sem a releitura, o resultado fica sem a linha.
+  const showReturn = useCallback(async (isCorrect: boolean, noChute: boolean) => {
+    if (!isCorrect) {
+      setReturnText(VOLTA_AMANHA);
+      return;
+    }
+    const shown = shownRef.current;
+    try {
+      const [attempts, errorLogs] = await Promise.all([
+        answersRepository.getAttempts(),
+        errorNotebookRepository.getErrorLogs(),
+      ]);
+      const text = linhaDepoisDoAcerto(question.id, attempts, errorLogs, noChute, diaLocal(new Date()));
+      if (shownRef.current === shown) setReturnText(text);
+    } catch {
+      // Sem a linha.
+    }
+  }, [question.id]);
 
   const announceResult = useCallback(async (isCorrect: boolean) => {
     if (!isCorrect) {
@@ -435,8 +472,9 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     if (onAnswerRecorded) onAnswerRecorded(record);
 
     if (!isCorrect) setShowErrorTagger(true);
+    void showReturn(isCorrect, record.answerStrategy === 'guess');
     await announceResult(isCorrect);
-  }, [errorReason, onAnswerRecorded, announceResult]);
+  }, [errorReason, onAnswerRecorded, showReturn, announceResult]);
 
   const applyCorrectionFailure = useCallback(() => {
     setIsCorrectionPending(false);
@@ -472,6 +510,8 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
     try {
       const submission = await answersRepository.recordAnswer(record);
+      // A pessoa já saiu: a resposta está guardada, e o resultado aparece onde ela estiver.
+      if (!shownRef.current) return;
       if (submission.status === 'confirmed') {
         await applyConfirmedReview(record, submission.review);
         return;
@@ -671,9 +711,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             {question.institution}
             {question.year > 0 ? ` (${question.year})` : ''}
           </span>
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase">
-            {question.difficulty}
-          </span>
+          {question.difficulty && (
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase">
+              {textoDaDificuldade(question.difficulty)}
+            </span>
+          )}
           {selo && <SeloDaQuestao selo={selo} />}
 
           {/* Vínculo com material da biblioteca */}
@@ -925,6 +967,13 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {returnText && (
+            <p className={`flex items-start gap-2 ${leitura} font-semibold text-slate-700 dark:text-slate-200`} aria-live="polite">
+              <Timer className="w-5 h-5 shrink-0 mt-0.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+              <span className="min-w-0">{returnText}</span>
+            </p>
           )}
 
           {/* High-Yield Summary Pearl */}

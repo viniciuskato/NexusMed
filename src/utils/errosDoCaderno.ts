@@ -1,17 +1,15 @@
-import type { ErrorLogItem, Question, QuestionAnswerRecord } from '../types';
+import type { ErrorLogItem } from '../types';
+import { DEFAULT_GENERAL_COMMENTARY, DEFAULT_HIGH_YIELD_SUMMARY } from './questionsImport';
 
-// A conta dos erros do Caderno de Erros — uma só, usada pelo próprio caderno
-// (`IntegratedCadernoErros`: "Pendentes", "Dominadas") e pelo Início
-// ("Erros para revisar", PAINEL-2). Quem chama passa só questões de residência,
-// as respostas a elas e as entradas do caderno que são delas (AGENTS.md item 24).
+// O que o Caderno de Erros diz de cada questão: uma regra só para a tela, a contagem e a exportação.
 
-export interface ContagemDosErros {
-  /** Questões cuja resposta mais recente está errada (e que ainda existem na lista). */
-  total: number;
-  /** Dessas, as marcadas como "Dominada" no caderno. */
-  dominados: number;
-  /** As que ainda pedem fixação: o que o Início chama de "erros para revisar". */
-  pendentes: number;
+/**
+ * Comentário ou resumo da questão. O texto que a importação põe no lugar do que faltou não é da questão:
+ * conta como vazio.
+ */
+export function textoDaQuestao(texto: string | undefined): string {
+  const limpo = texto?.trim() ?? '';
+  return limpo === DEFAULT_GENERAL_COMMENTARY || limpo === DEFAULT_HIGH_YIELD_SUMMARY ? '' : limpo;
 }
 
 /** A anotação de uma questão no caderno: o texto que vale e as entradas que têm algum. */
@@ -34,26 +32,4 @@ export function anotacoesPorQuestao(errorLogs: ErrorLogItem[]): Record<string, A
     anotacao.entradas.push(log);
   }
   return porQuestao;
-}
-
-export function contagemDosErros(
-  answers: Record<string, QuestionAnswerRecord>,
-  questions: Pick<Question, 'id'>[],
-  errorLogs: ErrorLogItem[]
-): ContagemDosErros {
-  const existentes = new Set(questions.map((q) => q.id));
-  // Entrada mais recente do caderno por questão (a lista vem da mais nova para a mais velha).
-  const logDaQuestao = new Map<string, ErrorLogItem>();
-  for (const log of errorLogs) {
-    if (!logDaQuestao.has(log.questionId)) logDaQuestao.set(log.questionId, log);
-  }
-
-  let total = 0;
-  let dominados = 0;
-  for (const resposta of Object.values(answers)) {
-    if (resposta.isCorrect || !existentes.has(resposta.questionId)) continue;
-    total += 1;
-    if (logDaQuestao.get(resposta.questionId)?.resolved) dominados += 1;
-  }
-  return { total, dominados, pendentes: total - dominados };
 }

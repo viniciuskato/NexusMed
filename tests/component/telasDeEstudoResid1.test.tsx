@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ErrorLogItem, Question, QuestionAnswerRecord } from '../../src/types';
 
 // RESID-1 (D-14) — as contas das telas de estudo olham só as questões de residência, e sem nenhuma
@@ -163,10 +163,10 @@ describe('Início (RESID-1)', () => {
 
   it('acerto geral, respondidas e erros contam só as 3 de residência (e não as 6 gravadas)', async () => {
     renderInicio();
-    // 2 acertos em 3 respondidas (e não 2 em 6): 67%, 3 respondidas, 1 erro.
+    // 2 acertos em 3 respondidas (e não 2 em 6): 67%, 3 respondidas; o erro, feito hoje, volta amanhã (HIGIA-11b).
     expect((await screen.findByText('67%', { selector: '#painel-acerto-geral' })).textContent).toBe('67%');
     expect(document.getElementById('painel-respondidas')?.textContent).toBe('3 respondidas');
-    expect(document.getElementById('painel-erros-total')?.textContent).toBe('1 erro para revisar');
+    expect(document.getElementById('painel-erros-total')?.textContent).toBe('Nenhum erro para revisar hoje.');
   });
 
   it('sem questão de residência publicada: diz isso, em vez de "nenhuma respondida"', async () => {
@@ -177,7 +177,7 @@ describe('Início (RESID-1)', () => {
 
   it('carga ainda sem dados do servidor: não afirma que não há questão nem número nenhum', async () => {
     renderInicio({ questions: [], dadosProntos: false });
-    await waitFor(() => expect(getAnswers).toHaveBeenCalled());
+    await waitFor(() => expect(getAttempts).toHaveBeenCalled());
     expect(screen.queryByText(TEXTO_VAZIO)).toBeNull();
     expect(screen.queryByText('Nenhuma questão respondida ainda')).toBeNull();
     expect(document.getElementById('painel-erros-total')).toBeNull();
@@ -199,11 +199,14 @@ describe('Caderno de Erros (RESID-1)', () => {
         onUpdate={vi.fn()}
       />
     );
+    // HIGIA-11b: o gabarito só é pedido ao abrir o erro.
+    fireEvent.click((await screen.findByText('Enunciado r2')).closest('button') as HTMLElement);
     await waitFor(() => expect(getQuestionReview).toHaveBeenCalledWith('r2'));
     expect(getQuestionReview).toHaveBeenCalledTimes(1);
     expect(getQuestionReview).not.toHaveBeenCalledWith('e1');
     expect(getQuestionReview).not.toHaveBeenCalledWith('a1');
     expect(await screen.findByText('Enunciado r2', { exact: false })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Todos os erros · 1' })).toBeTruthy();
     expect(screen.queryByText('Enunciado e1', { exact: false })).toBeNull();
     expect(screen.queryByText('Enunciado a1', { exact: false })).toBeNull();
   });

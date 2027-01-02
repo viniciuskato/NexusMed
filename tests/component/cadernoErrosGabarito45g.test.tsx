@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import type { Question, QuestionAnswerRecord } from '../../src/types';
 
 // 45-G: no caderno de erros, a falha ao carregar o gabarito de UMA questão
@@ -21,7 +21,10 @@ const getQuestionReview = vi.fn();
 
 vi.mock('../../src/services/storage', () => ({ getStorageUser: () => null }));
 vi.mock('../../src/repositories/AnswersRepository', () => ({
-  answersRepository: { getAnswers: (...a: unknown[]) => getAnswers(...a) },
+  answersRepository: {
+    getAnswers: (...a: unknown[]) => getAnswers(...a),
+    getAttempts: async () => Object.values((await getAnswers()) as Record<string, QuestionAnswerRecord>),
+  },
 }));
 vi.mock('../../src/repositories/ErrorNotebookRepository', () => ({
   errorNotebookRepository: { getErrorLogs: vi.fn(async () => []), updateErrorLog: vi.fn() },
@@ -64,6 +67,12 @@ function renderCaderno() {
   );
 }
 
+/** HIGIA-11b: a linha do erro vem fechada; tocar nela abre o detalhe. */
+const abrirErro = async (enunciado: string) => {
+  const todos = within(await screen.findByRole('region', { name: /^Todos os erros/ }));
+  fireEvent.click(todos.getByText(enunciado).closest('button') as HTMLElement);
+};
+
 beforeEach(() => {
   Object.defineProperty(globalThis.navigator, 'onLine', { value: true, configurable: true });
   getQuestionReview.mockImplementation(async (id: string) => {
@@ -81,17 +90,21 @@ describe('IntegratedCadernoErros — gabarito isolado por questão', () => {
     getAnswers.mockResolvedValue({ 'q-1': wrong('q-1', 'A'), 'q-2': wrong('q-2', 'B') });
     renderCaderno();
 
-    expect(await screen.findByText('PEROLA-DO-GABARITO-Q2')).toBeTruthy();
-    // A falha aparece como aviso, não some em silêncio.
+    // A falha aparece como aviso, não some em silêncio; só no erro aberto (HIGIA-11b: o gabarito é pedido ao abrir).
+    await abrirErro('Enunciado q-1');
     expect(await screen.findByText(/Não foi possível carregar agora/)).toBeTruthy();
+    await abrirErro('Enunciado q-2');
+    expect(await screen.findByText('PEROLA-DO-GABARITO-Q2')).toBeTruthy();
+    expect(screen.queryByText(/Não foi possível carregar agora/)).toBeNull();
   });
 
   it('o aviso sai quando não sobra gabarito a buscar (a questão deixou de ser erro) — revisão, item 7', async () => {
     getAnswers.mockResolvedValue({ 'q-1': wrong('q-1', 'A') });
     renderCaderno();
+    await abrirErro('Enunciado q-1');
     expect(await screen.findByText(/Não foi possível carregar agora/)).toBeTruthy();
 
-    // Na nova tentativa, q-1 já não é erro (respondida certo em outro aparelho).
+    // Na nova tentativa, q-1 já não está na agenda (HIGIA-11b: é ela que diz o que é erro).
     getAnswers.mockResolvedValue({ 'q-1': { ...wrong('q-1', 'B'), isCorrect: true } });
     fireEvent.click(screen.getByRole('button', { name: 'Tentar agora' }));
 

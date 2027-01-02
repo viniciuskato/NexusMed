@@ -214,7 +214,7 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     await page.locator('#nav-dashboard').click();
     await expect(page.locator('#painel-acerto-geral')).toHaveText('100%');
     await expect(page.locator('#painel-respondidas')).toHaveText('1 respondida');
-    await expect(page.locator('#painel-erros-total')).toHaveText('Nenhum erro para revisar.');
+    await expect(page.locator('#painel-erros-total')).toHaveText('Nenhum erro para revisar hoje.');
   });
 
   test('sem conexão, o Início avisa e não afirma número nenhum; com a conexão de volta, carrega', async ({ page }) => {

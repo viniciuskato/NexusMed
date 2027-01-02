@@ -165,7 +165,7 @@ export const CreateSimuladoModal: React.FC<CreateSimuladoModalProps> = ({
             <div>
               <span className="font-bold text-rose-950 dark:text-rose-200 block">Treinar Apenas Erros Anteriores</span>
               <p className="text-[11px] text-rose-700 dark:text-rose-300 mt-0.5">
-                Você possui <strong>{mistakesCount} questões erradas</strong> registradas no seu Caderno de Erros.
+                Questões cuja última resposta foi errada: <strong>{mistakesCount}</strong>.
               </p>
             </div>
             <button

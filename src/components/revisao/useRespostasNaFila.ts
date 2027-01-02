@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { failedForGood, getOps, subscribe } from '../../services/syncQueue';
 
 /** Questões cuja resposta ainda está na fila de envio deste aparelho; a recusada de vez não espera mais nada. */
-function respostasNaFila(userId: string | null): string[] {
+export function respostasNaFila(userId: string | null): string[] {
   if (!userId) return [];
   return getOps(userId)
     .filter((op) => op.category === 'question_attempt' && op.state !== 'synced' && !failedForGood(op))

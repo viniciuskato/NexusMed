@@ -58,6 +58,7 @@ vi.mock('../../src/hooks/useScrollMemory', () => ({ useScrollMemory: vi.fn() }))
 vi.mock('../../src/repositories/AnswersRepository', () => ({
   answersRepository: {
     getAnswers: async () => (temErros ? { 'q-1': errada('q-1', 'lacuna_teorica'), 'q-2': errada('q-2', 'pegadinha') } : {}),
+    getAttempts: async () => (temErros ? [errada('q-1', 'lacuna_teorica'), errada('q-2', 'pegadinha')] : []),
   },
 }));
 vi.mock('../../src/repositories/ErrorNotebookRepository', () => ({
@@ -94,6 +95,12 @@ function montar() {
   );
 }
 
+/** HIGIA-11b: a linha do erro vem fechada; tocar nela abre o detalhe. */
+const abrirErro = async (enunciado: string) => {
+  const todos = within(await screen.findByRole('region', { name: /^Todos os erros/ }));
+  fireEvent.click(todos.getByText(enunciado).closest('button') as HTMLElement);
+};
+
 /** Tudo o que a tela diz: o texto e as dicas e rótulos dos elementos. */
 function tudoOQueATelaDiz(): string {
   const atributos = Array.from(document.body.querySelectorAll('*')).flatMap((el) =>
@@ -105,14 +112,15 @@ function tudoOQueATelaDiz(): string {
 describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
   it('não afirma motivo nenhum e mantém os erros, a busca, os filtros, a anotação e "dominada"', async () => {
     montar();
+    await abrirErro('Enunciado q-1');
     await screen.findByText('Rever a dose');
-    await screen.findByText('Enunciado q-2');
+    expect(screen.getAllByText('Enunciado q-2').length).toBeGreaterThan(0);
 
     expect(tudoOQueATelaDiz()).not.toMatch(PROIBIDO);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Caderno de erros');
     // Sem o selo repetido acima do título: "Caderno de erros" aparece uma vez só.
     expect(screen.getAllByText(/caderno de erros/i)).toHaveLength(1);
-    for (const texto of ['Erros no caderno', '2 ainda por dominar', 'Anotações', 'escritas por você', 'Baixar meus erros']) {
+    for (const texto of ['Todos os erros · 2', 'Números do caderno', 'pendentes', 'com anotação', 'Baixar meus erros']) {
       expect(screen.getByText(texto)).toBeTruthy();
     }
     expect(screen.getByRole('button', { name: 'Baixar meus erros' }).getAttribute('title')).toBe(
@@ -120,15 +128,16 @@ describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
     );
     expect(screen.getByText('Comentário da questão')).toBeTruthy();
     expect(screen.getByText('Comentario um')).toBeTruthy();
-    expect(screen.getByText('Para lembrar:')).toBeTruthy();
+    expect(screen.getByText('Para lembrar')).toBeTruthy();
 
-    expect(screen.getByText('Enunciado q-1')).toBeTruthy();
+    expect(screen.getAllByText('Enunciado q-1').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
     expect(screen.getByPlaceholderText(/Buscar por caso clínico/)).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Filtrar por Especialidade Médica' })).toBeTruthy();
     for (const nome of ['Todas (2)', 'Pendentes (2)', 'Dominadas (0)']) {
       expect(screen.getByRole('button', { name: nome })).toBeTruthy();
     }
-    fireEvent.click(screen.getAllByRole('button', { name: 'Marcar como Dominada' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como dominada' }));
     // O motivo gravado não muda.
     await waitFor(() =>
       expect(updateErrorLog).toHaveBeenCalledWith(expect.objectContaining({ errorReason: 'lacuna_teorica', resolved: true })),
@@ -137,7 +146,7 @@ describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
 
   it('com os filtros sem resultado, diz o que trocar, ainda sem motivo', async () => {
     montar();
-    await screen.findByText('Enunciado q-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Filtrar' }));
     fireEvent.change(screen.getByPlaceholderText(/Buscar por caso clínico/), { target: { value: 'zzz' } });
     expect(screen.getByText('Nenhum erro com esses filtros. Troque a disciplina, a situação ou a busca.')).toBeTruthy();
     expect(tudoOQueATelaDiz()).not.toMatch(PROIBIDO);
@@ -147,7 +156,8 @@ describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
     temErros = false;
     montar();
     await act(async () => {});
-    expect(screen.getByText('Nenhum erro ainda. Quando você errar uma questão, ela aparece aqui.')).toBeTruthy();
+    expect(screen.getByText('Nenhum erro ainda.')).toBeTruthy();
+    expect(screen.getByText('Quando você errar uma questão, ela aparece aqui para refazer no dia certo.')).toBeTruthy();
     expect(tudoOQueATelaDiz()).not.toMatch(PROIBIDO);
   });
 
@@ -155,7 +165,7 @@ describe('HIGIA-6 — o caderno mostra os erros, sem motivo', () => {
     const writeText = vi.fn(async (_texto: string) => {});
     Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value: { writeText } });
     montar();
-    await screen.findByText('Rever a dose');
+    await screen.findAllByText('Enunciado q-1');
     fireEvent.click(screen.getByRole('button', { name: 'Baixar meus erros' }));
 
     const janela = screen.getByRole('dialog', { name: 'Baixar meus erros' });
