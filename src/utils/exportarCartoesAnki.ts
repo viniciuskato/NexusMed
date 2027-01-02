@@ -53,7 +53,7 @@ export function montarArquivoAnki(cards: readonly Flashcard[], agora: Date = new
   const cabecalho = ['#separator:tab', '#html:false'];
   return {
     texto: `${[...cabecalho, ...linhas].join('\n')}\n`,
-    nomeDoArquivo: `cartoes-nexusmed-${dataDeHoje(agora)}.txt`,
+    nomeDoArquivo: `cartoes-higia-${dataDeHoje(agora)}.txt`,
     total: linhas.length,
   };
 }

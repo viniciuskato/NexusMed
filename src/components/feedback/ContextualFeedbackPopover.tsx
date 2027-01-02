@@ -201,7 +201,7 @@ export const ContextualFeedbackPopover: React.FC<ContextualFeedbackPopoverProps>
                     Obrigado! Relato registrado.
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Nossa equipe médica/editorial analisa cada apontamento para manter a precisão do NexusMed.
+                    Nossa equipe médica/editorial analisa cada apontamento para manter a precisão da Hígia.
                   </p>
                 </div>
                 <button

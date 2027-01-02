@@ -121,7 +121,7 @@ test.describe('43-E / PAINEL-2 — o Início é a tela de entrada', () => {
     // O logotipo também leva ao Início.
     await page.locator('#nav-questions').click();
     await expect(inicio(page)).toHaveCount(0);
-    await page.getByRole('button', { name: /NexusMed/ }).first().click();
+    await page.getByRole('button', { name: /Hígia/ }).first().click();
     await expect(inicio(page)).toBeVisible();
 
     // Notebook e tablet estreitos: a barra do topo cabe na largura (sem estourar a janela).

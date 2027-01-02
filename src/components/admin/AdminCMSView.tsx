@@ -425,7 +425,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
     setCompDisciplineId(disciplines[0]?.id || 'cardio');
     setCompThemeId(themes[0]?.id || 'cardio-ic');
     setCompMode('mecanismos');
-    setCompAuthor('Equipe Editorial NexusMed');
+    setCompAuthor('Equipe Editorial Hígia');
     setCompModuleNumber('');
     setCompEstimatedTime(15);
     setCompTagsStr('Fisiopatologia, Alta Relevância');

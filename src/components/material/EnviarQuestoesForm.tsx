@@ -207,7 +207,7 @@ export const EnviarQuestoesForm: React.FC<EnviarQuestoesFormProps> = ({
         </p>
       )}
       <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-        Cole ou carregue o arquivo .md com as suas questões, escrito no padrão de questões do NexusMed. O envio só é
+        Cole ou carregue o arquivo .md com as suas questões, escrito no padrão de questões da Hígia. O envio só é
         liberado quando o arquivo passa pela importação sem nenhuma pendência. Depois do envio, uma revisão automática
         (feita por IA) confere o lote e dá o parecer; quem decide e publica é o dono do site. Se
         houver problemas, você vê os achados em “Meus envios” e envia de novo.

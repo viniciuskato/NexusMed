@@ -292,7 +292,7 @@ export const ImportQuestionsModal: React.FC<ImportQuestionsModalProps> = ({
                 Colar texto
               </h4>
               <p className="text-stone-600 dark:text-slate-400">
-                Cole o texto de uma prova de residência (como sai do PDF). O NexusMed separa questão por questão —
+                Cole o texto de uma prova de residência (como sai do PDF). A Hígia separa questão por questão —
                 enunciado, alternativas e gabarito — e mostra a prévia antes de gravar. A banca e o ano valem para a
                 prova inteira. Também serve o texto no formato <code>.md</code> acima.
               </p>

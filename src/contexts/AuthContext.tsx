@@ -99,7 +99,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const fallbackProfile: UserProfile = {
       uid: supaUser.id,
       email: supaUser.email || null,
-      displayName: supaUser.user_metadata?.display_name || 'Estudante NexusMed',
+      displayName: supaUser.user_metadata?.display_name || 'Estudante',
       photoURL: supaUser.user_metadata?.avatar_url || null,
       role: 'student',
       status: 'pending',
@@ -122,7 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile: {
           uid: data.id,
           email: data.email,
-          displayName: data.display_name || 'Estudante NexusMed',
+          displayName: data.display_name || 'Estudante',
           photoURL: data.avatar_url,
           role: data.role === 'admin' ? 'admin' : 'student',
           status: data.status === 'active' || data.status === 'blocked' ? data.status : 'pending',
@@ -242,7 +242,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const defaultDemoUser = {
         id: 'local-demo-user',
         app_metadata: {},
-        user_metadata: { display_name: 'Dr. Estudante NexusMed' },
+        user_metadata: { display_name: 'Estudante' },
         aud: 'authenticated',
         created_at: new Date().toISOString(),
         email: 'estudante@synapsemed.com',
@@ -252,7 +252,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const defaultDemoProfile: UserProfile = {
         uid: 'local-demo-user',
         email: 'estudante@synapsemed.com',
-        displayName: 'Dr. Estudante NexusMed',
+        displayName: 'Estudante',
         photoURL: null,
         role: 'student',
         status: 'active',
@@ -300,7 +300,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const defaultDemoUser = {
             id: 'local-demo-user',
             app_metadata: {},
-            user_metadata: { display_name: 'Dr. Estudante NexusMed' },
+            user_metadata: { display_name: 'Estudante' },
             aud: 'authenticated',
             created_at: new Date().toISOString(),
             email: 'estudante@synapsemed.com',
@@ -310,7 +310,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const defaultDemoProfile: UserProfile = {
             uid: 'local-demo-user',
             email: 'estudante@synapsemed.com',
-            displayName: 'Dr. Estudante NexusMed',
+            displayName: 'Estudante',
             photoURL: null,
             role: 'student',
             status: 'active',
@@ -366,7 +366,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const demoUser = {
       id: 'local-demo-user',
       app_metadata: {},
-      user_metadata: { display_name: 'Dr. Estudante NexusMed' },
+      user_metadata: { display_name: 'Estudante' },
       aud: 'authenticated',
       created_at: new Date().toISOString(),
       email: 'estudante@synapsemed.com',
@@ -376,7 +376,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const demoProfile: UserProfile = {
       uid: 'local-demo-user',
       email: 'estudante@synapsemed.com',
-      displayName: 'Dr. Estudante NexusMed',
+      displayName: 'Estudante',
       photoURL: null,
       role: 'admin',
       status: 'active',
@@ -455,7 +455,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const localProfile: UserProfile = {
         uid: userId,
         email: cleanEmail,
-        displayName: cleanEmail.split('@')[0] || 'Estudante NexusMed',
+        displayName: cleanEmail.split('@')[0] || 'Estudante',
         photoURL: null,
         role: 'admin',
         status: 'active',
@@ -504,7 +504,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const localProfile: UserProfile = {
         uid: userId,
         email: cleanEmail,
-        displayName: name.trim() || 'Estudante NexusMed',
+        displayName: name.trim() || 'Estudante',
         photoURL: null,
         role: 'admin',
         status: 'active',

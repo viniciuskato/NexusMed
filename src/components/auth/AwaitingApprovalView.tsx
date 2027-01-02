@@ -42,7 +42,7 @@ export const AwaitingApprovalView: React.FC<AwaitingApprovalViewProps> = ({ onRe
             Olá, {userName}! Seu cadastro foi recebido.
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            O NexusMed é uma biblioteca médica e ambiente de estudos restrito a um grupo seleto de convidados. Seu e-mail já foi validado e está em fila de autorização pela moderação.
+            A Hígia é uma biblioteca médica e ambiente de estudos restrito a um grupo seleto de convidados. Seu e-mail já foi validado e está em fila de autorização pela moderação.
           </p>
         </div>
 
