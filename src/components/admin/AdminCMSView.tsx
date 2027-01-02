@@ -124,7 +124,7 @@ const seloVermelho =
 const seloCinza =
   'bg-stone-100 dark:bg-[#142038] text-stone-700 dark:text-slate-300 border-stone-200 dark:border-[#243452]';
 
-const botaoCheio = `${botaoSecundarioForma} border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`;
+const botaoCheio = `${botaoSecundarioForma} flex-wrap border-[#0f766e] bg-[#0f766e] hover:bg-[#115e59] text-white`;
 
 /** Escolha de um grupo (filtro): a ligada fica cheia. */
 const opcao = (ligada: boolean) => (ligada ? botaoCheio : botaoSecundario);
@@ -1981,7 +1981,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
               <button
                 onClick={handlePublishAllDraftQuestions}
                 disabled={bulkPublishing || prontasParaPublicar().length === 0}
-                className={`${botaoSecundarioForma} ${tomVerde}`}
+                className={`${botaoSecundarioForma} flex-wrap ${tomVerde}`}
                 title="Publica as questões completas; o parecer do revisor de IA aconselha, não trava"
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" />
@@ -1990,7 +1990,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
 
               <button
                 onClick={() => setIsImportQuestionsOpen(true)}
-                className={`${botaoSecundarioForma} ${tomAzulEsverdeado}`}
+                className={`${botaoSecundarioForma} flex-wrap ${tomAzulEsverdeado}`}
                 title="Cria rascunhos a partir de um lote de questões em arquivo (.md)"
               >
                 <FileUp className="w-4 h-4 shrink-0" />
@@ -2311,7 +2311,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                         onChange={(e) => item.set({ ...item.state, text: e.target.value })}
                         className={`${campo} flex-1 min-w-0 basis-48`}
                       />
-                      <label className={`${rotulo} flex min-h-11 items-center gap-2 text-emerald-800 dark:text-emerald-300 cursor-pointer`}>
+                      <label className={`${rotulo} flex min-h-11 flex-wrap items-center gap-2 text-emerald-800 dark:text-emerald-300 cursor-pointer`}>
                         <input
                           type="radio"
                           name="correctOpt"
@@ -2458,13 +2458,13 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                     <>
                       <button
                         onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
-                        className={`${botaoSecundarioForma} ${tomVerde}`}
+                        className={`${botaoSecundarioForma} flex-wrap ${tomVerde}`}
                         title="Publicar (fica visível para estudantes)"
                       >
                         <ShieldCheck className="w-4 h-4 shrink-0" />
                         <span>Publicar</span>
                       </button>
-                      <button onClick={() => abrirCompletar(q.id)} className={botaoSecundario}>
+                      <button onClick={() => abrirCompletar(q.id)} className={`${botaoSecundario} flex-wrap`}>
                         <Edit3 className="w-4 h-4 shrink-0" />
                         <span>Editar</span>
                       </button>
@@ -2473,7 +2473,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   {q.publicationStatus === 'published' && (
                     <button
                       onClick={() => handleTogglePublishQuestion(q.id, q.publicationStatus)}
-                      className={botaoSecundario}
+                      className={`${botaoSecundario} flex-wrap`}
                       title="Despublicar (volta a rascunho)"
                     >
                       <ShieldBan className="w-4 h-4 shrink-0" />
@@ -2482,7 +2482,7 @@ export const AdminCMSView: React.FC<AdminCMSViewProps> = ({
                   )}
                   <button
                     onClick={(e) => openProvenance(e, { kind: 'question', id: q.id, title: q.questionStem.slice(0, 60) })}
-                    className={botaoSecundario}
+                    className={`${botaoSecundario} flex-wrap`}
                     title="Revisão/atestação editorial — obrigatória para publicar (23-B)"
                   >
                     <ShieldCheck className="w-4 h-4 shrink-0" />

@@ -358,8 +358,8 @@ export default function ProvenanceReviewPanel({
       data-provenance-status={status ?? undefined}
       className={`bg-white dark:bg-[#0F172A] rounded-3xl border-2 border-teal-500/50 dark:border-teal-500/60 ${recuo} sm:p-8 elev-md space-y-5 text-base ${quebra} animate-in fade-in focus:outline-none`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-stone-200 dark:border-[#243452] pb-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex flex-wrap-reverse items-center justify-end gap-2 border-b border-stone-200 dark:border-[#243452] pb-3">
+        <div className="flex min-w-0 grow basis-40 flex-wrap items-center gap-2">
           <ShieldCheck className="w-5 h-5 shrink-0 text-teal-700 dark:text-teal-400" />
           <h3 className="min-w-0 font-serif-reading text-lg font-bold text-stone-900 dark:text-slate-100">
             Revisão editorial — {title}
@@ -420,7 +420,7 @@ export default function ProvenanceReviewPanel({
                 ) : (
                   <ul className="space-y-3">
                     {claims.map((c) => (
-                      <li key={c.id} className="rounded-xl border border-stone-200 dark:border-[#243452] p-3 space-y-2">
+                      <li key={c.id} className="rounded-xl border border-stone-200 dark:border-[#243452] p-[min(0.75rem,3.5vw)] space-y-2">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <span className="min-w-0 flex-1 basis-40 font-semibold text-stone-800 dark:text-slate-200">{c.claimText}</span>
                           <p className={seloNeutro}>{CLAIM_KIND_LABEL[c.claimKind]}</p>
@@ -453,7 +453,7 @@ export default function ProvenanceReviewPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecideClaim(c.id, 'aprovado')}
-                            className={`${botaoSecundarioForma} border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300`}
+                            className={`${botaoSecundarioForma} flex-wrap border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300`}
                           >
                             Aprovar
                           </button>
@@ -461,7 +461,7 @@ export default function ProvenanceReviewPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecideClaim(c.id, 'requer_correcao_ou_fonte')}
-                            className={`${botaoSecundarioForma} border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300`}
+                            className={`${botaoSecundarioForma} flex-wrap border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300`}
                           >
                             Requer correção/fonte
                           </button>
@@ -469,7 +469,7 @@ export default function ProvenanceReviewPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => handleDecideClaim(c.id, 'inferencia_aceita')}
-                            className={`${botaoSecundarioForma} border-sky-200 dark:border-sky-900 text-sky-800 dark:text-sky-300`}
+                            className={`${botaoSecundarioForma} flex-wrap border-sky-200 dark:border-sky-900 text-sky-800 dark:text-sky-300`}
                           >
                             Inferência aceita
                           </button>
@@ -645,7 +645,7 @@ export default function ProvenanceReviewPanel({
                   type="button"
                   disabled={busy || claims.length === 0}
                   onClick={() => handleAttest('rejeitado')}
-                  className={`${botaoSecundarioForma} border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300`}
+                  className={`${botaoSecundarioForma} flex-wrap border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300`}
                 >
                   Atestar — Rejeitar
                 </button>
