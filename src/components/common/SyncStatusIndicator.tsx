@@ -15,7 +15,12 @@ import { LegacyRecoveryDialog } from './LegacyRecoveryDialog';
 // ou tentar novamente). Nunca expõe mensagem técnica/stack/id de registro.
 // ============================================================================
 
-export const SyncStatusIndicator: React.FC = () => {
+interface SyncStatusIndicatorProps {
+  /** "Entrar de novo" encerra a conta: quem recebe decide quando (HIGIA-7). */
+  onBeforeLogout?: (logout: () => void) => void;
+}
+
+export const SyncStatusIndicator: React.FC<SyncStatusIndicatorProps> = ({ onBeforeLogout = (sair) => sair() }) => {
   const { user, logout } = useAuth();
   const status = useSyncQueueStatus(user?.id ?? null);
   const ambiguous = useAmbiguousRecoveries(user?.id ?? null);
@@ -100,7 +105,7 @@ export const SyncStatusIndicator: React.FC = () => {
               </p>
               <button
                 type="button"
-                onClick={() => void logout()}
+                onClick={() => onBeforeLogout(() => void logout())}
                 className="mt-2 w-full rounded-md bg-amber-600 text-white py-1.5 font-medium hover:bg-amber-700"
               >
                 Entrar de novo

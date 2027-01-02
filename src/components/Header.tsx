@@ -30,6 +30,8 @@ interface HeaderProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   onOpenFeedback?: () => void;
+  /** Recebe a saída da conta e a executa quando puder (HIGIA-7: um simulado no meio pergunta antes). */
+  onBeforeLogout?: (logout: () => void) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -39,6 +41,7 @@ export const Header: React.FC<HeaderProps> = ({
   theme,
   onToggleTheme,
   onOpenFeedback,
+  onBeforeLogout = (sair) => sair(),
 }) => {
   const { user, profile, logout } = useAuth();
   const headerRef = useRef<HTMLElement>(null);
@@ -175,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Search className="w-4 h-4" />
           </button>
 
-          <SyncStatusIndicator />
+          <SyncStatusIndicator onBeforeLogout={onBeforeLogout} />
 
           {/* Direct Feedback / Report Error Button */}
           {onOpenFeedback && (
@@ -362,9 +365,9 @@ export const Header: React.FC<HeaderProps> = ({
                     type="button"
                     role="menuitem"
                     id="btn-logout"
-                    onClick={async () => {
+                    onClick={() => {
                       setUserDropdownOpen(false);
-                      await logout();
+                      onBeforeLogout(() => void logout());
                     }}
                     className="w-full text-left px-4 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2 cursor-pointer border-t border-[#E2E8F0] dark:border-[#263244] mt-1"
                   >

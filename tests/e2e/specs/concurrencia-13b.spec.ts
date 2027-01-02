@@ -156,7 +156,7 @@ test.describe('Simulado — rascunho local e finalização idempotente', () => {
     await expect
       .poll(() => countSimulationRows(simId).simulations, { timeout: 20_000, message: 'aguardando retry do save_simulado_session convergir' })
       .toBe(1);
-    await expect(page.getByText('Voltar ao Painel Geral')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Voltar ao Início')).toBeVisible({ timeout: 15_000 });
     const finalCounts = countSimulationRows(simId);
     expect(finalCounts.questions).toBe(1); // 1 única questão elegível no seed local
     expect(finalCounts.answers).toBe(1);
