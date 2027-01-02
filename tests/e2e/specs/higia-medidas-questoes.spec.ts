@@ -7,14 +7,14 @@ import { alcancavelPorRolagem, medirTela, telaAssentada, TELA_SEM_ACUSACOES } fr
 //
 // Fora da conta, de propósito:
 // - o cartão da questão (`#questions-lista`), que não é desta ordem;
-// - o Plantão de Foco e a barra de baixo, que flutuam sobre qualquer tela;
+// - o botão do Pomodoro e a barra de baixo, que flutuam sobre qualquer tela;
 // - o rolar para o lado das linhas de situação e de banca abaixo de 640 px
 //   (R3): a linha é conferida inteira dentro da tela, e depois os botões são
 //   medidos com ela quebrando, para nenhum ficar sem medida.
 
 const MARCA = 'e2e-higia15b';
 const BANCA_LONGA = 'Associação Médica do Rio Grande do Sul Hospitalar-Universitária';
-const FORA_DA_CONTA = '#questions-lista, #mobile-floating-dock, aside[aria-label="Plantão de Foco"] { display: none !important }';
+const FORA_DA_CONTA = '#questions-lista, #mobile-floating-dock, button[aria-label^="Pomodoro"] { display: none !important }';
 const LINHAS_QUEBRANDO = '[data-linha-de-filtro] { flex-wrap: wrap !important; overflow-x: visible !important }';
 const BUSCA = '[role="dialog"]';
 

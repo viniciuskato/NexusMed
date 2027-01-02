@@ -87,7 +87,6 @@ import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { IntegratedCadernoErros } from './components/dashboard/IntegratedCadernoErros';
 import { CreateSimuladoModal } from './components/questions/CreateSimuladoModal';
-import { ClinicalPomodoroWidget } from './components/common/ClinicalPomodoroWidget';
 import { TestarOQueLiModal } from './components/testar/TestarOQueLiModal';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { ConnectionNotice } from './components/common/ConnectionNotice';
@@ -813,7 +812,8 @@ function AuthenticatedApp() {
           className={`flex-1 min-w-0 w-full ${
             activeView === 'compendium-reader'
               ? 'p-0'
-              : 'max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 pb-24 xl:pb-12'
+              : // O fim de qualquer tela fica acima da barra de baixo: o `pb-24` vale em toda largura.
+                'max-w-7xl mx-auto px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 pb-24'
           }`}
         >
 
@@ -1175,9 +1175,6 @@ function AuthenticatedApp() {
           }}
         />
       )}
-
-      {/* Widget Global do Plantão de Foco Clínico (Pomodoro) */}
-      <ClinicalPomodoroWidget />
     </div>
   );
 }
