@@ -4,6 +4,19 @@ import { FeedbackType, UserFeedback } from '../../types';
 import { feedbackRepository } from '../../repositories/FeedbackRepository';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
+import {
+  botaoDeIcone,
+  botaoPrincipal,
+  botaoSecundario,
+  campo,
+  cartao,
+  janela,
+  leitura,
+  quebra,
+  rotulo,
+  textoSuave,
+  tituloJanela,
+} from '../common/estilos';
 
 interface FeedbackModalProps {
   isOpen: boolean;
@@ -67,24 +80,24 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-[min(1rem,5vw)] bg-slate-900/60 backdrop-blur-xs animate-in fade-in"
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="feedback-modal-title"
     >
-      <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 elev-2xl overflow-hidden transition-colors">
+      <div className={`relative w-full max-w-lg ${cartao} ${janela} ${quebra} elev-2xl transition-colors`}>
         {/* Header */}
-        <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 flex items-center justify-center border border-teal-200 dark:border-teal-800/60">
+        <div className="px-[min(1rem,5vw)] sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-start justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1 basis-48">
+            <div className="w-10 h-10 shrink-0 rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-400 flex items-center justify-center border border-teal-200 dark:border-teal-800/60">
               <MessageSquarePlus className="w-5 h-5" />
             </div>
-            <div>
-              <h3 id="feedback-modal-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <div className="min-w-0 flex-1 basis-32">
+              <h3 id="feedback-modal-title" className={tituloJanela}>
                 Enviar Feedback
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className={`${leitura} ${textoSuave}`}>
                 Ajude a aprimorar a Hígia neste ambiente de estudos colaborativo
               </p>
             </div>
@@ -92,7 +105,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
 
           <button
             onClick={handleResetAndClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className={`ml-auto ${botaoDeIcone}`}
             aria-label="Fechar modal"
           >
             <X className="w-5 h-5" />
@@ -101,7 +114,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
 
         {/* Content */}
         {submitted ? (
-          <div className="p-8 text-center space-y-4">
+          <div className="p-[min(1rem,5vw)] sm:p-8 text-center space-y-4">
             <div className="w-14 h-14 mx-auto rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-300 dark:border-emerald-800">
               <CheckCircle2 className="w-8 h-8" />
             </div>
@@ -109,7 +122,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
               <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                 Feedback Registrado!
               </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
+              <p className={`${leitura} ${textoSuave} max-w-sm mx-auto`}>
                 Muito obrigado por sua contribuição. Seu relato foi salvo no seu ambiente pessoal e será considerado nas próximas atualizações da plataforma.
               </p>
             </div>
@@ -117,16 +130,16 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
               <button
                 type="button"
                 onClick={handleResetAndClose}
-                className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold elev-xs transition-colors cursor-pointer"
+                className={`${botaoPrincipal} elev-xs`}
               >
                 Concluir
               </button>
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <form onSubmit={handleSubmit} className="p-[min(1rem,5vw)] sm:p-6 space-y-4">
             {error && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs">
+              <div data-leitura className={`p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-800 dark:text-rose-300 ${leitura}`}>
                 {error}
               </div>
             )}
@@ -136,14 +149,15 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
               {/* Rótulo de um grupo de botões (não de um único controle nativo) —
                   `span`, não `label`, para não disparar falso positivo de
                   jsx-a11y/label-has-associated-control. */}
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <span className={`block ${rotulo} text-slate-700 dark:text-slate-300`}>
                 Tipo de Relato
               </span>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setType('sugestao')}
-                  className={`p-3 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
+                  data-leitura
+                  className={`flex-1 whitespace-nowrap min-h-11 px-2 py-3 rounded-2xl border ${leitura} font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
                     type === 'sugestao'
                       ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 elev-xs'
                       : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -156,7 +170,8 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
                 <button
                   type="button"
                   onClick={() => setType('problema')}
-                  className={`p-3 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
+                  data-leitura
+                  className={`flex-1 whitespace-nowrap min-h-11 px-2 py-3 rounded-2xl border ${leitura} font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
                     type === 'problema'
                       ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300 elev-xs'
                       : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -169,7 +184,8 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
                 <button
                   type="button"
                   onClick={() => setType('elogio')}
-                  className={`p-3 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
+                  data-leitura
+                  className={`flex-1 whitespace-nowrap min-h-11 px-2 py-3 rounded-2xl border ${leitura} font-semibold flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
                     type === 'elogio'
                       ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 elev-xs'
                       : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -183,7 +199,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
 
             {/* Quick Topic Chips */}
             <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+              <span className={`block ${rotulo} text-slate-700 dark:text-slate-300`}>
                 Assunto Rápido (clique para preencher o título)
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -212,7 +228,8 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
                     key={chip}
                     type="button"
                     onClick={() => setTitle(chip)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
+                    data-leitura
+                    className={`min-h-11 px-3 py-1.5 rounded-xl text-left ${leitura} font-medium border transition-all cursor-pointer ${
                       title === chip
                         ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border-teal-300 dark:border-teal-700 font-semibold'
                         : 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -226,7 +243,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
 
             {/* Title */}
             <div className="space-y-1.5">
-              <label htmlFor="feedback-title" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <label htmlFor="feedback-title" className={`block ${rotulo} text-slate-700 dark:text-slate-300`}>
                 Título do Feedback
               </label>
               <input
@@ -237,13 +254,13 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={100}
                 required
-                className="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40"
+                className={campo}
               />
             </div>
 
             {/* Description */}
             <div className="space-y-1.5">
-              <label htmlFor="feedback-description" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              <label htmlFor="feedback-description" className={`block ${rotulo} text-slate-700 dark:text-slate-300`}>
                 Descrição Detalhada
               </label>
               <textarea
@@ -254,28 +271,28 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose })
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={1000}
                 required
-                className="w-full p-3 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/40 resize-none"
+                className={`${campo} py-3 resize-none`}
               />
-              <div className="text-right text-[10px] text-slate-400">
+              <div className={`text-right ${rotulo} ${textoSuave}`}>
                 {description.length}/1000 caracteres
               </div>
             </div>
 
             {/* Footer */}
-            <div className="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800">
+            <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
                 onClick={handleResetAndClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className={botaoSecundario}
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold elev-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className={`${botaoPrincipal} elev-xs`}
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send className="w-4 h-4 shrink-0" />
                 <span>{isSubmitting ? 'Registrando...' : 'Enviar Feedback'}</span>
               </button>
             </div>
