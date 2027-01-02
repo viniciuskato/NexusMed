@@ -151,6 +151,11 @@ function withFailedCorrection<T extends { correctionStatus: 'confirmed' | 'pendi
   return results && results.correctionStatus !== 'confirmed' ? { ...results, correctionStatus: 'failed' } : results;
 }
 
+/** Sem recusa nenhuma, o quadro volta a esperar a nota (HIGIA-16c). */
+function withoutFailedCorrection<T extends { correctionStatus: 'confirmed' | 'pending' | 'failed' } | null>(results: T): T {
+  return results?.correctionStatus === 'failed' ? { ...results, correctionStatus: 'pending' } : results;
+}
+
 /** O que o App usa para não tirar a pessoa do simulado sem perguntar (HIGIA-7). */
 export interface SimuladoExitGuard {
   /** Com algo a perder, abre a janela, guarda a saída e devolve `true`. Senão devolve `false`: pode sair. */
@@ -176,6 +181,8 @@ interface SimuladoSessionProps {
   onFinishSession: (destination: 'simulados' | 'dashboard') => void;
   onOpenCompendium: (compendiumId?: string, sectionId?: string, originQuestionId?: string) => void;
   exitGuardRef?: React.Ref<SimuladoExitGuard>;
+  /** A nota de quem saiu em "Gravando…" foi confirmada, na mesma conta; uma vez só (HIGIA-16c). */
+  onSavedAfterExit?: () => void;
 }
 
 export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
@@ -189,6 +196,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   onFinishSession,
   onOpenCompendium,
   exitGuardRef,
+  onSavedAfterExit,
 }) => {
   const [currentIdx, setCurrentIdx] = useState(0);
   // Respostas do Modo Prova; as do Modo Estudos ficam em `studyAnswers`.
@@ -250,6 +258,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   // então deixa de ser recusada (HIGIA-16b). É conferida no próprio aviso da
   // fila, porque ela guarda só as últimas aceitas.
   const noteArrivedRef = useRef(false);
+  // A nota foi recusada e ainda não foi aceita num reenvio (HIGIA-16c).
+  const noteRefusedRef = useRef(false);
   const refusalsWatchRef = useRef<(() => void) | null>(null);
   const stopWatchingRefusals = useCallback(() => {
     refusalsWatchRef.current?.();
@@ -278,7 +288,9 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
         setReviewResults((previous) => ({ ...previous, [questionId]: review }));
       }
     }
-    if (failedQuestionCorrectionsRef.current.size === 0) stopWatchingRefusals();
+    if (failedQuestionCorrectionsRef.current.size > 0) return;
+    stopWatchingRefusals();
+    if (!noteRefusedRef.current) setSessionResults(withoutFailedCorrection);
   }, [config.id, updateStudyAnswer, stopWatchingRefusals]);
   const watchRefusals = useCallback(() => {
     const userId = getStorageUser();
@@ -340,6 +352,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
           timestamp: new Date().toISOString(),
           timeSpentSeconds: 45,
           errorReason: 'lacuna_teorica',
+          simuladoId: config.id,
         });
         const attempt = { option, opId: submission.clientOpId, clientOpId: submission.serverClientOpId };
         if (submission.status === 'confirmed') {
@@ -357,7 +370,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       }
     };
     studySendsRef.current.set(questionId, send());
-  }, [updateStudyAnswer, watchStudyCorrection]);
+  }, [config.id, updateStudyAnswer, watchStudyCorrection]);
 
   const applyQuestionCorrection = useCallback((question: Question, review: QuestionReviewResult) => {
     if (appliedQuestionCorrectionsRef.current.has(question.id)) return;
@@ -477,6 +490,8 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
   const finishExam = useCallback(async () => {
     // Defesa (RESID-1): sessão sem questão nunca é gravada. O App já não abre uma assim.
     if (questions.length === 0) return;
+    // A gravação pode terminar depois de a pessoa sair, e até em outra conta (HIGIA-16c).
+    const userId = getStorageUser();
     const totalTimeSpent = config.isExamMode
       ? config.timeLimitMinutes * 60 - secondsRemaining
       : elapsedStudySeconds;
@@ -526,6 +541,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
             timestamp: new Date().toISOString(),
             timeSpentSeconds: 45,
             errorReason: 'lacuna_teorica',
+            simuladoId: config.id,
           })
           .then((submission) => ({ question: q, submission }))
       );
@@ -542,7 +558,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       if (submission.status === 'confirmed') {
         newReviewResults[answeredQuestion.id] = submission.review;
         applyQuestionCorrection(answeredQuestion, submission.review);
-      } else {
+      } else if (mountedRef.current) {
         const unsubscribe = answersRepository.subscribeToCorrection(submission.clientOpId, (outcome) => {
           if (outcome.status === 'confirmed') applyQuestionCorrection(answeredQuestion, outcome.review);
           else {
@@ -568,25 +584,38 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
     };
 
     const saved = await simuladosRepository.saveSimuladoSession(sessionData);
+    if (!mountedRef.current) {
+      // A pessoa saiu em "Gravando…" (HIGIA-16c): não há tela a atualizar, só quem
+      // recarrega os dados quando a nota existir, se a conta ainda for a mesma.
+      const noteConfirmed = () => {
+        if (getStorageUser() !== userId) return;
+        clearDraftAnswers(config.id);
+        onSavedAfterExit?.();
+      };
+      if (saved.status === 'confirmed') noteConfirmed();
+      else if (getStorageUser() === userId) {
+        // Sem cancelar aqui: a assinatura termina sozinha no aceite.
+        simuladosRepository.subscribeToResult(saved.clientOpId, (outcome) => {
+          if (outcome.status === 'confirmed') noteConfirmed();
+        });
+      }
+      return;
+    }
     setIsFinished(true);
 
     if (saved.status === 'confirmed') {
       applySimulationResult(saved.result, totalTimeSpent);
-    } else if (saved.status === 'failed') {
-      setSessionResults({
-        totalCount: questions.length,
-        timeSpentSeconds: totalTimeSpent,
-        correctionStatus: 'failed',
-      });
     } else {
+      noteRefusedRef.current = saved.status === 'failed';
       setSessionResults({
         totalCount: questions.length,
         timeSpentSeconds: totalTimeSpent,
-        correctionStatus: failedQuestionCorrectionsRef.current.size > 0 ? 'failed' : 'pending',
+        correctionStatus: noteRefusedRef.current || failedQuestionCorrectionsRef.current.size > 0 ? 'failed' : 'pending',
       });
       const unsubscribe = simuladosRepository.subscribeToResult(saved.clientOpId, (outcome) => {
         if (outcome.status === 'confirmed') applySimulationResult(outcome.result, totalTimeSpent);
         else {
+          noteRefusedRef.current = true;
           setSessionResults({
             totalCount: questions.length,
             timeSpentSeconds: totalTimeSpent,
@@ -597,7 +626,7 @@ export const SimuladoSession: React.FC<SimuladoSessionProps> = ({
       correctionUnsubscribesRef.current.push(unsubscribe);
     }
   
-  }, [config, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult, watchRefusals]);
+  }, [config, questions, answers, secondsRemaining, elapsedStudySeconds, applyQuestionCorrection, applySimulationResult, watchRefusals, onSavedAfterExit]);
 
   const handleFinishExam = useCallback(async () => {
     if (isFinished || finishingRef.current) return;

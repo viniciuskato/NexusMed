@@ -234,7 +234,7 @@ describe('45-A — "Finalizar Prova" grava uma vez só', () => {
     expect(screen.getByText(/falha na correção/i)).toBeTruthy();
     expect(screen.queryByText(/correção pendente/i)).toBeNull();
     expect(localStorage.getItem('synapse_user-test_simulado_draft_sim-teste')).toContain('"q1":"A"');
-    expect(subscribeToResultMock).not.toHaveBeenCalled();
+    expect(subscribeToResultMock).toHaveBeenCalledWith('simulation-failed', expect.any(Function));
   });
 
   it('resultado pendente que termina em falha troca o estado visível sem apagar o rascunho', async () => {

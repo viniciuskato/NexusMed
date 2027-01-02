@@ -9,6 +9,11 @@ import { SimuladoSaveOpPayload } from '../services/syncHandlers';
 export interface SimuladosRepository {
   getSimulados(): Promise<SimuladoSessionData[]>;
   saveSimuladoSession(session: SimuladoSessionData): Promise<SimuladoSaveOutcome>;
+  /**
+   * Avisa a recusa uma vez e continua ouvindo, porque o reenvio pode ser aceito
+   * (HIGIA-16c); termina no aceite ou ao cancelar. A primeira entrega pode vir
+   * antes de o cancelamento ser devolvido.
+   */
   subscribeToResult(clientOpId: string, listener: (outcome: SimuladoTerminalOutcome) => void): () => void;
   getSimuladoHistory(): Promise<SimuladoSessionData[]>;
 }
@@ -91,22 +96,30 @@ class ResilientSimuladosRepository implements SimuladosRepository {
   subscribeToResult(clientOpId: string, listener: (outcome: SimuladoTerminalOutcome) => void): () => void {
     const userId = getStorageUser();
     if (!userId) return () => undefined;
-    let delivered = false;
+    let ended = false;
+    let refusalDelivered = false;
+    let unsubscribe = () => {};
+    const end = () => {
+      ended = true;
+      unsubscribe();
+    };
     const deliverIfReady = () => {
-      if (delivered) return;
+      if (ended) return;
       const op = getOps(userId).find((candidate) => candidate.id === clientOpId);
       if (op?.state === 'synced') {
-        delivered = true;
+        end();
         if (op.result) listener({ status: 'confirmed', result: op.result as SimuladoServerResult });
         else listener({ status: 'failed', errorKind: 'unknown' });
-      } else if (op && failedForGood(op)) {
-        delivered = true;
+      } else if (op && !refusalDelivered && failedForGood(op)) {
+        refusalDelivered = true;
         listener({ status: 'failed', errorKind: op.lastError?.kind ?? 'unknown' });
       }
     };
-    const unsubscribe = subscribe(userId, deliverIfReady);
+    unsubscribe = subscribe(userId, deliverIfReady);
+    // `subscribe` pode avisar antes de devolver o cancelamento.
+    if (ended) unsubscribe();
     deliverIfReady();
-    return unsubscribe;
+    return end;
   }
 
   async getSimuladoHistory(): Promise<SimuladoSessionData[]> {

@@ -105,7 +105,7 @@ export interface SyncHandlerContext {
 }
 
 const MAX_RETRYABLE_ATTEMPTS_DEFAULT = 8;
-const SYNCED_RETENTION = 30; // mantém só as últimas N ops sincronizadas, para não crescer sem limite
+const SYNCED_RETENTION = 30; // mantém só as últimas N ops sincronizadas (mais as do último simulado, ver `pruneSynced`), para não crescer sem limite
 const BASE_BACKOFF_MS_DEFAULT = 15_000;
 const MAX_BACKOFF_MS = 10 * 60_000;
 
@@ -823,6 +823,12 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
     ops = loadQueue(userId);
     const syncingIdx = ops.findIndex((o) => o.id === op.id);
     if (syncingIdx < 0) continue; // operação sumiu da fila entre o enqueue e aqui (não deveria acontecer) — defensivo, não trava
+    if (ops[syncingIdx].state === 'synced') {
+      // Outra aba a concluiu durante a consulta da sessão (HIGIA-16c): não se
+      // envia de novo, e os ouvintes desta aba são avisados no fim da passada.
+      changed = true;
+      continue;
+    }
     ops[syncingIdx] = { ...ops[syncingIdx], state: 'syncing', updatedAt: new Date().toISOString() };
     changed = true;
     saveQueue(userId, ops);
@@ -850,13 +856,21 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
       const result = await handler(op.payload, clientOpId, ctx);
       ops = loadQueue(userId);
       const idx = ops.findIndex((o) => o.id === op.id);
-      if (idx >= 0) {
+      // Aceita é final (HIGIA-16c): se outra aba a concluiu antes, este retorno
+      // atrasado não regrava nada, e `updatedAt` segue sendo a hora do primeiro aceite.
+      if (idx >= 0 && ops[idx].state !== 'synced') {
         ops[idx] = { ...ops[idx], state: 'synced', result, updatedAt: new Date().toISOString(), lastError: undefined };
       }
     } catch (err) {
       const kind = classifySyncError(err);
       ops = loadQueue(userId);
       const idx = ops.findIndex((o) => o.id === op.id);
+      // Falha atrasada de uma operação que outra aba já concluiu (HIGIA-16c): não
+      // muda nada nela, e a passada segue. Gravar só avisa os ouvintes desta aba.
+      if (ops[idx]?.state === 'synced') {
+        saveQueue(userId, ops);
+        continue;
+      }
       if (idx >= 0) {
         const attempts = ops[idx].attempts + 1;
         const retryable = isRetryable(kind) && attempts < currentMaxRetryableAttempts();
@@ -888,10 +902,34 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
   if (changed) saveQueue(userId, pruneSynced(loadQueue(userId)));
 }
 
+/** Simulado de que a operação faz parte: a resposta dada nele ou a gravação da nota. */
+function simuladoDaOperacao(op: SyncOp): string | null {
+  const payload = op.payload as Payload | null | undefined;
+  const id =
+    op.category === 'question_attempt'
+      ? payload?.simuladoId
+      : op.category === 'simulado_save'
+        ? (payload?.session as Payload | undefined)?.id
+        : null;
+  return typeof id === 'string' && id !== '' ? id : null;
+}
+
+/**
+ * Apaga as aceitas antigas: ficam as últimas `SYNCED_RETENTION` e, além delas,
+ * todas as do simulado mais recente da fila (HIGIA-16c), porque a tela dele lê
+ * daqui a correção de cada resposta, também a que outra aba enviou. Começou outro
+ * simulado, o anterior volta à regra geral.
+ */
 function pruneSynced(ops: SyncOp[]): SyncOp[] {
   const synced = ops.filter((o) => o.state === 'synced').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   if (synced.length <= SYNCED_RETENTION) return ops;
-  const toDrop = new Set(synced.slice(0, synced.length - SYNCED_RETENTION).map((o) => o.id));
+  const protegido = ops.reduce<string | null>((ultimo, o) => simuladoDaOperacao(o) ?? ultimo, null);
+  const toDrop = new Set(
+    synced
+      .slice(0, synced.length - SYNCED_RETENTION)
+      .filter((o) => protegido === null || simuladoDaOperacao(o) !== protegido)
+      .map((o) => o.id)
+  );
   return ops.filter((o) => !toDrop.has(o.id));
 }
 
