@@ -83,8 +83,11 @@ type Handler = (payload: unknown, clientOpId: string, ctx: SyncHandlerContext) =
  * dispositivo, a edição que o estudante fez depois (já na fila, sem esse
  * texto) recebe a mesma fusão — senão ela sairia em seguida e o apagaria
  * (45-E, revisão do f3bbf3e).
+ * `userId` é o dono da operação: quem lê antes de gravar confere que a sessão
+ * ainda é a dele (HIGIA-16a).
  */
 export interface SyncHandlerContext {
+  readonly userId: string;
   updateNewer<P>(fn: (payload: P) => P): P | null;
 }
 
@@ -123,6 +126,10 @@ interface Passada {
   saiu: boolean;
   /** Chegou um sinal de reconexão que esta passada não atende: vem uma forçada depois. */
   forcarDeNovo: boolean;
+  /** Chegou um sinal forte enquanto ela corria, atendido por ela ou não. */
+  sinal: boolean;
+  /** Acabou sem ler a sessão (erro): então não atendeu sinal nenhum. */
+  semLeitura: boolean;
   fim: Promise<void>;
 }
 
@@ -187,6 +194,43 @@ function supersedes(newer: Pick<SyncOp, 'category' | 'payload'>, older: SyncOp):
   if (!TARGETS[newer.category]?.supersedes || newer.category !== older.category) return false;
   const target = targetOf(newer);
   return target !== null && targetOf(older) === target;
+}
+
+// ----------------------------------------------------------------------------
+// Ordem das respostas da mesma questão (HIGIA-16a). O servidor grava a hora de
+// chegada e o acerto conta a primeira, então a resposta nova não passa na frente
+// da antiga. Não é um alvo de `TARGETS`: lá a recusada de vez seguraria as
+// seguintes para sempre.
+// ----------------------------------------------------------------------------
+
+/** `questionId` de uma resposta; `null` nas outras categorias e sem ele (não agrupa). */
+function questaoDaResposta(op: Pick<SyncOp, 'category' | 'payload'>): string | null {
+  if (op.category !== 'question_attempt') return null;
+  const id = (op.payload as Payload | null | undefined)?.questionId;
+  return typeof id === 'string' && id !== '' ? id : null;
+}
+
+/** Ainda vai ser enviada: nem `synced` nem recusada de vez. */
+function aEnviar(op: SyncOp): boolean {
+  return op.state !== 'synced' && !failedForGood(op);
+}
+
+/**
+ * Enquanto não sai, segura as respostas mais novas da mesma questão. Com erro
+ * desconhecido e o limite de falhas atingido, é tentada primeiro mas não segura:
+ * senão uma resposta que o servidor nunca aceita prenderia as outras para sempre.
+ */
+function seguraAsSeguintes(op: SyncOp): boolean {
+  if (!aEnviar(op)) return false;
+  return !(op.lastError?.kind === 'unknown' && op.attempts >= currentMaxRetryableAttempts());
+}
+
+/** Há uma resposta mais antiga da mesma questão segurando esta. */
+function seguradaPorAntiga(ops: SyncOp[], op: SyncOp): boolean {
+  const questao = questaoDaResposta(op);
+  if (!questao) return false;
+  const posicao = ops.findIndex((o) => o.id === op.id);
+  return ops.slice(0, posicao).some((o) => questaoDaResposta(o) === questao && seguraAsSeguintes(o));
 }
 
 function queueKey(userId: string): string {
@@ -425,9 +469,16 @@ function insertOp<TPayload>(
     );
   }
 
-  const ops = loadQueue(userId).filter(
-    (o) => o.state === 'synced' || o.state === 'syncing' || !supersedes({ category, payload }, o)
-  );
+  const questao = questaoDaResposta({ category, payload });
+  const ops = loadQueue(userId)
+    .filter((o) => o.state === 'synced' || o.state === 'syncing' || !supersedes({ category, payload }, o))
+    // Resposta nova (HIGIA-16a): as antigas da mesma questão perdem a espera, e
+    // a que parou por sessão volta a pendente, para saírem antes dela. Só aqui:
+    // nas passadas seguintes a espera delas vale como a de qualquer outra.
+    .map((o): SyncOp => {
+      if (!questao || questaoDaResposta(o) !== questao || !aEnviar(o)) return o;
+      return { ...o, state: needsLogin(o) ? 'pending' : o.state, nextRetryAt: undefined, updatedAt: now };
+    });
   // `clientOpId` identifica o efeito remoto e pode ser reutilizado de forma
   // legítima (replay). `id` identifica a entrada local e nunca pode colidir:
   // runFlush/subscribers localizam a entrada por ele. Sem esta separação,
@@ -525,6 +576,8 @@ export async function enqueueAndTryTracked<TPayload>(
     if (!settled) return { op, result: null }; // defensivo: prune preserva synced recentes
     if (settled.state === 'synced') return { op: settled as SyncOp<TPayload>, result: settled.result ?? null };
     if (settled.state === 'failed') return { op: settled as SyncOp<TPayload>, result: null };
+    // Segurada por uma resposta mais antiga que não saiu: não há o que esperar.
+    if (seguradaPorAntiga(loadQueue(userId), settled)) break;
     // 'pending'/'syncing' aqui significa: offline, aguardando backoff, ou um
     // flush concorrente ainda processando outra operação antes da nossa —
     // continuar tentando até o prazo, sem busy-loop apertado.
@@ -537,14 +590,14 @@ export async function enqueueAndTryTracked<TPayload>(
   return { op: current ?? op, result: null }; // timeout/offline — fila preserva a operação
 }
 
-/** UID autenticado no Supabase agora, ou `null` (sem sessão, sessão expirada, ou erro ao consultar). */
-async function getActiveSupabaseUserId(): Promise<string | null> {
+/** UID autenticado no Supabase agora; `null` sem sessão (ou expirada); `undefined` quando a consulta falhou. */
+async function getActiveSupabaseUserId(): Promise<string | null | undefined> {
   try {
     const { data, error } = await supabase.auth.getSession();
-    if (error || !data.session) return null;
-    return data.session.user.id;
+    if (error) return undefined;
+    return data.session?.user.id ?? null;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -574,20 +627,30 @@ async function getActiveSupabaseUserId(): Promise<string | null> {
 // Sinal forte com uma passada em curso não se perde nem se multiplica
 // (HIGIA-14): ao terminar a passada, vem exatamente uma forçada a mais, salvo
 // se a passada em curso já é forçada e ainda não chamou nenhum handler — essa já
-// atende o sinal (o mesmo `online` chega por dois ouvintes).
+// atende o sinal (o mesmo `online` chega por dois ouvintes). A exceção não vale
+// para a passada que acaba sem conseguir ler a sessão (HIGIA-16a): essa não
+// atendeu sinal nenhum, e vem a forçada a mais — uma, e outra só com sinal novo.
 export function flush(userId: string, force = false): Promise<void> {
   if (!userId) return Promise.resolve();
   const emCurso = passadas.get(userId);
   if (emCurso) {
+    if (force) emCurso.sinal = true;
     if (force && (!emCurso.force || emCurso.saiu)) emCurso.forcarDeNovo = true;
     return emCurso.fim;
   }
   const enqueueVersionAtStart = enqueueVersions.get(userId) ?? 0;
-  const passada: Passada = { force, saiu: false, forcarDeNovo: false, fim: Promise.resolve() };
+  const passada: Passada = {
+    force,
+    saiu: false,
+    forcarDeNovo: false,
+    sinal: false,
+    semLeitura: false,
+    fim: Promise.resolve(),
+  };
   passada.fim = runFlush(userId, passada).finally(() => {
     passadas.delete(userId);
     // A forçada leva também o que foi enfileirado no meio, então vence.
-    if (passada.forcarDeNovo) return flush(userId, true);
+    if (passada.forcarDeNovo || (passada.semLeitura && passada.sinal)) return flush(userId, true);
     // Uma operação pode nascer em um listener acionado pelo `saveQueue` que
     // conclui a operação anterior (ex.: tentativa confirmada gera o flashcard
     // do erro). Nesse instante o flush antigo ainda está registrado e o
@@ -632,9 +695,13 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
   // Alvos com operação retida nesta passagem (45-E): as seguintes do mesmo
   // alvo esperam, para nunca chegar ao servidor antes da mais antiga.
   const heldTargets = new Set<string>();
+  // Idem para as questões com uma resposta antiga retida (HIGIA-16a).
+  const questoesRetidas = new Set<string>();
   const hold = (candidate: SyncOp): void => {
     const target = targetOf(candidate);
     if (target) heldTargets.add(target);
+    const questao = questaoDaResposta(candidate);
+    if (questao && seguraAsSeguintes(candidate)) questoesRetidas.add(questao);
   };
 
   // Percorre por id, não por índice: a fila é relida depois de cada envio e
@@ -652,6 +719,8 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
     if (op.state === 'synced') continue;
     const target = targetOf(op);
     if (target && heldTargets.has(target)) continue;
+    const questao = questaoDaResposta(op);
+    if (questao && questoesRetidas.has(questao)) continue;
     if (op.state === 'failed' && !isRetryable(op.lastError?.kind ?? 'unknown')) {
       // Falha permanente só sai por reenvio manual. Se já existe uma mais nova
       // que a substitui (fila gravada antes da 45-E), ela sai, para o reenvio
@@ -713,6 +782,7 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
 
     const activeUserId = await getActiveSupabaseUserId();
     if (activeUserId !== userId) {
+      passada.semLeitura = activeUserId === undefined;
       // Sessão ativa não é mais (ou ainda não é) a dona desta fila — para de
       // processar esta fila agora, sem tocar em nenhuma operação. Nunca
       // reatribui `op.userId`, nunca marca como falha (não é um erro da
@@ -745,6 +815,7 @@ async function runFlush(userId: string, passada: Passada): Promise<void> {
     try {
       const sent = op;
       const ctx: SyncHandlerContext = {
+        userId,
         updateNewer<P>(fn: (payload: P) => P): P | null {
           const current = loadQueue(userId);
           const self = current.findIndex((o) => o.id === sent.id);

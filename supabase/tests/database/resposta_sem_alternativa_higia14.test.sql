@@ -57,6 +57,11 @@ begin
 end;
 $$;
 
+-- Sozinho o arquivo não herda grant de nenhum outro, e os helpers são chamados
+-- já no papel `authenticated` (desfeito no `rollback`, como o resto).
+grant usage on schema tests to authenticated;
+grant execute on all functions in schema tests to authenticated;
+
 select plan(9);
 
 select tests.clear_auth();

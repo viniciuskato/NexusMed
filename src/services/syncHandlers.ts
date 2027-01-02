@@ -114,12 +114,14 @@ const NOTE_TARGET_TABLES: Array<{ table: string; column: 'material_id' | 'materi
   { table: 'flashcards', column: 'flashcard_id' },
 ];
 
-async function resolveNoteColumn(targetId: string) {
+async function resolveNoteColumn(targetId: string, dono: string) {
   for (const { table, column } of NOTE_TARGET_TABLES) {
     const { data, error } = await supabase.from(table).select('id').eq('id', targetId).maybeSingle();
-    if (error) throw error;
+    if (error) await lancarErro(error, dono);
     if (data) return column;
   }
+  // Para outra conta o destino pode ser invisível: aí é a sessão, não a nota.
+  await exigirDono(dono);
   throw new Error(`nota: não foi possível determinar o tipo de destino para targetId=${targetId}`);
 }
 
@@ -153,21 +155,41 @@ function mergeConflictingNoteText(localText: string, serverText: string): string
 }
 
 /**
- * Sem sessão o banco responde `42501` a tudo, e a busca da alternativa não diz
- * nada sobre a questão: nenhum dos dois é recusa da resposta (HIGIA-14).
- * Confere a sessão e lança o erro da conferência, ou falha de sessão (401,
- * `auth`) se ela simplesmente não existe mais.
+ * Nada sai pela conta de outra pessoa: quem lê antes de gravar confere, antes
+ * de cada gravação e de cada conclusão tirada do que leu, que a sessão ainda é
+ * a do dono da operação (HIGIA-16a). Sem isso, a leitura feita com outra conta
+ * — ou sem nenhuma, em que o banco responde vazio ou `42501` a tudo (HIGIA-14)
+ * — viraria gravação errada ou recusa. Lança o erro da própria conferência, ou
+ * falha de sessão (401, `auth`), que volta sozinha quando o dono entrar.
  */
-async function exigirSessao(): Promise<void> {
+async function exigirDono(dono: string): Promise<void> {
   const { data, error } = await supabase.auth.getSession();
   if (error) throw error;
-  if (!data.session) throw Object.assign(new Error('sessão ausente'), { code: 401 });
+  if (data.session?.user.id !== dono) {
+    throw Object.assign(new Error('a sessão não é a do dono da operação'), { code: 401 });
+  }
 }
 
-/** Erro de uma consulta da resposta: `42501` só é recusa com a sessão presente. */
-async function lancarErroDaResposta(error: { code?: string }): Promise<never> {
-  if (error.code === '42501') await exigirSessao();
+/** Erro de uma consulta ou gravação desses handlers: `42501` só é recusa com a sessão do dono. */
+async function lancarErro(error: { code?: string }, dono: string): Promise<never> {
+  if (error.code === '42501') await exigirDono(dono);
   throw error;
+}
+
+/**
+ * Antes de gravar no aparelho o que o servidor devolveu: ele grava na área da
+ * conta ativa. Não lança, porque a operação já foi aceita e reenviar a nota
+ * daria conflito — sem a certeza, só a gravação local é pulada. Quem chama grava
+ * logo em seguida, sem outra espera no meio: o que foi lido da fila ou do
+ * aparelho antes desta consulta pode ter mudado durante ela.
+ */
+async function aindaEDoDono(dono: string): Promise<boolean> {
+  try {
+    await exigirDono(dono);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 let registered = false;
@@ -176,18 +198,18 @@ export function registerSyncHandlers(): void {
   if (registered) return;
   registered = true;
 
-  registerHandler('question_attempt', async (payload: QuestionAttemptOpPayload, clientOpId) => {
+  registerHandler('question_attempt', async (payload: QuestionAttemptOpPayload, clientOpId, { userId }) => {
     const { data: option, error: optErr } = await supabase
       .from('question_options')
       .select('id')
       .eq('question_id', payload.questionId)
       .eq('letter', payload.selectedOption)
       .maybeSingle();
-    if (optErr) await lancarErroDaResposta(optErr);
+    if (optErr) await lancarErro(optErr, userId);
     // Sem linha (questão retirada do ar, letra que não existe mais), quem decide
     // é o servidor: com a alternativa nula, a RPC devolve a correção da
     // tentativa já gravada com este `client_op_id` ou recusa a resposta.
-    if (!option) await exigirSessao();
+    await exigirDono(userId);
 
     const { data, error } = await supabase.rpc('submit_question_attempt', {
       p_question_id: payload.questionId,
@@ -199,23 +221,25 @@ export function registerSyncHandlers(): void {
       p_answer_strategy: payload.answerStrategy ?? null,
       p_client_op_id: clientOpId,
     });
-    if (error) await lancarErroDaResposta(error);
+    if (error) await lancarErro(error, userId);
     // Só agora existe uma correção autoritativa. O cache local e o caderno de
     // erros nunca recebem o antigo `false` provisório enquanto a rede está
     // lenta/offline. Replays são seguros: answers sobrescreve por questionId
     // e o error log local atualiza a entrada já existente da mesma questão.
     const confirmed = data as { is_correct: boolean };
-    StorageService.recordAnswer({
-      questionId: payload.questionId,
-      selectedOption: payload.selectedOption,
-      isCorrect: confirmed.is_correct,
-      timestamp: payload.timestamp,
-      timeSpentSeconds: payload.timeSpentSeconds,
-      errorReason: confirmed.is_correct ? undefined : payload.errorReason,
-      userNotes: payload.userNotes,
-      answerMode: payload.answerMode,
-      answerStrategy: payload.answerStrategy,
-    });
+    if (await aindaEDoDono(userId)) {
+      StorageService.recordAnswer({
+        questionId: payload.questionId,
+        selectedOption: payload.selectedOption,
+        isCorrect: confirmed.is_correct,
+        timestamp: payload.timestamp,
+        timeSpentSeconds: payload.timeSpentSeconds,
+        errorReason: confirmed.is_correct ? undefined : payload.errorReason,
+        userNotes: payload.userNotes,
+        answerMode: payload.answerMode,
+        answerStrategy: payload.answerStrategy,
+      });
+    }
     return data;
   });
 
@@ -299,7 +323,7 @@ export function registerSyncHandlers(): void {
   // desejado já foi decidido no cliente no momento do clique (antes de
   // qualquer chamada de rede); reenviar o MESMO `desired` é sempre um no-op
   // seguro, nunca um segundo toggle.
-  registerHandler('bookmark_set', async (payload: BookmarkSetOpPayload) => {
+  registerHandler('bookmark_set', async (payload: BookmarkSetOpPayload, _clientOpId, { userId }) => {
     const column = BOOKMARK_COLUMN[payload.type];
     if (payload.desired) {
       // `bookmarks` usa índices únicos PARCIAIS (`where <coluna> is not
@@ -314,20 +338,26 @@ export function registerSyncHandlers(): void {
         .select('id')
         .eq(column, payload.id)
         .maybeSingle();
-      if (selErr) throw selErr;
-      if (existing) return null;
+      if (selErr) await lancarErro(selErr, userId);
+      if (existing) {
+        // "Já existe" lido com outra conta não é o favorito do dono.
+        await exigirDono(userId);
+        return null;
+      }
 
       const { data: userData, error: userErr } = await supabase.auth.getUser();
       if (userErr) throw userErr;
+      await exigirDono(userId);
       const { error } = await supabase.from('bookmarks').insert({ user_id: userData.user?.id, [column]: payload.id });
       // Corrida real entre duas chamadas concorrentes: a segunda pode
       // colidir com o índice único mesmo depois do SELECT não encontrar
       // nada — tratado como sucesso (o estado desejado, "favoritado", já
       // está satisfeito), nunca propagado como erro de retry.
-      if (error && error.code !== '23505') throw error;
+      if (error && error.code !== '23505') await lancarErro(error, userId);
     } else {
+      await exigirDono(userId);
       const { error } = await supabase.from('bookmarks').delete().eq(column, payload.id);
-      if (error) throw error;
+      if (error) await lancarErro(error, userId);
     }
     return null;
   });
@@ -384,26 +414,31 @@ export function registerSyncHandlers(): void {
   // pendente/conflituosa na fila até o usuário revisar/reenviar.
   registerHandler('note_upsert', async (payload: NoteUpsertOpPayload, _clientOpId, ctx) => {
     const MAX_NOTE_MERGE_ATTEMPTS = 3;
-    const column = await resolveNoteColumn(payload.targetId);
+    const { userId } = ctx;
+    const column = await resolveNoteColumn(payload.targetId, userId);
 
     let textToSend = payload.noteText;
     let baseUpdatedAt = StorageService.getNoteBaseVersion(payload.targetId);
 
     for (let attempt = 1; attempt <= MAX_NOTE_MERGE_ATTEMPTS; attempt++) {
+      await exigirDono(userId);
       const { data, error } = await supabase.rpc('upsert_note', {
         ...noteRpcArgs(column, payload.targetId),
         p_note_text: textToSend,
         p_base_updated_at: baseUpdatedAt,
       });
-      if (error) throw error;
+      if (error) await lancarErro(error, userId);
 
       if (!data?.conflict) {
         // Aceito pelo servidor. A nota local mostra a edição mais nova do
         // estudante, se houver uma na fila (já com as fusões deste laço);
         // senão, o texto aceito.
+        const daDona = await aindaEDoDono(userId);
         const newer = ctx.updateNewer<NoteUpsertOpPayload>((p) => p);
-        StorageService.saveNote(payload.targetId, newer?.noteText ?? textToSend);
-        if (data?.updated_at) StorageService.setNoteBaseVersion(payload.targetId, data.updated_at as string);
+        if (daDona) {
+          StorageService.saveNote(payload.targetId, newer?.noteText ?? textToSend);
+          if (data?.updated_at) StorageService.setNoteBaseVersion(payload.targetId, data.updated_at as string);
+        }
         return data;
       }
 
@@ -419,11 +454,12 @@ export function registerSyncHandlers(): void {
       // de ver o texto do outro dispositivo) recebe a mesma fusão: quando esta
       // for aceita e a base avançar, ela sai sem conflito — e sem a fusão,
       // apagaria o texto do outro dispositivo (45-E, revisão do f3bbf3e).
+      const daDona = await aindaEDoDono(userId);
       const newer = ctx.updateNewer<NoteUpsertOpPayload>((p) => ({
         ...p,
         noteText: mergeConflictingNoteText(p.noteText, serverText),
       }));
-      StorageService.saveNote(payload.targetId, newer?.noteText ?? textToSend);
+      if (daDona) StorageService.saveNote(payload.targetId, newer?.noteText ?? textToSend);
       // A base guardada só avança quando o servidor ACEITA (acima). Avançá-la
       // aqui, com o texto do outro dispositivo ainda fora do servidor, fazia a
       // próxima edição deste dispositivo — enfileirada antes desta fusão, sem
@@ -437,6 +473,7 @@ export function registerSyncHandlers(): void {
     // (linhas acima), mas a operação fica visivelmente pendente/conflituosa
     // na fila (estado 'failed', kind 'conflict', não retentada
     // automaticamente em loop) até o usuário revisar e reenviar.
+    await exigirDono(userId);
     const err: Error & { code?: string } = new Error(
       `nota: conflito de sincronização persistente após ${MAX_NOTE_MERGE_ATTEMPTS} tentativas de fusão`
     );
@@ -466,7 +503,7 @@ export function registerSyncHandlers(): void {
   // ou nada, idempotente por construção (substituição total do mesmo
   // payload sempre chega ao mesmo estado final), ver migration
   // sync_reliability_categorias_3_a_7.
-  registerHandler('simulado_save', async (payload: SimuladoSaveOpPayload) => {
+  registerHandler('simulado_save', async (payload: SimuladoSaveOpPayload, _clientOpId, { userId }) => {
     const session = payload.session;
     const answerEntries = Object.entries(session.answers);
 
@@ -480,7 +517,7 @@ export function registerSyncHandlers(): void {
         .from('question_options')
         .select('id, question_id, letter')
         .in('question_id', questionIds);
-      if (optErr) throw optErr;
+      if (optErr) await lancarErro(optErr, userId);
       optionIdByQuestionAndLetter = new Map(
         (options ?? []).map((o) => [`${o.question_id}:${o.letter}`, o.id])
       );
@@ -495,6 +532,7 @@ export function registerSyncHandlers(): void {
       }))
       .filter((a) => !!a.selected_option_id);
 
+    await exigirDono(userId);
     const { error } = await supabase.rpc('save_simulado_session', {
       p_session: {
         id: session.id,
@@ -507,13 +545,17 @@ export function registerSyncHandlers(): void {
         answers,
       },
     });
-    if (error) throw error;
+    if (error) await lancarErro(error, userId);
     const { data: saved, error: readError } = await supabase
       .from('simulations')
       .select('score')
       .eq('id', session.id)
       .single();
-    if (readError) throw readError;
+    if (readError) {
+      // Sem a linha por ser outra conta: é a sessão, não o simulado.
+      await exigirDono(userId);
+      throw readError;
+    }
     const totalCount = session.questionIds.length;
     const score = Number(saved.score ?? 0);
     const result = {
@@ -521,7 +563,7 @@ export function registerSyncHandlers(): void {
       correctCount: Math.round((score / 100) * totalCount),
       totalCount,
     };
-    StorageService.saveSimuladoSession({ ...session, score });
+    if (await aindaEDoDono(userId)) StorageService.saveSimuladoSession({ ...session, score });
     return result;
   });
 
@@ -542,21 +584,23 @@ export function registerSyncHandlers(): void {
   // caso é o valor final refletir o último clique a chegar ao servidor, que
   // é o comportamento esperado de "última ação vence" para um botão
   // like/dislike (bem diferente do risco de perda de texto livre em notas).
-  registerHandler('reaction_set', async (payload: ReactionSetOpPayload) => {
+  registerHandler('reaction_set', async (payload: ReactionSetOpPayload, _clientOpId, { userId }) => {
     if (payload.reaction === null) {
+      await exigirDono(userId);
       const { error } = await supabase.from('question_reactions').delete().eq('question_id', payload.questionId);
-      if (error) throw error;
+      if (error) await lancarErro(error, userId);
       return null;
     }
     const { data: userData, error: userErr } = await supabase.auth.getUser();
     if (userErr) throw userErr;
+    await exigirDono(userId);
     const { error } = await supabase
       .from('question_reactions')
       .upsert(
         { user_id: userData.user?.id, question_id: payload.questionId, reaction: payload.reaction },
         { onConflict: 'user_id,question_id' }
       );
-    if (error) throw error;
+    if (error) await lancarErro(error, userId);
     return null;
   });
 
